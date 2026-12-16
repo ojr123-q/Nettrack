@@ -3,7 +3,7 @@
 import { useActionState } from "react";
 import { buttonClass, Notice } from "@/components/ui";
 import { STATUSES } from "@/lib/types";
-import { approveAction, rejectAction, updateEnquiryAction, type ActionState } from "./actions";
+import { approveAction, rejectAction, sendTextAction, updateEnquiryAction, type ActionState } from "./actions";
 
 export function ApprovalForm({ messageId, body, isFollowUp }: { messageId: string; body: string; isFollowUp: boolean }) {
   const [approveState, approve, approving] = useActionState<ActionState, FormData>(approveAction, {});
@@ -54,6 +54,21 @@ export function StatusForm({ enquiryId, status, valuePounds, weddingDate }: { en
       </div>
       <button className={buttonClass("primary", "w-full")} disabled={pending}>{pending ? "Saving…" : "Save"}</button>
       <p className="text-xs text-gray-500">Marking as Call booked, Booked or Lost stops follow-ups automatically. Booked couples are asked for a review after the wedding.</p>
+      {state.ok && <Notice kind="success">{state.ok}</Notice>}
+      {state.error && <Notice kind="error">{state.error}</Notice>}
+    </form>
+  );
+}
+
+/** Type a text to the couple; it goes from the business's Nettrack number. */
+export function SendTextForm({ enquiryId }: { enquiryId: string }) {
+  const [state, action, pending] = useActionState<ActionState, FormData>(sendTextAction, {});
+  return (
+    <form action={action} className="space-y-2">
+      <input type="hidden" name="enquiryId" value={enquiryId} />
+      <label htmlFor="text-body" className="text-sm">Send them a text:</label>
+      <textarea id="text-body" name="body" rows={3} maxLength={600} required placeholder="Hi! Thanks for your message…" />
+      <button className={buttonClass("primary", "w-full")} disabled={pending}>{pending ? "Sending…" : "Send text"}</button>
       {state.ok && <Notice kind="success">{state.ok}</Notice>}
       {state.error && <Notice kind="error">{state.error}</Notice>}
     </form>

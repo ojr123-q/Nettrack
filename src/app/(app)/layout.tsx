@@ -14,6 +14,7 @@ export default async function AppLayout({ children }: { children: React.ReactNod
         ["/pipeline", "Pipeline"],
         ["/enquiries/new", "Add enquiry"],
         ["/reports", "Reports"],
+        ["/ideas", "Ideas"],
         ["/clients/new", "New client"],
         ["/logs", "Logs"],
       ]
@@ -21,6 +22,7 @@ export default async function AppLayout({ children }: { children: React.ReactNod
         ["/dashboard", "Home"],
         ["/pipeline", "Enquiries"],
         ["/reports", "Reports"],
+        ["/ideas", "Content ideas"],
         ["/settings", "My details"],
         ["/billing", "Billing"],
       ];

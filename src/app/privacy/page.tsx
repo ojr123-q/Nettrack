@@ -17,15 +17,15 @@ export default function PrivacyPage() {
         details, and {company} processes them <strong>on the supplier&apos;s behalf</strong> as a data processor.
       </p>
       <h2>What we hold</h2>
-      <p>Your name, email, phone number (if given), wedding date, venue, guest numbers, budget and your message, plus the emails exchanged about your enquiry.</p>
+      <p>Your name, email, phone number (if given), wedding date, venue, guest numbers, budget and your message, plus the emails exchanged about your enquiry. Some suppliers also use {company} for texts and calls: then we also hold the text messages exchanged with you, and, if you ring the supplier and they miss your call, your phone number and the time you called (never a recording of the call).</p>
       <h2>Why</h2>
       <p>To reply to your enquiry quickly, send a small number of follow-up emails about it, and (after your wedding, if you booked) ask for a review. The lawful basis is the supplier&apos;s legitimate interest in responding to an enquiry you made, and steps taken at your request before a contract.</p>
       <h2>Emails and opting out</h2>
-      <p>We only email people who contacted the supplier first, or who were their customers. Every follow-up and review email has an unsubscribe link, and we respect it permanently.</p>
+      <p>We only email people who contacted the supplier first, or who were their customers. Every follow-up and review email has an unsubscribe link, and we respect it permanently. If a supplier texts you, you can reply STOP at any time and they will never text you through {company} again. If you call and they can&apos;t answer, you may get one short text asking whether you&apos;re enquiring about a wedding.</p>
       <h2>AI</h2>
       <p>Replies are drafted with the help of an AI service (Anthropic) using your enquiry and the supplier&apos;s own information. Depending on the supplier&apos;s settings, the supplier reviews replies before they are sent.</p>
       <h2>Where your data is stored</h2>
-      <p>Our database is hosted in the UK/EU (Supabase, London region). Some service providers we use (Anthropic for AI drafting, Resend for email delivery, Netlify for hosting) may process data in the USA under appropriate safeguards such as the UK International Data Transfer Addendum or the UK–US data bridge.</p>
+      <p>Our database is hosted in the UK/EU (Supabase, London region). Some service providers we use (Anthropic for AI drafting, Resend for email delivery, Twilio for texts and calls, Netlify for hosting) may process data in the USA under appropriate safeguards such as the UK International Data Transfer Addendum or the UK–US data bridge.</p>
       <h2>How long we keep it</h2>
       <p>Enquiry data is kept for as long as the supplier needs it for the enquiry and any booking, and is deleted on request.</p>
       <h2>Wedding suppliers and website visitors</h2>

@@ -6,6 +6,7 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import { requireAdmin } from "@/lib/auth";
 import { env } from "@/lib/env";
+import { displayPhone } from "@/lib/phone";
 import { userDb } from "@/lib/supabase/server";
 import type { Client } from "@/lib/types";
 import { BillingPanel } from "@/components/billing-panel";
@@ -59,6 +60,26 @@ export default async function ClientPage({
           <div className="text-sm font-semibold">3. Their login</div>
           <p className="text-sm">Go to <strong>{env.appUrl}/login</strong> and enter <strong>{c.login_email ?? c.contact_email}</strong>.</p>
         </div>
+        {c.plan === "pro" && (
+          <div>
+            <div className="text-sm font-semibold">4. Texts and missed calls (Pro)</div>
+            {!c.sms_enabled || !c.twilio_number ? (
+              <p className="text-sm text-gray-500">Not switched on yet: buy them a UK number in Twilio, then fill in section 8 below (README → Twilio).</p>
+            ) : (
+              <div className="space-y-1 text-sm">
+                <p>Text number: <strong>{displayPhone(c.twilio_number)}</strong>. In Twilio, open this number and set:</p>
+                <p>Messaging → A message comes in → <code className="break-all rounded bg-gray-100 px-1">{env.appUrl}/api/twilio/sms</code> (HTTP POST)</p>
+                <p>Voice → A call comes in → <code className="break-all rounded bg-gray-100 px-1">{env.appUrl}/api/twilio/voice</code> (HTTP POST)</p>
+                <p className="text-gray-500">
+                  {c.forward_to_phone
+                    ? `Couples ring ${displayPhone(c.twilio_number)}; it rings ${displayPhone(c.forward_to_phone)} for 20 seconds first. Ask them to put this number on their website and Instagram.`
+                    : `Ask them to divert unanswered calls on their mobile to ${displayPhone(c.twilio_number)} (their network's "divert when busy / no answer"; for most UK networks, dial **61*${c.twilio_number}# and press call).`}
+                </p>
+                {!env.twilioConfigured && <Notice kind="warning">TWILIO_ACCOUNT_SID and TWILIO_AUTH_TOKEN aren&apos;t set, so texts are only printed to the log.</Notice>}
+              </div>
+            )}
+          </div>
+        )}
       </Card>
 
       <Card className="mb-4 flex flex-wrap items-center justify-between gap-3">

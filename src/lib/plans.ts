@@ -42,12 +42,18 @@ export const PLANS: Record<PlanId, Plan> = {
     tagline: "For busy suppliers who want every lead covered",
     features: [
       "Everything in Starter",
-      "Text message follow-ups and missed-call text-back (coming soon)",
-      "Monthly social media content ideas (coming soon)",
+      "Text messages alongside your replies, so couples see them fast",
+      "Missed-call text-back: every missed call gets a text within a minute",
+      "Monthly social media video ideas and captions, written in your voice",
       "Priority support: same working day",
     ],
   },
 };
+
+/** Pro-only features (texts, missed calls, content ideas). */
+export function isPro(client: { plan: string }): boolean {
+  return client.plan === "pro";
+}
 
 /** Annual price: 10 months for the price of 12. */
 export function annualPence(plan: PlanId): number {

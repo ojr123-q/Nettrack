@@ -29,7 +29,11 @@ export type HealthFacts = {
     hasInboundDomain: boolean;
     stripeConfigured: boolean;
     appUrl: string;
+    hasTwilio: boolean;
+    hasTestPhone: boolean;
   };
+  /** How many businesses have texts switched on (Phase 4). */
+  smsClients: number;
 };
 
 /** The background job runs every minute; after this long with no run, something's wrong. */
@@ -59,9 +63,9 @@ export function healthChecks(f: HealthFacts): HealthCheck[] {
 
   // 2. Anything stuck?
   if (f.overdueCount > 0) {
-    out.push({ name: "Overdue emails", level: "problem", message: `${f.overdueCount} email${f.overdueCount === 1 ? " is" : "s are"} more than 30 minutes late. Press “Run due work now” above; if they stay stuck, look at Recent events.` });
+    out.push({ name: "Overdue messages", level: "problem", message: `${f.overdueCount} message${f.overdueCount === 1 ? " is" : "s are"} more than 30 minutes late. Press “Run due work now” above; if they stay stuck, look at Recent events.` });
   } else {
-    out.push({ name: "Overdue emails", level: "ok", message: "Nothing is late." });
+    out.push({ name: "Overdue messages", level: "ok", message: "Nothing is late." });
   }
   if (f.failedLastDay > 0) {
     out.push({ name: "Failed sends", level: "warning", message: `${f.failedLastDay} send${f.failedLastDay === 1 ? "" : "s"} failed in the last 24 hours. See “Failed sends” below to retry.` });
@@ -98,6 +102,16 @@ export function healthChecks(f: HealthFacts): HealthCheck[] {
     out.push({ name: "Website address", level: "problem", message: `APP_URL is “${s.appUrl}”. It must be the full https:// address of the live site, or every link in emails will be broken.` });
   }
 
+  if (f.smsClients > 0) {
+    if (!s.hasTwilio) {
+      out.push({ name: "Texts", level: s.testMode ? "warning" : "problem", message: `${f.smsClients} business${f.smsClients === 1 ? " has" : "es have"} texts switched on, but TWILIO_ACCOUNT_SID / TWILIO_AUTH_TOKEN are missing, so texts are only printed to the log and missed calls aren't caught.` });
+    } else if (s.testMode && !s.hasTestPhone) {
+      out.push({ name: "Texts", level: "warning", message: "Test mode is on and TEST_PHONE is empty, so texts are only printed to the log. Add your own mobile as TEST_PHONE to receive them." });
+    } else {
+      out.push({ name: "Texts", level: "ok", message: "Twilio is connected." });
+    }
+  }
+
   if (!s.stripeConfigured) {
     out.push({ name: "Billing", level: "warning", message: "Stripe isn't set up yet, so clients can't pay online." });
   }
@@ -109,7 +123,7 @@ export function healthChecks(f: HealthFacts): HealthCheck[] {
 export async function loadHealth(db: SupabaseClient, now = new Date()): Promise<HealthCheck[]> {
   const overdueBefore = new Date(now.getTime() - 30 * 60_000).toISOString();
   const dayAgo = new Date(now.getTime() - 24 * 3600_000).toISOString();
-  const [beat, overdue, overdueReviews, failed] = await Promise.all([
+  const [beat, overdue, overdueReviews, failed, overdueTexts, failedTexts, smsClients] = await Promise.all([
     db.from("heartbeats").select("ran_at, ok, detail").eq("name", "scheduler").maybeSingle(),
     db.from("messages").select("id", { count: "exact", head: true })
       .in("status", ["scheduled", "approved"]).lte("scheduled_for", overdueBefore),
@@ -117,12 +131,18 @@ export async function loadHealth(db: SupabaseClient, now = new Date()): Promise<
       .in("status", ["scheduled", "sent"]).lte("next_action_at", overdueBefore),
     db.from("messages").select("id", { count: "exact", head: true })
       .eq("status", "failed").gte("updated_at", dayAgo),
+    db.from("texts").select("id", { count: "exact", head: true })
+      .eq("status", "scheduled").lte("scheduled_for", overdueBefore),
+    db.from("texts").select("id", { count: "exact", head: true })
+      .eq("status", "failed").gte("updated_at", dayAgo),
+    db.from("clients").select("id", { count: "exact", head: true }).eq("sms_enabled", true).eq("plan", "pro"),
   ]);
   return healthChecks({
     now,
     scheduler: beat.data ? { ranAt: beat.data.ran_at, ok: beat.data.ok, detail: beat.data.detail } : null,
-    overdueCount: (overdue.count ?? 0) + (overdueReviews.count ?? 0),
-    failedLastDay: failed.count ?? 0,
+    overdueCount: (overdue.count ?? 0) + (overdueReviews.count ?? 0) + (overdueTexts.count ?? 0),
+    failedLastDay: (failed.count ?? 0) + (failedTexts.count ?? 0),
+    smsClients: smsClients.count ?? 0,
     settings: {
       testMode: env.testMode,
       aiMock: env.aiMock,
@@ -132,6 +152,8 @@ export async function loadHealth(db: SupabaseClient, now = new Date()): Promise<
       hasInboundDomain: !!env.inboundDomain,
       stripeConfigured: env.stripeConfigured,
       appUrl: env.appUrl,
+      hasTwilio: env.twilioConfigured,
+      hasTestPhone: !!env.testPhone,
     },
   });
 }

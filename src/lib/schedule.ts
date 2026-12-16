@@ -117,6 +117,12 @@ export function previousMonth(now = new Date()): Month {
   return p.month === 1 ? { year: p.year - 1, month: 12 } : { year: p.year, month: p.month - 1 };
 }
 
+/** The month we're in now (UK time). */
+export function thisMonth(now = new Date()): Month {
+  const p = londonParts(now);
+  return { year: p.year, month: p.month };
+}
+
 /** Start (inclusive) and end (exclusive) of a month as real moments in time (UK midnight). */
 export function monthBounds(m: Month): { start: Date; end: Date } {
   const next = m.month === 12 ? { year: m.year + 1, month: 1 } : { year: m.year, month: m.month + 1 };

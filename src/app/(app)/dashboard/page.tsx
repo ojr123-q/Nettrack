@@ -4,6 +4,7 @@
  *  - Supplier: their own numbers and anything waiting for their approval.
  * Uses the logged-in person's database access, so suppliers only ever get their own rows.
  */
+import { coupleLabel } from "@/lib/phone";
 import Link from "next/link";
 import { requireViewer } from "@/lib/auth";
 import { formatDuration, formatPercent, startOfMonth, summarise, summariseByClient, type StatRow } from "@/lib/stats";
@@ -25,7 +26,7 @@ export default async function DashboardPage() {
       .neq("consent_basis", "past_customer").gte("received_at", since),
     db.from("messages").select("id, enquiry_id, client_id, kind, created_at").eq("status", "pending_approval").order("created_at"),
     db.from("messages").select("id", { count: "exact", head: true }).eq("status", "failed"),
-    db.from("enquiries").select("id, client_id, couple_name, needs_attention").not("needs_attention", "is", null)
+    db.from("enquiries").select("id, client_id, couple_name, phone, needs_attention").not("needs_attention", "is", null)
       .not("status", "in", "(booked,lost)").order("received_at", { ascending: false }).limit(10),
     // Only the admin can see these (Row Level Security); suppliers get an empty list.
     db.from("demo_requests").select("*").eq("handled", false).order("created_at", { ascending: false }).limit(10),
@@ -112,7 +113,7 @@ export default async function DashboardPage() {
               {attention.map((e) => (
                 <li key={e.id}>
                   <Link href={`/enquiries/${e.id}`} className="block py-2 text-sm hover:text-brand-700">
-                    <span className="font-semibold">{e.couple_name ?? "Unknown couple"}</span>
+                    <span className="font-semibold">{coupleLabel(e)}</span>
                     {viewer.isAdmin && <span className="text-gray-500"> · {clientName.get(e.client_id)}</span>}
                     <span className="block text-gray-500">{e.needs_attention}</span>
                   </Link>

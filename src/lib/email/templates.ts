@@ -7,7 +7,8 @@
  */
 import type { MonthlyReport } from "../report-stats";
 import { formatDuration, formatPercent } from "../stats";
-import { formatPounds, formatWeddingDate, type Client, type Enquiry } from "../types";
+import { displayPhone } from "../phone";
+import { formatPounds, formatWeddingDate, type Client, type ContentPlan, type Enquiry } from "../types";
 
 export function escapeHtml(s: string): string {
   return s
@@ -235,6 +236,11 @@ export function reportLines(r: MonthlyReport): { label: string; value: string; n
       note: r.reviewRemindersSent ? `plus ${r.reviewRemindersSent} reminder${r.reviewRemindersSent === 1 ? "" : "s"}` : undefined,
     },
     { label: "Review link clicks", value: String(r.reviewClicks) },
+    // Phase 4 (Pro): only shown when there's something to show
+    ...((r.missedCalls ?? 0) > 0
+      ? [{ label: "Missed calls caught", value: String(r.missedCalls), note: `${r.missedCallsTextedBack ?? 0} texted back within a minute` }]
+      : []),
+    ...((r.textsSent ?? 0) > 0 ? [{ label: "Texts sent", value: String(r.textsSent) }] : []),
   ];
 }
 
@@ -270,5 +276,70 @@ Nettrack`;
 ${button(dashboardUrl, "Open my dashboard", "#7c3aed")}
 <p style="color:#999;font-size:12px">Nettrack · monthly report for ${escapeHtml(client.business_name)}</p>
 </div>`;
+  return { subject, text, html };
+}
+
+// ---------------------------------------------------------------------------
+// Phase 4: texts, missed calls and content ideas
+// ---------------------------------------------------------------------------
+function supplierWrap(inner: string) {
+  return `<div style="font-family:Arial,Helvetica,sans-serif;font-size:15px;line-height:1.5;color:#222;max-width:520px">${inner}</div>`;
+}
+
+/** "Jess & Marcus texted you" (a couple texted the supplier's Nettrack number). */
+export function textForwardEmail(client: Client, enquiry: Enquiry, textBody: string, isNew: boolean, enquiryUrl: string) {
+  const who = enquiry.couple_name ?? displayPhone(enquiry.phone) ?? "Someone";
+  const subject = isNew ? `New text from ${who}` : `${who} texted you`;
+  const intro = isNew
+    ? `${who} sent a text to your Nettrack number. We've added them to your enquiries.`
+    : `${who} replied by text. Automatic follow-ups for them have stopped.`;
+  const how = `Reply from the enquiry page (it texts them from your Nettrack number), or call them on ${displayPhone(enquiry.phone)}.`;
+  const text = `Hi ${client.sign_off_name},\n\n${intro}\n\nTheir text:\n----\n${textBody.trim()}\n----\n\n${how}\n${enquiryUrl}`;
+  const html = supplierWrap(`<p>Hi ${escapeHtml(client.sign_off_name)},</p>
+<p><strong>${escapeHtml(intro)}</strong></p>
+<div style="border-left:3px solid #7c3aed;padding:4px 14px;margin:0 0 14px">${textToHtml(textBody)}</div>
+<p>${escapeHtml(how)}</p>
+${button(enquiryUrl, "Open the enquiry", "#7c3aed")}`);
+  return { subject, text, html };
+}
+
+/** "Missed call from 07700 900123 – we texted them back." */
+export function missedCallEmail(opts: {
+  client: Client; phone: string | null; textedBack: boolean; reason: string | null; enquiryUrl: string | null;
+}) {
+  const number = opts.phone ? displayPhone(opts.phone) : "a withheld number";
+  const subject = `Missed call from ${number}`;
+  const what = !opts.phone
+    ? "They hid their number, so we couldn't text them back."
+    : opts.textedBack
+      ? "We've texted them back straight away asking if it's about a wedding. Any reply will be emailed to you."
+      : `We didn't text them back (${opts.reason ?? "not possible"}). Give them a ring when you can.`;
+  const text = `Hi ${opts.client.sign_off_name},\n\nYou missed a call from ${number}.\n${what}${opts.phone ? `\n\nCall them back: ${displayPhone(opts.phone)}` : ""}${opts.enquiryUrl ? `\n${opts.enquiryUrl}` : ""}`;
+  const html = supplierWrap(`<p>Hi ${escapeHtml(opts.client.sign_off_name)},</p>
+<p><strong>You missed a call from ${escapeHtml(number)}.</strong></p>
+<p>${escapeHtml(what)}</p>
+${opts.phone ? button(`tel:${opts.phone}`, `Call ${escapeHtml(displayPhone(opts.phone))}`, "#16a34a") : ""}
+${opts.enquiryUrl ? button(opts.enquiryUrl, "Open the enquiry", "#7c3aed") : ""}`);
+  return { subject, text, html };
+}
+
+/** The monthly "here are your social media ideas" email. */
+export function contentIdeasEmail(client: Client, monthLabel: string, plan: ContentPlan, pageUrl: string) {
+  const subject = `Your social media ideas for ${monthLabel}`;
+  const ideasText = plan.ideas.map((i, n) =>
+    `${n + 1}. ${i.title} (${i.format})\nHook: ${i.hook}\nFilm: ${i.shots.join("; ")}\nCaption: ${i.caption}\n${i.hashtags.join(" ")}\nBest day: ${i.best_day}`,
+  ).join("\n\n");
+  const text = `Hi ${client.sign_off_name},\n\nHere are ${plan.ideas.length} ideas for ${monthLabel}. Theme: ${plan.theme}\n\n${ideasText}\n\nThese are ideas to get you going: check anything factual before you post.\nSee them any time: ${pageUrl}`;
+  const ideasHtml = plan.ideas.map((i, n) => `<div style="border:1px solid #e5e7eb;border-radius:10px;padding:12px;margin:0 0 12px">
+<p style="margin:0 0 6px"><strong>${n + 1}. ${escapeHtml(i.title)}</strong> <span style="color:#6b7280">(${escapeHtml(i.format)} · ${escapeHtml(i.best_day)})</span></p>
+<p style="margin:0 0 6px"><strong>Hook:</strong> ${escapeHtml(i.hook)}</p>
+<p style="margin:0 0 6px"><strong>Film:</strong> ${escapeHtml(i.shots.join("; "))}</p>
+<p style="margin:0 0 6px;white-space:pre-wrap"><strong>Caption:</strong> ${escapeHtml(i.caption)}</p>
+<p style="margin:0;color:#7c3aed">${escapeHtml(i.hashtags.join(" "))}</p></div>`).join("");
+  const html = supplierWrap(`<p>Hi ${escapeHtml(client.sign_off_name)},</p>
+<p>Here are <strong>${plan.ideas.length} ideas for ${escapeHtml(monthLabel)}</strong>. Theme: ${escapeHtml(plan.theme)}</p>
+${ideasHtml}
+<p style="color:#6b7280;font-size:13px">These are ideas to get you going: check anything factual before you post.</p>
+${button(pageUrl, "See them in Nettrack", "#7c3aed")}`);
   return { subject, text, html };
 }

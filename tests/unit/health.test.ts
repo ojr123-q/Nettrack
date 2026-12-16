@@ -14,8 +14,10 @@ function live(over: Partial<HealthFacts> = {}, settings: Partial<HealthFacts["se
     failedLastDay: 0,
     settings: {
       testMode: false, aiMock: false, hasAnthropicKey: true, hasResendKey: true, hasSendDomain: true,
-      hasInboundDomain: true, stripeConfigured: true, appUrl: "https://nettrack.example", ...settings,
+      hasInboundDomain: true, stripeConfigured: true, appUrl: "https://nettrack.example",
+      hasTwilio: true, hasTestPhone: true, ...settings,
     },
+    smsClients: 0,
     ...over,
   };
 }
@@ -39,7 +41,7 @@ describe("health check", () => {
     expect(c.message).toContain("Supabase down");
   });
   it("flags late emails and recent failures", () => {
-    expect(level(live({ overdueCount: 3 }), "Overdue emails")).toBe("problem");
+    expect(level(live({ overdueCount: 3 }), "Overdue messages")).toBe("problem");
     expect(level(live({ failedLastDay: 1 }), "Failed sends")).toBe("warning");
   });
   it("missing AI or email keys are problems when live, warnings in test mode", () => {
@@ -53,6 +55,13 @@ describe("health check", () => {
     expect(level(live({}, { testMode: true }), "Test mode")).toBe("warning");
     expect(level(live({}, { hasInboundDomain: false }), "Couple replies")).toBe("warning");
     expect(level(live({}, { stripeConfigured: false }), "Billing")).toBe("warning");
+  });
+  it("texts: only checked when a business has them on; missing Twilio keys are a problem when live", () => {
+    expect(level(live(), "Texts")).toBeUndefined();
+    expect(level(live({ smsClients: 1 }), "Texts")).toBe("ok");
+    expect(problems(live({ smsClients: 1 }, { hasTwilio: false }))).toContain("Texts");
+    expect(level(live({ smsClients: 1 }, { hasTwilio: false, testMode: true }), "Texts")).toBe("warning");
+    expect(level(live({ smsClients: 1 }, { testMode: true, hasTestPhone: false }), "Texts")).toBe("warning");
   });
   it("flags an APP_URL that isn't https (links in emails would break)", () => {
     expect(problems(live({}, { appUrl: "nettrack-jchv.netlify.app" }))).toContain("Website address");

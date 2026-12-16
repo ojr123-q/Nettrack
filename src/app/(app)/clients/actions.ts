@@ -9,6 +9,12 @@ import { userDb } from "@/lib/supabase/server";
 
 export type FormState = { errors?: string[]; ok?: string };
 
+/** Turn database jargon into something readable. */
+function friendlyDbError(message: string): string {
+  if (message.includes("twilio_number")) return "That text number is already used by another business.";
+  return message;
+}
+
 export async function createClientAction(_: FormState, form: FormData): Promise<FormState> {
   const viewer = await requireAdmin();
   const { data, errors } = readClientForm(form);
@@ -24,7 +30,7 @@ export async function createClientAction(_: FormState, form: FormData): Promise<
     slug = `${base}-${i}`;
   }
   const { data: created, error } = await db.from("clients").insert({ ...data, slug }).select("id").single();
-  if (error || !created) return { errors: [`Could not save: ${error?.message}`] };
+  if (error || !created) return { errors: [`Could not save: ${friendlyDbError(error?.message ?? "")}`] };
   await audit({ clientId: created.id, actor: actorLabel(viewer), action: "client.created" });
   redirect(`/clients/${created.id}?created=1`);
 }
@@ -39,10 +45,14 @@ export async function updateClientAction(_: FormState, form: FormData): Promise<
       // Suppliers can't change these; leave the saved values alone.
       delete data.login_email;
       delete data.baseline_reply_hours;
+      delete data.plan;
+      delete data.sms_enabled;
+      delete data.twilio_number;
+      delete data.forward_to_phone;
     }
     const db = await userDb();
     const { data: updated, error } = await db.from("clients").update(data).eq("id", id).select("id").maybeSingle();
-    if (error) return { errors: [error.message] };
+    if (error) return { errors: [friendlyDbError(error.message)] };
     if (!updated) return { errors: ["You don't have access to this business."] };
     await audit({ clientId: id, actor: actorLabel(viewer), action: "client.updated" });
     revalidatePath(`/clients/${id}`);

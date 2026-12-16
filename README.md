@@ -2,7 +2,7 @@
 
 A done-for-you enquiry service for UK wedding suppliers. Every enquiry gets an instant, personal reply in the supplier's own voice, follow-ups go out automatically until the couple replies, and you manage every client from one admin dashboard.
 
-> **Status: Phase 3 done** (core MVP, review requests, monthly reports, Stripe billing, public landing page). SMS, missed-call text-back and social content ideas (Phase 4) come next.
+> **Status: Phase 4 done** (core MVP, review requests, monthly reports, Stripe billing, public landing page, plus for Pro clients: text replies and follow-ups, missed-call text-back, and monthly social content ideas).
 
 ---
 
@@ -60,6 +60,7 @@ You'll do these by hand. Each is free to start.
    2. `20261216000002_reviews_reports.sql` (Phase 2: review requests and monthly reports)
    3. `20261216000003_billing.sql` (Phase 3: billing and demo requests)
    4. `20261216000004_health.sql` (the health check: spots the background job stopping)
+   5. `20261216000005_sms_calls_ideas.sql` (Phase 4: texts, missed calls and content ideas)
 
    When a future update adds a new file here, run just that new file the same way.
 4. **Authentication → URL Configuration:**
@@ -103,10 +104,28 @@ Card details only ever go to Stripe; Nettrack never sees or stores them.
 6. **Settings → Business → Customer emails:** turn on emails for successful payments and failed payments, so Stripe sends clients their receipts and "please update your card" emails.
 7. **Going live:** finish Stripe's account activation (business details, bank account), switch off test mode, then repeat steps 2–5 with the **live** key (`sk_live_…`) and a new live webhook. Put the live keys in Netlify.
 
-### e) Netlify: hosting (section 6)
+### e) Twilio: texts and missed calls (Phase 4, Pro clients only)
+You only need this once a client is on the **Pro** plan. Without it, texts are just printed in the log (nothing is sent or charged).
+1. Go to **twilio.com** → sign up → upgrade from the trial (add about £20 credit). Trial accounts can only text numbers you've verified.
+2. **Console → Account Info:** copy the **Account SID** (`AC…`) into `TWILIO_ACCOUNT_SID` and the **Auth Token** into `TWILIO_AUTH_TOKEN`. The Auth Token is also how the app checks that calls and texts really came from Twilio.
+3. **Buy one UK mobile number per Pro client** (**Phone Numbers → Buy a number** → country United Kingdom, type *Mobile*, ticked *SMS* and *Voice*). It costs about £1 a month.
+   ⚠ **Flag:** Twilio makes you submit a **UK regulatory bundle** (your business name and a UK address, sometimes ID) before you can buy a UK number. Approval can take a few days, so start early. Ask Twilio support if it's rejected.
+4. Open the number in Twilio and set (both **HTTP POST**). The client's page in Nettrack shows these exact addresses:
+   - **Messaging → A message comes in:** `https://YOUR-SITE.netlify.app/api/twilio/sms`
+   - **Voice → A call comes in:** `https://YOUR-SITE.netlify.app/api/twilio/voice`
+5. In Nettrack, open the client → **Edit** → section 8: set their plan to **Pro**, tick **Texts on**, enter the Twilio number, and choose one of the two missed-call setups:
+   - **Setup A, a new number for couples:** fill in **Forward calls to** with the supplier's own mobile. Couples ring the Twilio number; it rings the supplier for 20 seconds; if they don't pick up, the couple gets the text. The supplier puts the new number on their website and Instagram.
+   - **Setup B, keep their own number:** leave **Forward calls to** empty. The supplier sets their mobile to divert unanswered calls to the Twilio number (most UK networks: dial `**61*` + the Twilio number + `#` and press call; to undo, dial `##61#`). ⚠ Some networks charge for diverted calls; the supplier should check their tariff.
+6. While `TEST_MODE=true`, every text goes to `TEST_PHONE` (your own mobile) instead of the couple.
+
+**What texts do:** when the first reply email goes out, the couple also gets a short text (if they gave a mobile). One follow-up text goes with the first follow-up email. Texts are only sent 8am–8pm, at most `MAX_TEXTS_PER_COUPLE_PER_DAY` automatic texts a day, and every text says "Reply STOP to opt out" where needed. If a couple replies STOP, they're never texted again by that supplier. If they text back anything else, follow-ups stop and the supplier gets an email with their message.
+
+> ⚠ **Flag for a professional:** texting couples is covered by PECR in the same way as email. Nettrack only texts couples who contacted the supplier first (the "soft opt-in"), and honours STOP permanently, but get the wording of your client contract and privacy page checked. Twilio is a US company, so phone numbers and texts pass through the US (covered by Twilio's data-processing agreement and the UK–US data bridge; check Twilio is still certified).
+
+### f) Netlify: hosting (section 6)
 Sign up at **netlify.com** with your GitHub account.
 
-### f) GitHub: your code
+### g) GitHub: your code
 The code lives in your `Nettrack` repository. Make sure the Claude GitHub App has access to it (https://claude.ai/connect-github) so updates can be pushed.
 
 ---
@@ -156,7 +175,9 @@ npm run worker     # terminal 2
 10. **Reports:** open **Reports**, pick a client and month, and tap **Send this report now** to email it to yourself (test mode).
 11. **Landing page (Phase 3):** open http://localhost:3000 and fill in **Book a free demo** (wait 3 seconds before sending). It appears at the top of your dashboard and you get an email.
 12. **Payments (Phase 3, Stripe test mode):** open a client's page → **Billing** → choose a plan → pay with card `4242 4242 4242 4242`. With `stripe listen` running (section 2d step 5), the status changes to *Active*. To see what happens when someone cancels: in Stripe → **Customers** → that customer → their subscription → **Cancel subscription → Immediately**. The client's automations pause and you get an email. (Clients cancelling through **Manage billing** stop at the end of the period they've paid for.)
-13. **Supplier view:** the demo suppliers log in as `you+dave@…` and `you+priya@…` (plus-versions of your email). See the note in 2a about login emails.
+13. **Texts and missed calls (Phase 4):** Dave's Discos is on **Pro** with texts on. Open *Priya & Sam*: the **Texts** box shows the reply text that went with the email, and you can send a one-off text. *Caller 07700 900303* shows a missed call that was texted back, and the couple's text reply. With no Twilio keys, texts you send are printed in terminal 1.
+14. **Content ideas (Phase 4):** open **Ideas**, choose Dave's Discos and press **Write this month's ideas**. With `AI_MOCK=true` you get sample ideas straight away; with real Claude it takes a few minutes (it uses Anthropic's cheaper batch service, so refresh the page). Each idea has a hook, a shot list and a caption with a **Copy** button. Every Pro client automatically gets 5 new ideas by email on the 1st of each month.
+15. **Supplier view:** the demo suppliers log in as `you+dave@…` and `you+priya@…` (plus-versions of your email). See the note in 2a about login emails.
 
 > Forwarded enquiries and couples' replies arrive through the Resend webhook, which needs a public web address. Test those once the app is on Netlify (section 6).
 
@@ -165,8 +186,8 @@ npm run worker     # terminal 2
 ## 5. Run the tests
 
 ```bash
-npm test            # 75 logic tests: timings, safety checker, forms, links, reports, review emails, prices, billing rules, Stripe signatures. No setup needed.
-npm run test:db     # 78 database tests: proves suppliers can't see each other's data or touch billing, and checks who gets review requests
+npm test            # 132 logic tests: timings, safety checker, forms, links, reports, review emails, prices, billing rules, Stripe and Twilio signatures, phone numbers, STOP replies, content ideas, system health. No setup needed.
+npm run test:db     # 98 database tests: proves suppliers can't see each other's data (including texts, calls and content ideas) or touch billing and phone settings, and checks who gets review requests
 ```
 
 The security tests need a PostgreSQL database to create a throwaway copy in. The easiest way is **Docker Desktop** + `npx supabase start` (they connect to it automatically). Or point them at any Postgres:
@@ -181,6 +202,7 @@ What the security tests prove, logged in as Supplier A, they **cannot**:
 - change their own admin-only settings (slug, pause switch)
 - see or cancel Supplier B's review requests or reports, create review requests, or write reports
 - change their own plan, subscription status or Stripe details, or see demo requests
+- see Supplier B's texts, missed calls, text opt-outs or content ideas, write texts directly, remove an opt-out, or change their own text-number settings
 
 Not-logged-in visitors see nothing at all.
 
@@ -196,6 +218,7 @@ The database tests also check **who is due a review request**: only booked coupl
    - **Supabase → Authentication → URL Configuration:** set Site URL to your Netlify address and add `https://YOUR-SITE.netlify.app/auth/confirm` to Redirect URLs.
    - **Resend → Webhooks:** add `https://YOUR-SITE.netlify.app/api/inbound` (section 2c step 4).
    - **Stripe → Webhooks:** add `https://YOUR-SITE.netlify.app/api/stripe/webhook` (section 2d step 5), then put its `whsec_…` secret in Netlify and redeploy.
+   - **Twilio (Pro clients):** set each number's Messaging and Voice addresses (section 2e step 4). Twilio checks are tied to `APP_URL`, so it must exactly match your site's address (no trailing slash).
 4. **Check the scheduler:** Netlify → **Logs → Functions → tick** should show a line every minute, like `[tick] 200 {"ok":true,"processed":0,...}`.
 5. Send yourself a test enquiry through `https://YOUR-SITE.netlify.app/f/demo-daves-discos`.
 
@@ -236,7 +259,8 @@ Forwarded emails from the supplier's own address or from known platforms (Hitche
 - [ ] Registered with the ICO (data protection fee, from £40 a year), which processors and controllers in the UK usually need. Check at ico.org.uk.
 - [ ] Tried at least 10 real-looking enquiries in test mode, and the replies look right
 - [ ] Stripe account activated, live keys and live webhook in Netlify, `npm run stripe:setup` run with the live key, Customer Portal activated in live mode
-- [ ] Your prices and plan features checked in `src/lib/plans.ts` (Pro lists Phase 4 features as "coming soon")
+- [ ] Your prices and plan features checked in `src/lib/plans.ts`
+- [ ] Pro clients only: Twilio account upgraded, UK regulatory bundle approved, a number bought per client, both webhook addresses set, and a test text and a test missed call tried with `TEST_PHONE` set to your mobile
 - [ ] Terms of service for clients (cancellation, refunds, what each plan includes) **checked by a solicitor**
 - [ ] **Logs → System health** shows only ✅ (apart from “Test mode”, and “Billing” if you're not taking card payments yet)
 - [ ] **Then** set `TEST_MODE=false` on Netlify and redeploy, and check **System health** again
@@ -255,6 +279,8 @@ Assumptions: each client gets **30 enquiries a month**. Each enquiry uses about 
 | Netlify (free plan may be enough at first; Pro if limits are hit) | £0–£15 | £15 | £15 |
 | Resend (free = 3,000 emails/month, 100/day; Pro = 50,000) | £16 | £16 | £16 |
 | Claude (about £0.08 per enquiry) | ~£25 | ~£120 | ~£240 |
+| Content ideas (Pro: about £0.05 per client a month, batch half-price) | £0–£1 | ~£1 | ~£3 |
+| Twilio (Pro clients only: number ~£1/month + ~4p a text + ~1p a minute for forwarded calls; about £4 per client a month) | per Pro client | per Pro client | per Pro client |
 | Domain | £1 | £1 | £1 |
 | Review requests + monthly reports (Phase 2: no AI, just a few extra emails) | £0 | £0 | £0 |
 | Stripe fees (about 1.5% + 20p per UK card payment, plus 0.7% for subscriptions; taken from payments, not billed) | ~£40 | ~£200 | ~£400 |
@@ -281,6 +307,8 @@ Claude is the biggest cost. Ways to reduce it later: prompt caching (the supplie
 | Stripe: checkout, portal, webhook | `src/lib/billing.ts`, `src/app/api/stripe/webhook/`, `src/app/pay/`, `src/app/(app)/billing/` |
 | Landing page and demo form | `src/app/page.tsx`, `src/app/_landing/`, `src/lib/demo.ts` |
 | Forwarded emails and couples' replies | `src/lib/inbound.ts`, `src/app/api/inbound/` |
+| Texts and missed calls (Twilio) | `src/lib/sms/`, `src/app/api/twilio/`, `src/lib/phone.ts` |
+| Content ideas | `src/lib/ai/content-ideas.ts` (the AI instructions), `src/lib/ideas.ts` (monthly run), `src/app/(app)/ideas/` |
 | Pages | `src/app/` (logged-in pages are in `src/app/(app)/`) |
 | Scheduler | `netlify/functions/tick.mts` (live), `scripts/worker.ts` (laptop) |
 | Test data | `scripts/seed.ts` |
@@ -304,3 +332,7 @@ Claude is the biggest cost. Ways to reduce it later: prompt caching (the supplie
 - **"No Stripe price called nettrack_…":** run `npm run stripe:setup` with the same key (test or live) the app is using.
 - **A client's automations paused by themselves:** their subscription was cancelled or payments failed (you'll have had an email, and the Logs page says so). They switch back on automatically when the client pays again.
 - **Forwarded enquiries don't appear:** check the Resend webhook is pointed at `/api/inbound` with event `email.received`, and that `RESEND_WEBHOOK_SECRET` matches.
+- **Texts aren't sent:** the client must be **Pro**, have **Texts on** and a Twilio number, and not be paused; the couple must have given a UK mobile (07…), not replied STOP, and it must be 8am–8pm. In test mode, `TEST_PHONE` must be set or texts are only printed. **Logs → System health → Texts** says what's missing; failed texts are listed on the Logs page with a Retry button.
+- **Twilio says "11200 HTTP retrieval failure" or the app logs "bad Twilio signature":** the webhook address in Twilio must start with exactly your `APP_URL` (same `https://`, no trailing slash), and `TWILIO_AUTH_TOKEN` must be the current one (it changes if you regenerate it in Twilio).
+- **A couple rang but got no text:** withheld numbers and landlines can't be texted (the supplier still gets an email). A number is only texted back once every 24 hours. In Setup B, check the divert is on: dial `*#61#`.
+- **Content ideas stuck on "Working on it":** they normally take a few minutes. After 25 hours they're marked failed and you can press the button again. Check the Anthropic key and credit.

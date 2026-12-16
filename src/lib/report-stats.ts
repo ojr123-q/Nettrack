@@ -23,6 +23,10 @@ export type ReportInput = {
   reviews: ReviewRow[];
   /** How many hours the supplier used to take to reply, before Nettrack (from their profile). */
   baselineReplyHours: number | null;
+  /** Phase 4 (Pro): missed calls in the month, how many we texted back, and texts sent. */
+  missedCalls?: number;
+  missedCallsTextedBack?: number;
+  textsSent?: number;
 };
 
 export type MonthlyReport = {
@@ -42,6 +46,9 @@ export type MonthlyReport = {
   reviewRequestsSent: number;
   reviewRemindersSent: number;
   reviewClicks: number;
+  missedCalls: number;
+  missedCallsTextedBack: number;
+  textsSent: number;
 };
 
 /** Is this timestamp inside the month? (start inclusive, end exclusive) */
@@ -77,5 +84,8 @@ export function buildReport(input: ReportInput, bounds: { start: Date; end: Date
     reviewRequestsSent: input.reviews.filter((r) => inside(r.sent_at, bounds.start, bounds.end)).length,
     reviewRemindersSent: input.reviews.filter((r) => inside(r.reminder_sent_at, bounds.start, bounds.end)).length,
     reviewClicks: input.reviews.filter((r) => inside(r.clicked_at, bounds.start, bounds.end)).length,
+    missedCalls: input.missedCalls ?? 0,
+    missedCallsTextedBack: input.missedCallsTextedBack ?? 0,
+    textsSent: input.textsSent ?? 0,
   };
 }

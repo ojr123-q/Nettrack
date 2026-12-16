@@ -39,7 +39,7 @@ export async function loadReport(
   // Quoted versions for the "or" filter below (the dots and colons in times need quoting).
   const qf = `"${from}"`;
   const qt = `"${to}"`;
-  const [enq, booked, followUps, replied, reviews] = await Promise.all([
+  const [enq, booked, followUps, replied, reviews, calls, texts] = await Promise.all([
     db.from("enquiries").select("client_id, received_at, first_reply_at, status, value_pence")
       .eq("client_id", client.id).neq("consent_basis", "past_customer").gte("received_at", from).lt("received_at", to),
     db.from("enquiries").select("value_pence")
@@ -57,8 +57,12 @@ export async function loadReport(
         `and(reminder_sent_at.gte.${qf},reminder_sent_at.lt.${qt}),` +
         `and(clicked_at.gte.${qf},clicked_at.lt.${qt})`,
       ),
+    // Phase 4: missed calls and texts
+    db.from("missed_calls").select("texted_back").eq("client_id", client.id).gte("created_at", from).lt("created_at", to),
+    db.from("texts").select("id", { count: "exact", head: true })
+      .eq("client_id", client.id).eq("direction", "outbound").eq("status", "sent").gte("sent_at", from).lt("sent_at", to),
   ]);
-  for (const res of [enq, booked, followUps, replied, reviews]) {
+  for (const res of [enq, booked, followUps, replied, reviews, calls, texts]) {
     if (res.error) throw new Error(`Could not load report figures: ${res.error.message}`);
   }
   return buildReport(
@@ -70,6 +74,9 @@ export async function loadReport(
       couplesReplied: replied.count ?? 0,
       reviews: (reviews.data ?? []) as ReviewRow[],
       baselineReplyHours: client.baseline_reply_hours,
+      missedCalls: calls.data?.length ?? 0,
+      missedCallsTextedBack: (calls.data ?? []).filter((c) => c.texted_back).length,
+      textsSent: texts.count ?? 0,
     },
     { start, end },
   );

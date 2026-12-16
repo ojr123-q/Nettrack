@@ -2,6 +2,7 @@
  * The pipeline: every enquiry, as a board (columns by status) or a list.
  * On a phone the board scrolls sideways one column at a time.
  */
+import { coupleLabel } from "@/lib/phone";
 import Link from "next/link";
 import { requireViewer } from "@/lib/auth";
 import { userDb } from "@/lib/supabase/server";
@@ -18,7 +19,7 @@ export default async function PipelinePage({ searchParams }: { searchParams: Sea
   const { data: clients } = await db.from("clients").select("id, business_name").order("business_name");
   let q = db
     .from("enquiries")
-    .select("id, client_id, couple_name, wedding_date, venue, status, value_pence, received_at, needs_attention, source")
+    .select("id, client_id, couple_name, phone, wedding_date, venue, status, value_pence, received_at, needs_attention, source")
     .order("received_at", { ascending: false })
     .limit(500);
   if (clientFilter) q = q.eq("client_id", clientFilter);
@@ -85,7 +86,7 @@ function EnquiryCard({ e, clientName, showStatus }: { e: Enquiry; clientName?: s
     <Link href={`/enquiries/${e.id}`} className="block">
       <Card className="!p-3 hover:border-brand-600">
         <div className="flex items-start justify-between gap-2">
-          <span className="font-semibold">{e.couple_name ?? "Unknown couple"}</span>
+          <span className="font-semibold">{coupleLabel(e)}</span>
           <span className="text-sm font-semibold">{e.value_pence ? formatPounds(e.value_pence) : ""}</span>
         </div>
         <div className="text-sm text-gray-600">{formatWeddingDate(e.wedding_date)}{e.venue ? ` · ${e.venue}` : ""}</div>

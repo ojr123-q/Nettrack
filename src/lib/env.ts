@@ -63,6 +63,13 @@ export const env = {
   /** whsec_... from the Stripe webhook you create (see README). */
   get stripeWebhookSecret() { return required("STRIPE_WEBHOOK_SECRET"); },
 
+  // ----- Twilio: texts and missed calls (Phase 4, optional) -----
+  /** ACxxxxxxxx from the Twilio console. */
+  get twilioAccountSid() { return process.env.TWILIO_ACCOUNT_SID ?? ""; },
+  /** The Auth Token next to it. Also used to check that webhooks really come from Twilio. */
+  get twilioAuthToken() { return process.env.TWILIO_AUTH_TOKEN ?? ""; },
+  get twilioConfigured() { return !!process.env.TWILIO_ACCOUNT_SID && !!process.env.TWILIO_AUTH_TOKEN; },
+
   // ----- Landing page -----
   /** Optional: your Calendly (or similar) link, shown after someone asks for a demo. */
   get demoBookingUrl() { return process.env.DEMO_BOOKING_URL ?? ""; },
@@ -72,4 +79,8 @@ export const env = {
   get testMode() { return bool("TEST_MODE", true); },
   get testEmail() { return process.env.TEST_EMAIL || process.env.ADMIN_EMAIL || ""; },
   get maxEmailsPerCouplePerDay() { return Number(process.env.MAX_EMAILS_PER_COUPLE_PER_DAY ?? 2); },
+  /** In TEST MODE every text goes to this UK mobile. Empty = texts are only printed, never sent. */
+  get testPhone() { return process.env.TEST_PHONE ?? ""; },
+  /** Most automatic texts one couple can get in a day (texts you type yourself aren't limited by this). */
+  get maxTextsPerCouplePerDay() { return Number(process.env.MAX_TEXTS_PER_COUPLE_PER_DAY ?? 1); },
 };

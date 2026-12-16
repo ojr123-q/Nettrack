@@ -5,7 +5,7 @@ import { env } from "@/lib/env";
 import { loadHealth } from "@/lib/health";
 import { userDb } from "@/lib/supabase/server";
 import { buttonClass, Card, Empty, Notice, Page } from "@/components/ui";
-import { retryMessageAction, runNowAction } from "./actions";
+import { retryMessageAction, retryTextAction, runNowAction } from "./actions";
 
 const fmt = (ts: string) =>
   new Date(ts).toLocaleString("en-GB", { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit", timeZone: "Europe/London" });
@@ -13,13 +13,15 @@ const fmt = (ts: string) =>
 export default async function LogsPage() {
   await requireAdmin();
   const db = await userDb();
-  const [{ data: failed }, { data: events }, { data: clients }, { count: queued }] = await Promise.all([
+  const [{ data: failed }, { data: events }, { data: clients }, { count: queued }, { data: failedTexts }] = await Promise.all([
     db.from("messages").select("id, client_id, enquiry_id, kind, error, attempts, updated_at").eq("status", "failed")
       .order("updated_at", { ascending: false }).limit(50),
     db.from("system_events").select("*").order("created_at", { ascending: false }).limit(100),
     db.from("clients").select("id, business_name"),
     db.from("messages").select("id", { count: "exact", head: true }).in("status", ["scheduled", "approved"])
       .lte("scheduled_for", new Date().toISOString()),
+    db.from("texts").select("id, client_id, enquiry_id, kind, error, attempts, updated_at").eq("status", "failed")
+      .order("updated_at", { ascending: false }).limit(50),
   ]);
   const health = await loadHealth(db);
   const name = new Map((clients ?? []).map((c) => [c.id as string, c.business_name as string]));
@@ -69,6 +71,27 @@ export default async function LogsPage() {
             </Card>
           ))}
         </div>
+      )}
+
+      {(failedTexts ?? []).length > 0 && (
+        <>
+          <h2 className="mb-2 mt-6 text-lg font-bold">Failed texts ({failedTexts!.length})</h2>
+          <div className="mb-6 space-y-2">
+            {failedTexts!.map((t) => (
+              <Card key={t.id} className="flex flex-wrap items-center justify-between gap-2">
+                <div className="text-sm">
+                  <Link href={`/enquiries/${t.enquiry_id}`} className="font-semibold underline">{name.get(t.client_id)} · {t.kind.replace("_", " ")} text</Link>
+                  <div className="text-red-700">{t.error}</div>
+                  <div className="text-xs text-gray-500">{t.attempts} attempts · {fmt(t.updated_at)}</div>
+                </div>
+                <form action={retryTextAction}>
+                  <input type="hidden" name="textId" value={t.id} />
+                  <button className={buttonClass("secondary")}>Retry</button>
+                </form>
+              </Card>
+            ))}
+          </div>
+        </>
       )}
 
       <h2 className="mb-2 mt-6 text-lg font-bold">Recent events</h2>

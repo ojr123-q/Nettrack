@@ -6,15 +6,25 @@ import { notFound } from "next/navigation";
 import { requireViewer } from "@/lib/auth";
 import { FLAG_LABELS, type Flag } from "@/lib/ai/guardrails";
 import { userDb } from "@/lib/supabase/server";
+import { coupleLabel, displayPhone } from "@/lib/phone";
 import { REVIEW_REMINDER_DAYS, reviewDueDate } from "@/lib/schedule";
+import { smsBlockedReason } from "@/lib/sms/texts";
 import {
-  formatWeddingDate, REVIEW_STATUS_LABELS, type Client, type Enquiry, type Message, type ReviewRequest,
+  formatWeddingDate, REVIEW_STATUS_LABELS, type Client, type Enquiry, type Message, type ReviewRequest, type Text,
 } from "@/lib/types";
 import { buttonClass, Card, Notice, Page, StatusBadge } from "@/components/ui";
 import {
   cancelReviewAction, clearAttentionAction, deleteEnquiryAction, stopFollowUpsAction, stopReviewReminderAction,
 } from "./actions";
-import { ApprovalForm, StatusForm } from "./forms";
+import { ApprovalForm, SendTextForm, StatusForm } from "./forms";
+
+const TEXT_KIND_LABEL: Record<string, string> = {
+  reply: "Text with first reply",
+  follow_up: "Follow-up text",
+  missed_call: "Missed-call text",
+  manual: "Text",
+  couple_text: "They texted",
+};
 
 const KIND_LABEL: Record<string, string> = {
   initial_reply: "First reply",
@@ -49,17 +59,27 @@ export default async function EnquiryPage({ params }: { params: Promise<{ id: st
   const { data: e } = await db.from("enquiries").select("*").eq("id", id).maybeSingle();
   if (!e) notFound();
   const enquiry = e as Enquiry;
-  const [{ data: client }, { data: msgs }, { data: rev }] = await Promise.all([
-    db.from("clients").select("business_name, slug, google_review_link, review_delay_days").eq("id", enquiry.client_id).single(),
+  const [{ data: client }, { data: msgs }, { data: rev }, { data: txts }, { data: optout }] = await Promise.all([
+    db.from("clients")
+      .select("business_name, slug, google_review_link, review_delay_days, plan, sms_enabled, twilio_number, automations_paused")
+      .eq("id", enquiry.client_id).single(),
     db.from("messages").select("*").eq("enquiry_id", id).order("created_at", { ascending: true }),
     db.from("review_requests").select("*").eq("enquiry_id", id).maybeSingle(),
+    db.from("texts").select("*").eq("enquiry_id", id).order("created_at", { ascending: true }),
+    enquiry.mobile
+      ? db.from("sms_optouts").select("phone").eq("client_id", enquiry.client_id).eq("phone", enquiry.mobile).maybeSingle()
+      : Promise.resolve({ data: null }),
   ]);
+  const texts = (txts ?? []) as Text[];
   const messages = (msgs ?? []) as Message[];
-  const c = client as Pick<Client, "business_name" | "slug" | "google_review_link" | "review_delay_days">;
+  const c = client as Pick<Client, "business_name" | "slug" | "google_review_link" | "review_delay_days" | "plan" | "sms_enabled" | "twilio_number" | "automations_paused">;
+  // Texts (Pro): can we text this couple from the business's number?
+  const textsOn = !smsBlockedReason(c);
+  const canText = textsOn && !!enquiry.mobile && !optout;
   const review = rev as ReviewRequest | null;
 
   return (
-    <Page title={enquiry.couple_name ?? "Unknown couple"} actions={<StatusBadge status={enquiry.status} />}>
+    <Page title={coupleLabel(enquiry)} actions={<StatusBadge status={enquiry.status} />}>
       <div className="grid gap-4 lg:grid-cols-3">
         <div className="space-y-4 lg:col-span-2">
           {enquiry.needs_attention && (
@@ -100,6 +120,36 @@ export default async function EnquiryPage({ params }: { params: Promise<{ id: st
             </ol>
           </Card>
 
+          {(texts.length > 0 || textsOn) && (
+            <Card>
+              <h2 className="mb-2 font-bold">Texts</h2>
+              {texts.length === 0 && <p className="mb-2 text-sm text-gray-500">No texts yet.</p>}
+              <ol className="mb-3 space-y-2">
+                {texts.map((t) => (
+                  <li key={t.id} className={`rounded-xl border p-3 ${t.direction === "inbound" ? "border-brand-100 bg-brand-50" : "border-gray-200"}`}>
+                    <div className="mb-1 flex flex-wrap justify-between gap-2 text-sm">
+                      <span className="font-semibold">{TEXT_KIND_LABEL[t.kind]}</span>
+                      <span className={t.status === "failed" ? "font-semibold text-red-700" : "text-gray-500"}>
+                        {STATUS_LABEL[t.status]} {t.status === "sent" || t.status === "received" ? when(t.sent_at) : t.status === "scheduled" ? `for ${when(t.scheduled_for)}` : ""}
+                      </span>
+                    </div>
+                    {t.error && t.status !== "sent" && <p className="text-sm text-red-700">{t.error}</p>}
+                    <p className="whitespace-pre-wrap text-sm">{t.body}</p>
+                  </li>
+                ))}
+              </ol>
+              {canText ? (
+                <SendTextForm enquiryId={id} />
+              ) : (
+                <p className="text-sm text-gray-500">
+                  {optout ? "They've opted out of texts (replied STOP), so we won't text them again."
+                    : !enquiry.mobile ? "No UK mobile number for this couple, so we can't text them."
+                    : "Texts are switched off for this business."}
+                </p>
+              )}
+            </Card>
+          )}
+
           <Card>
             <h2 className="mb-2 font-bold">Their enquiry</h2>
             <p className="whitespace-pre-wrap text-sm">{enquiry.message ?? "(no message)"}</p>
@@ -130,7 +180,7 @@ export default async function EnquiryPage({ params }: { params: Promise<{ id: st
               <div><dt className="inline text-gray-500">Guests: </dt><dd className="inline">{enquiry.guest_count ?? "—"}</dd></div>
               <div><dt className="inline text-gray-500">Budget: </dt><dd className="inline">{enquiry.budget ?? "—"}</dd></div>
               <div><dt className="inline text-gray-500">Email: </dt><dd className="inline break-all">{enquiry.email ?? "—"}</dd></div>
-              <div><dt className="inline text-gray-500">Phone: </dt><dd className="inline">{enquiry.phone ? <a className="underline" href={`tel:${enquiry.phone}`}>{enquiry.phone}</a> : "—"}</dd></div>
+              <div><dt className="inline text-gray-500">Phone: </dt><dd className="inline">{enquiry.phone ? <a className="underline" href={`tel:${enquiry.phone}`}>{displayPhone(enquiry.phone)}</a> : "—"}</dd></div>
               <div><dt className="inline text-gray-500">Came in: </dt><dd className="inline">{when(enquiry.received_at)} via {enquiry.source}</dd></div>
               <div><dt className="inline text-gray-500">Follow-ups: </dt><dd className="inline">{enquiry.sequence_active ? "On" : "Stopped"}</dd></div>
             </dl>

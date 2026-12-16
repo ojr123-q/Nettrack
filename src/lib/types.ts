@@ -55,6 +55,11 @@ export type Client = {
   billing_interval: "month" | "year" | null;
   current_period_end: string | null;
   cancel_at_period_end: boolean;
+  // Texts and calls (Phase 4, Pro plan)
+  sms_enabled: boolean;
+  twilio_number: string | null;
+  forward_to_phone: string | null;
+  missed_call_text: string | null;
   created_at: string;
   updated_at: string;
 };
@@ -68,15 +73,19 @@ export const STATUSES = {
   lost: "Lost",
 } as const;
 export type EnquiryStatus = keyof typeof STATUSES;
+/** Once an enquiry reaches one of these, no more follow-ups (email or text). */
+export const STOP_STATUSES: EnquiryStatus[] = ["call_booked", "booked", "lost"];
 
 export type Enquiry = {
   id: string;
   client_id: string;
-  source: "form" | "email" | "manual";
+  source: "form" | "email" | "manual" | "phone" | "sms";
   source_ref: string | null;
   couple_name: string | null;
   email: string | null;
   phone: string | null;
+  /** The phone tidied to +447... if it's a UK mobile (worked out by the database). */
+  mobile: string | null;
   wedding_date: string | null; // YYYY-MM-DD
   venue: string | null;
   guest_count: number | null;
@@ -195,4 +204,52 @@ export type DemoRequest = {
   message: string | null;
   handled: boolean;
   created_at: string;
+};
+
+// ----- Phase 4 -----
+export type TextKind = "reply" | "follow_up" | "missed_call" | "manual" | "couple_text";
+export type TextStatus = "scheduled" | "sending" | "sent" | "failed" | "cancelled" | "received";
+export type Text = {
+  id: string;
+  client_id: string;
+  enquiry_id: string;
+  direction: "outbound" | "inbound";
+  kind: TextKind;
+  status: TextStatus;
+  scheduled_for: string | null;
+  to_phone: string | null;
+  from_phone: string | null;
+  body: string;
+  sent_at: string | null;
+  provider_id: string | null;
+  sent_by: string | null;
+  error: string | null;
+  attempts: number;
+  created_at: string;
+  updated_at: string;
+};
+
+export type ContentIdea = {
+  title: string;
+  format: string;
+  hook: string;
+  shots: string[];
+  caption: string;
+  hashtags: string[];
+  best_day: string;
+};
+/** One month's plan: a theme for the month and a handful of ideas. */
+export type ContentPlan = { theme: string; ideas: ContentIdea[] };
+export type ContentIdeasRow = {
+  client_id: string;
+  month: string; // YYYY-MM-01
+  status: "generating" | "ready" | "failed";
+  ideas: ContentPlan;
+  generations: number;
+  batch_id: string | null;
+  emailed_at: string | null;
+  attempts: number;
+  error: string | null;
+  created_at: string;
+  updated_at: string;
 };

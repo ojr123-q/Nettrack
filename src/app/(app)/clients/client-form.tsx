@@ -6,6 +6,7 @@
 import { useActionState } from "react";
 import { buttonClass, Card, Field, Notice } from "@/components/ui";
 import { faqsToText, packagesToText, toneExamplesToText } from "@/lib/client-form";
+import { displayPhone } from "@/lib/phone";
 import { BUSINESS_TYPES, type Client } from "@/lib/types";
 import { createClientAction, updateClientAction, type FormState } from "./actions";
 
@@ -118,6 +119,37 @@ export function ClientForm({ client, isAdmin }: { client?: Client; isAdmin: bool
           )}
         </div>
       </Card>
+
+      {(isAdmin || c?.plan === "pro") && (
+        <Card className="space-y-3">
+          <h2 className="text-lg font-bold">8. Texts and missed calls <span className="text-sm font-normal text-gray-500">(Pro plan)</span></h2>
+          {isAdmin && (
+            <>
+              <Field label="Plan" hint="Set automatically when they pay through Stripe. Change it here for clients you bill another way.">
+                <select name="plan" defaultValue={c?.plan ?? "starter"}>
+                  <option value="starter">Starter</option>
+                  <option value="pro">Pro (texts, missed calls, content ideas)</option>
+                </select>
+              </Field>
+              <label className="flex items-center gap-2 font-normal">
+                <input type="checkbox" name="sms_enabled" defaultChecked={c?.sms_enabled ?? false} className="h-5 w-5" />
+                Switch on texts and missed-call text-back
+              </label>
+              <div className="grid gap-3 sm:grid-cols-2">
+                <Field label="Their text number (from Twilio)" hint="The UK number you bought for them in Twilio (README → Twilio).">
+                  <input name="twilio_number" inputMode="tel" defaultValue={displayPhone(c?.twilio_number)} placeholder="07700 900123" />
+                </Field>
+                <Field label="Ring this phone first (optional)" hint="Fill in if couples will ring the Twilio number: it rings this phone for 20 seconds, then texts back if unanswered. Leave empty if their own mobile diverts missed calls to the Twilio number.">
+                  <input name="forward_to_phone" inputMode="tel" defaultValue={displayPhone(c?.forward_to_phone)} placeholder="07123 456789" />
+                </Field>
+              </div>
+            </>
+          )}
+          <Field label="Missed-call text (optional)" hint="What we text someone whose call was missed. Leave empty for: “Hi, it's [name] from [business]. Sorry I missed your call! Are you enquiring about a wedding? Reply with your date and venue and I'll get straight back to you.”">
+            <textarea name="missed_call_text" rows={3} maxLength={320} defaultValue={c?.missed_call_text ?? ""} />
+          </Field>
+        </Card>
+      )}
 
       {state.errors && state.errors.length > 0 && (
         <Notice kind="error"><ul className="list-disc pl-5">{state.errors.map((e) => <li key={e}>{e}</li>)}</ul></Notice>

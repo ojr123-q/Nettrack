@@ -18,7 +18,7 @@ import { checkDraft, FLAG_LABELS, type Flag } from "./guardrails";
 import { EXTRACT_SYSTEM, enquiryBlock, followUpSystem, initialReplySystem, retryNote } from "./prompts";
 
 let _client: Anthropic | null = null;
-function anthropic(): Anthropic {
+export function anthropic(): Anthropic {
   if (!env.anthropicKey) {
     throw new Error("ANTHROPIC_API_KEY is not set. Add it to .env.local, or set AI_MOCK=true to test without AI.");
   }

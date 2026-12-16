@@ -1,5 +1,6 @@
 /**
  * TEST DATA: 2 fake suppliers (a DJ and a photographer) and 10 realistic enquiries.
+ * Dave's Discos is on the Pro plan (Phase 4), with texts and a missed call to show.
  *
  *   npm run seed
  *
@@ -57,6 +58,10 @@ const dave = {
   reply_mode: "approve",
   google_review_link: "https://example.com/review-dave",
   baseline_reply_hours: 19,
+  // Phase 4: Pro plan with texts switched on (a made-up number; Twilio isn't needed to try it)
+  plan: "pro",
+  sms_enabled: true,
+  twilio_number: "+447700900999",
 };
 
 const lens = {
@@ -100,10 +105,12 @@ type E = {
   message: string; status: string; received: number; replyMins: number | null; value: number | null; source: string;
   /** Phase 2: a past customer (wedding already happened), and what's happened with their review request. */
   past?: "due" | "clicked";
+  /** Phase 4: their mobile (Dave's couples get texts too). */
+  phone?: string;
 };
 const daveEnquiries: E[] = [
-  { couple_name: "Sophie & Tom", email: "sophie.tom@example.com", wedding: 240, venue: "Hampton Manor", guests: 120, budget: "£800–£1,000", message: "Hi Dave! We're getting married next August and want a packed dance floor, lots of 90s and Motown. Are you free?", status: "new", received: -0.01, replyMins: null, value: null, source: "form" },
-  { couple_name: "Priya & Sam", email: "priya.sam@example.com", wedding: 300, venue: "Coombe Abbey", guests: 150, budget: null, message: "Hiya, we saw you on Hitched. Could you send prices for the full day including the ceremony?", status: "replied", received: -2, replyMins: 2, value: 89500, source: "email" },
+  { couple_name: "Sophie & Tom", email: "sophie.tom@example.com", wedding: 240, venue: "Hampton Manor", guests: 120, budget: "£800–£1,000", message: "Hi Dave! We're getting married next August and want a packed dance floor, lots of 90s and Motown. Are you free?", status: "new", received: -0.01, replyMins: null, value: null, source: "form", phone: "07700 900301" },
+  { couple_name: "Priya & Sam", email: "priya.sam@example.com", wedding: 300, venue: "Coombe Abbey", guests: 150, budget: null, message: "Hiya, we saw you on Hitched. Could you send prices for the full day including the ceremony?", status: "replied", received: -2, replyMins: 2, value: 89500, source: "email", phone: "07700 900302" },
   { couple_name: "Laura & Mike", email: "laura.mike@example.com", wedding: 190, venue: "The Belfry", guests: 90, budget: "£700", message: "Do you do an evening-only package? We already have a band for the afternoon.", status: "follow_up", received: -6, replyMins: 1, value: 59500, source: "form" },
   { couple_name: "Aisha & Daniel", email: "aisha.daniel@example.com", wedding: 120, venue: "Birmingham Botanical Gardens", guests: 110, budget: null, message: "We'd love a mix of Bollywood and pop. Is that something you can do?", status: "call_booked", received: -9, replyMins: 3, value: 119500, source: "email" },
   { couple_name: "Chloe & Ryan", email: "chloe.ryan@example.com", wedding: 60, venue: "Hogarths Hotel", guests: 80, budget: "£900", message: "Hi! Our DJ cancelled, can you help? Wedding is in two months.", status: "booked", received: -20, replyMins: 2, value: 89500, source: "form" },
@@ -120,7 +127,7 @@ const lensEnquiries: E[] = [
   { couple_name: "Ella & Sam", email: "ella.sam@example.com", wedding: -12, venue: "Elmore Court", guests: 90, budget: null, message: "Booked through Instagram.", status: "booked", received: -300, replyMins: 4, value: 185000, source: "manual", past: "due" },
 ];
 
-async function insertClient(c: Record<string, unknown>, enquiries: E[]) {
+async function insertClient(c: Record<string, unknown>, enquiries: E[], extra?: (clientId: string) => Promise<void>) {
   await db.from("clients").delete().eq("slug", c.slug as string);
   const { data: client, error } = await db.from("clients").insert(c).select("id").single();
   if (error || !client) throw new Error(`Could not create ${c.business_name}: ${error?.message}`);
@@ -131,7 +138,7 @@ async function insertClient(c: Record<string, unknown>, enquiries: E[]) {
     const { data: enq, error: eErr } = await db.from("enquiries").insert({
       client_id: client.id, source: e.source, couple_name: e.couple_name, email: e.email,
       wedding_date: dateOnly(days(e.wedding)), venue: e.venue, guest_count: e.guests, budget: e.budget,
-      message: e.message, status: e.status, value_pence: e.value, received_at: iso(received),
+      message: e.message, status: e.status, value_pence: e.value, received_at: iso(received), phone: e.phone ?? null,
       first_reply_at: firstReply ? iso(firstReply) : null,
       sequence_active: !["call_booked", "booked", "lost"].includes(e.status),
       // When it moved to Call booked / Booked / Lost (used by the monthly report)
@@ -149,6 +156,15 @@ async function insertClient(c: Record<string, unknown>, enquiries: E[]) {
     }
 
     const first = e.couple_name.split(" ")[0];
+    // Phase 4: the short text that goes with the first reply email
+    if (firstReply && e.phone && c.sms_enabled) {
+      await db.from("texts").insert({
+        client_id: client.id, enquiry_id: enq.id, direction: "outbound", kind: "reply", status: "sent",
+        to_phone: "+44" + e.phone.replace(/\s/g, "").slice(1), from_phone: c.twilio_number, sent_at: iso(firstReply),
+        body: `Hi ${first}, it's ${c.sign_off_name} from ${c.business_name}. Thanks for your wedding enquiry! I've just emailed you all the details (worth checking your spam folder). Any questions, just reply to this text.`,
+        provider_id: `seed_text_${enq.id}`,
+      });
+    }
     if (firstReply) {
       await db.from("messages").insert({
         client_id: client.id, enquiry_id: enq.id, direction: "outbound", kind: "initial_reply", step: 0,
@@ -178,15 +194,39 @@ async function insertClient(c: Record<string, unknown>, enquiries: E[]) {
       });
     }
   }
+  if (extra) await extra(client.id);
   const past = enquiries.filter((e) => e.past).length;
   console.log(`✓ ${c.business_name}: ${enquiries.length - past} enquiries + ${past} past customer${past === 1 ? "" : "s"} (login: ${c.login_email})`);
 }
 
+/** Phase 4: a missed call yesterday, texted back, and the caller's reply. */
+async function daveMissedCall(clientId: string) {
+  const called = days(-1);
+  const texted = new Date(called.getTime() + 40_000);
+  const { data: enq, error } = await db.from("enquiries").insert({
+    client_id: clientId, source: "phone", phone: "+447700900303", couple_name: null,
+    message: "(Missed phone call)", status: "replied", received_at: iso(called), first_reply_at: iso(texted),
+    sequence_active: false, couple_replied_at: iso(new Date(called.getTime() + 600_000)),
+    needs_attention: "Missed call: we texted them back. Give them a ring too.",
+  }).select("id").single();
+  if (error || !enq) throw new Error(error?.message);
+  await db.from("missed_calls").insert({ call_sid: `seed_call_${enq.id}`, client_id: clientId, enquiry_id: enq.id, from_phone: "+447700900303", texted_back: true, created_at: iso(called) });
+  await db.from("texts").insert([
+    { client_id: clientId, enquiry_id: enq.id, direction: "outbound", kind: "missed_call", status: "sent", to_phone: "+447700900303",
+      from_phone: dave.twilio_number, sent_at: iso(texted), provider_id: `seed_mc_${enq.id}`,
+      body: "Hi, it's Dave from Dave's Discos. Sorry I missed your call! Are you enquiring about a wedding? Reply with your date and venue and I'll get straight back to you." },
+    { client_id: clientId, enquiry_id: enq.id, direction: "inbound", kind: "couple_text", status: "received", from_phone: "+447700900303",
+      to_phone: dave.twilio_number, sent_at: iso(new Date(called.getTime() + 600_000)), provider_id: `seed_in_${enq.id}`,
+      body: "Hi Dave, yes! Saturday 14 August 2027 at Hogarths. Are you free? Jade" },
+  ]);
+}
+
 async function main() {
-  await insertClient(dave, daveEnquiries);
+  await insertClient(dave, daveEnquiries, daveMissedCall);
   await insertClient(lens, lensEnquiries);
   console.log("\nDone. Log in at /login with your ADMIN_EMAIL to see everything.");
-  console.log("With `npm run worker` running, the past customers' review requests go out (to TEST_EMAIL) between 8am and 8pm.");
+  console.log("With `npm run worker` running, the past customers' review requests go out (to TEST_EMAIL) between 8am and 8pm,");
+  console.log("and Dave's Discos (Pro) gets this month's social content ideas.");
 }
 main().catch((e) => {
   console.error("Seeding failed:", e.message);

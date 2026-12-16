@@ -9,6 +9,8 @@
  *                                       A: Yes, anywhere in the West Midlands.
  *   Past replies: separate each one with a line containing just ---
  */
+import { ukPhone } from "./phone";
+import { isPlanId } from "./plans";
 import { BUSINESS_TYPES, type Client, type Faq, type Package } from "./types";
 
 export function parsePackages(text: string): Package[] {
@@ -129,6 +131,30 @@ export function readClientForm(form: FormData): { data: Partial<Client>; errors:
     review_delay_days: Number.isInteger(reviewDelay) && reviewDelay >= 0 && reviewDelay <= 60 ? reviewDelay : 7,
     baseline_reply_hours: baseline && Number.isFinite(Number(baseline)) ? Number(baseline) : null,
   };
+  // ----- Phase 4: plan, texts and missed calls -----
+  // (plan, sms_enabled, twilio_number and forward_to_phone are admin-only:
+  //  the save action drops them for suppliers, and the database refuses them too)
+  // Only read fields that were actually on the form, so saving never wipes them by accident.
+  const plan = s(form, "plan");
+  if (plan && isPlanId(plan)) data.plan = plan;
+  if (form.has("twilio_number")) {
+    data.sms_enabled = form.get("sms_enabled") === "on";
+    const twilio = s(form, "twilio_number");
+    data.twilio_number = twilio ? ukPhone(twilio) : null;
+    if (twilio && !data.twilio_number) errors.push("The text number must be a UK phone number, e.g. 07700 900123.");
+    const forward = s(form, "forward_to_phone");
+    data.forward_to_phone = forward ? ukPhone(forward) : null;
+    if (forward && !data.forward_to_phone) errors.push("“Ring this phone first” must be a UK phone number.");
+    if (data.twilio_number && data.forward_to_phone === data.twilio_number) {
+      errors.push("“Ring this phone first” can't be the text number itself (calls would go round in circles).");
+    }
+    if (data.sms_enabled && !data.twilio_number) errors.push("To switch texts on, add the business's text number (from Twilio) too.");
+  }
+  if (form.has("missed_call_text")) {
+    data.missed_call_text = s(form, "missed_call_text");
+    if ((data.missed_call_text ?? "").length > 320) errors.push("The missed-call text is too long (320 characters at most).");
+  }
+
   for (const url of ["website", "calendar_link", "booking_link", "contract_link", "google_review_link"] as const) {
     const v = data[url];
     if (v && !/^https?:\/\//i.test(v)) errors.push(`${url.replace(/_/g, " ")} must start with https://`);

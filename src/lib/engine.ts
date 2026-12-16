@@ -25,11 +25,11 @@ import {
   followUpTime, isClosingStep, isWithinSendingHours, nextSendingTime, startOfLondonDay, tomorrowMorning,
 } from "./schedule";
 import { adminDb } from "./supabase/admin";
+import { addSmsOptOut, cancelPendingTexts, queueCompanionText } from "./sms/texts";
 import { approvalToken, unsubscribeToken } from "./tokens";
-import type { Client, Enquiry, EnquiryStatus, Message } from "./types";
+import { STOP_STATUSES, type Client, type Enquiry, type EnquiryStatus, type Message } from "./types";
 
 const MAX_SEND_ATTEMPTS = 3;
-const STOP_STATUSES: EnquiryStatus[] = ["call_booked", "booked", "lost"];
 
 // ---------------------------------------------------------------------------
 // Small database helpers
@@ -63,7 +63,7 @@ export function normaliseEmail(email: string | null | undefined): string | null 
 // 1. A new enquiry arrives
 // ---------------------------------------------------------------------------
 export type NewEnquiry = {
-  source: "form" | "email" | "manual";
+  source: "form" | "email" | "manual" | "phone" | "sms";
   sourceRef?: string | null;
   couple_name?: string | null;
   email?: string | null;
@@ -89,7 +89,7 @@ export async function createEnquiry(clientId: string, input: NewEnquiry, actor: 
   const email = normaliseEmail(input.email);
 
   let needsAttention = input.needs_attention ?? null;
-  if (!email) needsAttention = "No email address for the couple – reply to them yourself.";
+  if (!email && !needsAttention) needsAttention = "No email address for the couple – reply to them yourself.";
   if (client.automations_paused) needsAttention = "Automations are paused for this client – nothing was sent.";
 
   const { data: enquiry, error } = await db
@@ -375,6 +375,9 @@ async function sendToCouple(client: Client, enquiry: Enquiry, m: Message) {
     details: { message_id: m.id, kind: m.kind, step: m.step, to: result.deliveredTo, test_mode: env.testMode, dry_run: result.dryRun },
   });
 
+  // Phase 4: a short text to go with it (Pro clients, UK mobiles only; never throws).
+  await queueCompanionText(client, enquiry, m.kind, m.step);
+
   // Queue the next follow-up.
   const firstReplyAt = new Date(patch.first_reply_at ?? enquiry.first_reply_at ?? sentAt);
   await scheduleNextFollowUp(client, enquiry, m.step + 1, firstReplyAt);
@@ -455,6 +458,7 @@ export async function stopSequence(enquiryId: string, reason: string, actor: str
     .in("kind", ["follow_up", "closing"])
     .in("status", ["scheduled", "pending_approval", "approved"])
     .select("id");
+  await cancelPendingTexts(enquiryId, reason);
   await audit({
     clientId: enquiry.client_id, enquiryId, actor, action: "sequence.stopped",
     details: { reason, cancelled: cancelled?.length ?? 0 },
@@ -528,8 +532,12 @@ export async function unsubscribe(clientId: string, email: string) {
   const db = adminDb();
   const e = email.toLowerCase();
   await db.from("suppressions").upsert({ client_id: clientId, email: e, reason: "unsubscribed" }, { onConflict: "client_id,email" });
-  const { data: enquiries } = await db.from("enquiries").select("id").eq("client_id", clientId).eq("email", e);
-  for (const row of enquiries ?? []) await stopSequence(row.id, "The couple unsubscribed", "couple");
+  const { data: enquiries } = await db.from("enquiries").select("id, mobile").eq("client_id", clientId).eq("email", e);
+  for (const row of enquiries ?? []) {
+    await stopSequence(row.id, "The couple unsubscribed", "couple");
+    // Opting out of emails means no texts either.
+    if (row.mobile) await addSmsOptOut(clientId, row.mobile as string, "couple");
+  }
   // No review request or reminder either.
   await db.from("review_requests").update({ status: "cancelled", next_action_at: null, error: "The couple unsubscribed" })
     .eq("client_id", clientId).eq("to_email", e).eq("status", "scheduled");
@@ -543,6 +551,8 @@ export async function deleteEnquiry(enquiryId: string, actor: string) {
   const enquiry = await getEnquiry(enquiryId);
   const { error } = await adminDb().from("enquiries").delete().eq("id", enquiryId);
   if (error) throw new Error(error.message);
+  // Their texts go with the enquiry automatically; missed-call records hold their number too.
+  await adminDb().from("missed_calls").delete().eq("enquiry_id", enquiryId);
   // The audit entry deliberately contains no personal details.
   await audit({ clientId: enquiry.client_id, enquiryId, actor, action: "enquiry.deleted_gdpr" });
 }

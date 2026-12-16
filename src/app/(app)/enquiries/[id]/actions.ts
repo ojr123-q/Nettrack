@@ -8,12 +8,13 @@ import { redirect } from "next/navigation";
 import { after } from "next/server";
 import { actorLabel, requireAdmin, requireViewer } from "@/lib/auth";
 import {
-  approveMessage, deleteEnquiry, onStatusChanged, rejectMessage, runDueWork, stopSequence,
+  approveMessage, deleteEnquiry, getClient, getEnquiry, onStatusChanged, rejectMessage, runDueWork, stopSequence,
 } from "@/lib/engine";
 import { errorText } from "@/lib/log";
 import { cancelReviewRequest, stopReviewReminder } from "@/lib/reviews";
+import { sendTextNow } from "@/lib/sms/texts";
 import { userDb } from "@/lib/supabase/server";
-import { STATUSES, type EnquiryStatus } from "@/lib/types";
+import { STATUSES, type Client, type Enquiry, type EnquiryStatus } from "@/lib/types";
 
 export type ActionState = { ok?: string; error?: string };
 
@@ -131,4 +132,25 @@ export async function stopReviewReminderAction(form: FormData) {
   const r = await visibleReview(String(form.get("reviewId")));
   await stopReviewReminder(r.id, actorLabel(viewer));
   revalidatePath(`/enquiries/${r.enquiry_id}`);
+}
+
+/** "Send a text" on the enquiry page (Pro): goes from the business's Nettrack number. */
+export async function sendTextAction(_: ActionState, form: FormData): Promise<ActionState> {
+  try {
+    const viewer = await requireViewer();
+    const id = String(form.get("enquiryId"));
+    // Row Level Security: only works if this person can see the enquiry.
+    const db = await userDb();
+    const { data: visible } = await db.from("enquiries").select("id").eq("id", id).maybeSingle();
+    if (!visible) return { error: "Enquiry not found, or you don't have access to it." };
+    const enquiry: Enquiry = await getEnquiry(id);
+    const client: Client = await getClient(enquiry.client_id);
+    const { outcome } = await sendTextNow({
+      client, enquiry, kind: "manual", body: String(form.get("body") ?? ""), actor: actorLabel(viewer),
+    });
+    revalidatePath(`/enquiries/${id}`);
+    return outcome === "sent" ? { ok: "Text sent." } : { error: `Not sent: ${outcome}.` };
+  } catch (e) {
+    return { error: errorText(e) };
+  }
 }
