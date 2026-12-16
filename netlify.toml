@@ -1,0 +1,8 @@
+# Netlify settings. Netlify detects Next.js automatically; this just pins the basics.
+[build]
+  command = "npm run build"
+  publish = ".next"
+
+[functions]
+  # The every-minute scheduler lives in netlify/functions/tick.mts
+  directory = "netlify/functions"
