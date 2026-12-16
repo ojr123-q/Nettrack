@@ -46,3 +46,6 @@ supabase/.branches/
 
 # Allow the example settings file
 !.env.example
+
+# Netlify build output (made on each build)
+.netlify/
