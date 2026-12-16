@@ -11,6 +11,7 @@ import { runDueWork } from "@/lib/engine";
 import { errorText, logEvent } from "@/lib/log";
 import { runMonthlyReports } from "@/lib/reports";
 import { planReviewRequests, processDueReviews } from "@/lib/reviews";
+import { adminDb } from "@/lib/supabase/admin";
 
 export const maxDuration = 26;
 
@@ -41,6 +42,16 @@ export async function POST(request: Request) {
   const errors = [messages, reviewsPlanned, reviews, reports]
     .filter((x): x is { error: string } => !!x && typeof x === "object" && "error" in x)
     .map((x) => x.error);
+
+  // Stamp "the background job ran" so the health check can spot it stopping.
+  // (If stamping fails, just log it: it must never stop the real work.)
+  await adminDb().from("heartbeats").upsert({
+    name: "scheduler",
+    ran_at: new Date().toISOString(),
+    ok: errors.length === 0,
+    detail: errors.length ? errors.join(" | ").slice(0, 500) : null,
+  }).then(({ error }) => { if (error) console.error("heartbeat failed:", error.message); });
+
   return Response.json(
     {
       ok: errors.length === 0,

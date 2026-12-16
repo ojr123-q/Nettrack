@@ -13,7 +13,7 @@ import Anthropic from "@anthropic-ai/sdk";
 import { zodOutputFormat } from "@anthropic-ai/sdk/helpers/zod";
 import { z } from "zod";
 import { env } from "../env";
-import type { Client, Enquiry } from "../types";
+import { formatWeddingDate, type Client, type Enquiry } from "../types";
 import { checkDraft, FLAG_LABELS, type Flag } from "./guardrails";
 import { EXTRACT_SYSTEM, enquiryBlock, followUpSystem, initialReplySystem, retryNote } from "./prompts";
 
@@ -97,7 +97,7 @@ function subjectFor(client: Client, enquiry: Enquiry, kind: DraftKind): string {
 /** Simple, safe template text used when AI_MOCK=true. */
 function mockBody(client: Client, enquiry: Enquiry, kind: DraftKind): string {
   const name = firstNames(enquiry);
-  const when = enquiry.wedding_date ? ` on ${enquiry.wedding_date}` : "";
+  const when = enquiry.wedding_date ? ` on ${formatWeddingDate(enquiry.wedding_date)}` : "";
   const where = enquiry.venue ? ` at ${enquiry.venue}` : "";
   const next = client.booking_link
     ? `Would you like to book a quick call? You can pick a time here: ${client.booking_link}`

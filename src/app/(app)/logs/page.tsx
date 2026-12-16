@@ -2,6 +2,7 @@
 import Link from "next/link";
 import { requireAdmin } from "@/lib/auth";
 import { env } from "@/lib/env";
+import { loadHealth } from "@/lib/health";
 import { userDb } from "@/lib/supabase/server";
 import { buttonClass, Card, Empty, Notice, Page } from "@/components/ui";
 import { retryMessageAction, runNowAction } from "./actions";
@@ -20,6 +21,7 @@ export default async function LogsPage() {
     db.from("messages").select("id", { count: "exact", head: true }).in("status", ["scheduled", "approved"])
       .lte("scheduled_for", new Date().toISOString()),
   ]);
+  const health = await loadHealth(db);
   const name = new Map((clients ?? []).map((c) => [c.id as string, c.business_name as string]));
 
   return (
@@ -35,6 +37,18 @@ export default async function LogsPage() {
           {" "}Email: <strong>{env.resendKey ? "Resend" : "dry run (no RESEND_API_KEY)"}</strong>.
         </Notice>
       </div>
+
+      <h2 className="mb-2 text-lg font-bold">System health</h2>
+      <Card className="mb-6 !p-0">
+        <ul className="divide-y text-sm">
+          {health.map((h) => (
+            <li key={h.name} className="flex gap-2 p-3">
+              <span aria-hidden>{h.level === "ok" ? "✅" : h.level === "warning" ? "⚠️" : "❌"}</span>
+              <span><strong>{h.name}:</strong> {h.message}</span>
+            </li>
+          ))}
+        </ul>
+      </Card>
 
       <h2 className="mb-2 text-lg font-bold">Failed sends ({failed?.length ?? 0})</h2>
       {(failed ?? []).length === 0 ? (

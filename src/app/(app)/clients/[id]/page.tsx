@@ -76,7 +76,7 @@ export default async function ClientPage({
       </Card>
 
       <div className="mb-4">
-        <BillingPanel client={c} paid={!!paid} payLink={env.stripeConfigured ? `${env.appUrl}/pay/${payToken(c.id, env.appSecret)}` : undefined} />
+        <BillingPanel forAdmin client={c} paid={!!paid} payLink={env.stripeConfigured ? `${env.appUrl}/pay/${payToken(c.id, env.appSecret)}` : undefined} />
       </div>
 
       <ClientForm client={c} isAdmin />

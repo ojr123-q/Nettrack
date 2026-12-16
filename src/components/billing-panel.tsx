@@ -15,9 +15,12 @@ function day(ts: string | null) {
   return ts ? new Date(ts).toLocaleDateString("en-GB", { day: "numeric", month: "long", year: "numeric", timeZone: "Europe/London" }) : "";
 }
 
-export function BillingPanel({ client, paid, payLink }: { client: Client; paid?: boolean; payLink?: string }) {
+export function BillingPanel({ client, paid, payLink, forAdmin }: { client: Client; paid?: boolean; payLink?: string; forAdmin?: boolean }) {
   if (!env.stripeConfigured) {
-    return <Card><Notice kind="warning">Billing isn&apos;t set up yet: add STRIPE_SECRET_KEY (see README → Stripe).</Notice></Card>;
+    // The admin gets the technical fix; a supplier just gets a friendly note.
+    return <Card><Notice kind="warning">{forAdmin
+      ? <>Billing isn&apos;t set up yet: add STRIPE_SECRET_KEY (see README → Stripe).</>
+      : <>Online payments aren&apos;t switched on yet. We&apos;ll be in touch about billing, so there&apos;s nothing you need to do.</>}</Notice></Card>;
   }
   const live = hasLiveSubscription(client);
   return (

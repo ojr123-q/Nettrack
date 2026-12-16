@@ -179,7 +179,7 @@ async function insertClient(c: Record<string, unknown>, enquiries: E[]) {
     }
   }
   const past = enquiries.filter((e) => e.past).length;
-  console.log(`✓ ${c.business_name}: ${enquiries.length - past} enquiries + ${past} past customers (login: ${c.login_email})`);
+  console.log(`✓ ${c.business_name}: ${enquiries.length - past} enquiries + ${past} past customer${past === 1 ? "" : "s"} (login: ${c.login_email})`);
 }
 
 async function main() {

@@ -59,6 +59,7 @@ You'll do these by hand. Each is free to start.
    1. `20261216000001_init.sql` (Phase 1: the main tables and security rules)
    2. `20261216000002_reviews_reports.sql` (Phase 2: review requests and monthly reports)
    3. `20261216000003_billing.sql` (Phase 3: billing and demo requests)
+   4. `20261216000004_health.sql` (the health check: spots the background job stopping)
 
    When a future update adds a new file here, run just that new file the same way.
 4. **Authentication → URL Configuration:**
@@ -237,7 +238,10 @@ Forwarded emails from the supplier's own address or from known platforms (Hitche
 - [ ] Stripe account activated, live keys and live webhook in Netlify, `npm run stripe:setup` run with the live key, Customer Portal activated in live mode
 - [ ] Your prices and plan features checked in `src/lib/plans.ts` (Pro lists Phase 4 features as "coming soon")
 - [ ] Terms of service for clients (cancellation, refunds, what each plan includes) **checked by a solicitor**
-- [ ] **Then** set `TEST_MODE=false` on Netlify and redeploy
+- [ ] **Logs → System health** shows only ✅ (apart from “Test mode”, and “Billing” if you're not taking card payments yet)
+- [ ] **Then** set `TEST_MODE=false` on Netlify and redeploy, and check **System health** again
+
+After going live, glance at your dashboard each day: if anything stops working (the background job stops, emails get stuck, a key setting is missing), a **red “Something needs fixing” box** appears at the top saying what and how to fix it.
 
 ---
 
@@ -289,6 +293,7 @@ Claude is the biggest cost. Ways to reduce it later: prompt caching (the supplie
 
 - **"Missing setting X"**: add it to `.env.local` (or Netlify environment variables) and restart.
 - **Login link says expired:** links work once and expire after an hour. Check you changed the email templates (2a step 5).
+- **Red “Something needs fixing” box on the dashboard:** open **Logs → System health**; each line says what's wrong and what to do.
 - **Nothing is being sent:** is `npm run worker` running (laptop), or is the `tick` function showing every minute (Netlify)? Check the **Logs** page for errors.
 - **Emails don't arrive (no domain yet):** Resend's test sender only delivers to the email you signed up to Resend with. Keep `TEST_MODE=true` and `TEST_EMAIL` set to that address.
 - **A reply is stuck "Waiting for approval" in Auto-send mode:** the safety checker found a problem. The warning is shown on the enquiry.

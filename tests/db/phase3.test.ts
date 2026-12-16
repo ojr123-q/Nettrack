@@ -100,3 +100,13 @@ describe("demo requests and Stripe events", () => {
     await expect(pool.query(`insert into public.stripe_events (id, type) values ('evt_1','x')`)).rejects.toThrow(/duplicate key/);
   });
 });
+
+describe("heartbeats (health check)", () => {
+  it("only the admin can read them; suppliers and the public see nothing and can't write", async () => {
+    await pool.query(`insert into public.heartbeats (name, ran_at) values ('scheduler', now())`);
+    expect((await queryAs(pool, ADMIN, `select * from public.heartbeats`)).rowCount).toBe(1);
+    expect((await queryAs(pool, DAVE, `select * from public.heartbeats`)).rowCount).toBe(0);
+    expect((await queryAs(pool, ANON, `select * from public.heartbeats`)).rowCount).toBe(0);
+    await expect(queryAs(pool, DAVE, `insert into public.heartbeats (name, ran_at) values ('x', now())`)).rejects.toThrow();
+  });
+});

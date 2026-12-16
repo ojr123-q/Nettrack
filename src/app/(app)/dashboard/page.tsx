@@ -7,11 +7,12 @@
 import Link from "next/link";
 import { requireViewer } from "@/lib/auth";
 import { formatDuration, formatPercent, startOfMonth, summarise, summariseByClient, type StatRow } from "@/lib/stats";
+import { loadHealth } from "@/lib/health";
 import { userDb } from "@/lib/supabase/server";
 import { subscriptionLabel } from "@/lib/plans";
 import { BUSINESS_TYPES, formatPounds, type Client, type DemoRequest, type Enquiry, type Message } from "@/lib/types";
 import { markDemoHandledAction } from "./actions";
-import { Card, Empty, LinkButton, Page, Stat } from "@/components/ui";
+import { Card, Empty, LinkButton, Notice, Page, Stat } from "@/components/ui";
 
 export default async function DashboardPage() {
   const viewer = await requireViewer();
@@ -29,6 +30,8 @@ export default async function DashboardPage() {
     // Only the admin can see these (Row Level Security); suppliers get an empty list.
     db.from("demo_requests").select("*").eq("handled", false).order("created_at", { ascending: false }).limit(10),
   ]);
+  // Health check (admin only): anything that would stop emails going out.
+  const problems = viewer.isAdmin ? (await loadHealth(db)).filter((c) => c.level === "problem") : [];
   const demos = (demosRes.data ?? []) as DemoRequest[];
   const clients = (clientsRes.data ?? []) as Client[];
   const rows = (monthRes.data ?? []) as StatRow[];
@@ -52,6 +55,15 @@ export default async function DashboardPage() {
       title={viewer.isAdmin ? "Dashboard" : `Hello${clients[0] ? `, ${clients[0].sign_off_name}` : ""}`}
       actions={viewer.isAdmin ? <LinkButton href="/clients/new">+ New client</LinkButton> : <LinkButton href="/pipeline">View enquiries</LinkButton>}
     >
+      {problems.length > 0 && (
+        <div className="mb-4">
+          <Notice kind="error">
+            <strong>Something needs fixing:</strong>
+            <ul className="mt-1 list-disc pl-5">{problems.map((p) => <li key={p.name}><strong>{p.name}:</strong> {p.message}</li>)}</ul>
+            <Link href="/logs" className="mt-1 inline-block font-semibold underline">See System health on the Logs page</Link>
+          </Notice>
+        </div>
+      )}
       {!viewer.isAdmin && clients.length === 0 && (
         <Empty>Your login isn&apos;t linked to a business yet. Please contact Nettrack support.</Empty>
       )}
