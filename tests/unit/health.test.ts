@@ -64,7 +64,7 @@ describe("health check", () => {
     expect(level(live({ smsClients: 1 }, { testMode: true, hasTestPhone: false }), "Texts")).toBe("warning");
   });
   it("flags an APP_URL that isn't https (links in emails would break)", () => {
-    expect(problems(live({}, { appUrl: "nettrack-jchv.netlify.app" }))).toContain("Website address");
+    expect(problems(live({}, { appUrl: "nettrack-uk.netlify.app" }))).toContain("Website address");
     expect(problems(live({}, { appUrl: "http://localhost:3000" }))).not.toContain("Website address");
   });
 });

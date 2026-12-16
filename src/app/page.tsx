@@ -2,11 +2,13 @@
  * PUBLIC LANDING PAGE (Phase 3): what Nettrack does, pricing, FAQs and
  * "Book a free demo". Edit the wording freely; prices come from src/lib/plans.ts.
  */
+import { Logo } from "@/components/logo";
 import Link from "next/link";
 import { annualPence, PLANS } from "@/lib/plans";
 import { formatPounds } from "@/lib/types";
 import { buttonClass } from "@/components/ui";
 import { DemoForm } from "./_landing/demo-form";
+import { SupplierTypes } from "./_landing/supplier-types";
 
 const STEPS = [
   {
@@ -28,6 +30,9 @@ const FEATURES = [
   ["Sounds like you", "It learns from replies you've already sent, so every reply sounds like you wrote it."],
   ["You stay in control", "Approve, edit or reject every reply from your phone until you're happy to let it run."],
   ["Reviews on autopilot", "A week after each wedding, your couples are asked for a Google review, with one gentle reminder."],
+  ["Never miss a call (Pro)", "Missed a call while you're at a wedding? The couple gets a friendly text within a minute, and you get their number by email."],
+  ["Texts as well as email (Pro)", "Couples who leave a mobile number get a short text with your reply, so it's seen straight away, not lost in their inbox."],
+  ["Content ideas every month (Pro)", "Five short video ideas with captions on the 1st of each month, written for your business and the season."],
   ["Know your numbers", "See every enquiry, its value and where it's up to, plus a report on the 1st of every month."],
   ["UK GDPR friendly", "Data stored in the UK/EU, unsubscribe links on every follow-up, and a data processing agreement."],
 ];
@@ -47,7 +52,7 @@ export default function Home() {
     <div className="bg-white">
       {/* ---------- Top bar ---------- */}
       <header className="mx-auto flex w-full max-w-6xl items-center justify-between px-4 py-4">
-        <span className="text-xl font-bold text-brand-700">Nettrack</span>
+        <Logo size={32} className="text-xl" />
         <nav className="flex items-center gap-4 text-sm font-semibold">
           <a href="#pricing" className="hidden text-gray-700 sm:inline">Pricing</a>
           <a href="#faq" className="hidden text-gray-700 sm:inline">FAQ</a>
@@ -61,13 +66,50 @@ export default function Home() {
         <p className="mb-3 text-sm font-semibold uppercase tracking-wide text-brand-600">For UK wedding suppliers</p>
         <h1 className="text-4xl font-bold leading-tight sm:text-5xl">Couples book whoever replies first. <span className="text-brand-700">Make it you.</span></h1>
         <p className="mx-auto mt-5 max-w-2xl text-lg text-gray-600">
-          Couples message 5 to 10 suppliers at once. Nettrack replies to every enquiry in under 2 minutes, in your voice, and follows up until they book, even while you&apos;re working a wedding.
+          Couples message several suppliers at once and often book the one who gets back first. Nettrack replies to every enquiry in under 2 minutes, in your voice, and follows up until they book, even while you&apos;re working a wedding.
         </p>
         <div className="mt-8 flex flex-col justify-center gap-3 sm:flex-row">
           <a href="#demo" className={buttonClass("primary")}>Book a free demo</a>
           <a href="#how" className={buttonClass("secondary")}>See how it works</a>
         </div>
         <p className="mt-4 text-sm text-gray-500">Done for you · set up on one call · cancel any time</p>
+      </section>
+
+      {/* ---------- Example: what a couple sees ---------- */}
+      <section className="mx-auto max-w-4xl px-4 pb-16">
+        <h2 className="text-center text-2xl font-bold sm:text-3xl">What your couples see</h2>
+        <p className="mt-2 text-center text-gray-600">An example: an enquiry comes in late on a Saturday while you&apos;re at a wedding.</p>
+        <div className="mt-8 grid gap-4 md:grid-cols-2">
+          <div className="rounded-2xl border border-gray-200 bg-gray-50 p-5">
+            <p className="text-xs font-semibold uppercase tracking-wide text-gray-500">10:41pm · Enquiry from Sophie</p>
+            <p className="mt-3">&ldquo;Hi! We&apos;re getting married at Hampton Manor next August, about 120 guests. Are you free and how much is it?&rdquo;</p>
+          </div>
+          <div className="rounded-2xl border-2 border-brand-600 bg-white p-5">
+            <p className="text-xs font-semibold uppercase tracking-wide text-brand-700">10:42pm · Your reply, sent by Nettrack</p>
+            <p className="mt-3">&ldquo;Hi Sophie, congratulations! Hampton Manor is a lovely venue. Our Full Day package is from £895 and covers your ceremony, drinks and evening. I&apos;ll check the diary for your date and confirm personally. Would a quick call this week help? Dave&rdquo;</p>
+          </div>
+        </div>
+        <p className="mt-3 text-center text-sm text-gray-500">Written from your real prices and past replies. No reply from them? A friendly follow-up goes out a couple of days later.</p>
+
+        <div className="mt-10 grid gap-4 sm:grid-cols-2">
+          <div className="rounded-2xl bg-brand-50 p-5">
+            <h3 className="font-bold">You do this</h3>
+            <ul className="mt-2 space-y-1 text-gray-700">
+              <li>✓ One 15-minute setup call</li>
+              <li>✓ Tap &ldquo;approve&rdquo; on your phone (or let it send itself)</li>
+              <li>✓ Talk to couples who are ready to book</li>
+            </ul>
+          </div>
+          <div className="rounded-2xl bg-brand-600 p-5 text-white">
+            <h3 className="font-bold">We do the rest</h3>
+            <ul className="mt-2 space-y-1">
+              <li>✓ Reply to every enquiry in under 2 minutes</li>
+              <li>✓ Follow up until they book or say no</li>
+              <li>✓ Ask past couples for Google reviews</li>
+              <li>✓ Send you a report every month</li>
+            </ul>
+          </div>
+        </div>
       </section>
 
       {/* ---------- How it works ---------- */}
@@ -85,6 +127,8 @@ export default function Home() {
           </div>
         </div>
       </section>
+
+      <SupplierTypes />
 
       {/* ---------- Features ---------- */}
       <section className="mx-auto max-w-6xl px-4 py-16">
@@ -152,6 +196,7 @@ export default function Home() {
         <span>© {new Date().getFullYear()} Nettrack</span>
         <span className="flex gap-4">
           <Link href="/privacy" className="underline">Privacy</Link>
+          <Link href="/terms" className="underline">Terms</Link>
           <Link href="/login" className="underline">Client login</Link>
         </span>
       </footer>

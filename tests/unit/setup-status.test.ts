@@ -9,7 +9,7 @@ const core = {
   ADMIN_EMAIL: "me@example.com",
   APP_SECRET: "a".repeat(64),
   CRON_SECRET: "c".repeat(64),
-  APP_URL: "https://nettrack-jchv.netlify.app",
+  APP_URL: "https://nettrack-uk.netlify.app",
 };
 
 describe("setup checklist", () => {

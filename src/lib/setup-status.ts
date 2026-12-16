@@ -27,7 +27,7 @@ export function setupChecklist(s: Settings): SetupGroup[] {
         item("ADMIN_EMAIL", "Your own email address: logging in with it makes you the admin"),
         item("APP_SECRET", "Already done for you", has(s, "APP_SECRET") && s.APP_SECRET!.length >= 32),
         item("CRON_SECRET", "Already done for you"),
-        item("APP_URL", "Your site's address, e.g. https://nettrack-jchv.netlify.app"),
+        item("APP_URL", "Your site's address, e.g. https://nettrack-uk.netlify.app"),
       ],
     },
     {

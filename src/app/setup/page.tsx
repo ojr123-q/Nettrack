@@ -9,7 +9,7 @@ import { createClient } from "@supabase/supabase-js";
 import { coreReady, setupChecklist } from "@/lib/setup-status";
 
 export const dynamic = "force-dynamic";
-export const metadata = { title: "Setup – Nettrack", robots: { index: false } };
+export const metadata = { title: "Setup", robots: { index: false } };
 
 /** Can we reach the database, and has the setup file been run? */
 async function databaseCheck(): Promise<{ ok: boolean; message: string }> {

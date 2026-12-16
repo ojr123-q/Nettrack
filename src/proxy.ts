@@ -28,6 +28,6 @@ export async function proxy(request: NextRequest) {
 export const config = {
   // Skip static files, public forms, webhooks and the scheduler.
   matcher: [
-    "/((?!_next/static|_next/image|favicon.ico|embed.js|f/|api/|r/|rv/|u/|pay/|privacy).*)",
+    "/((?!_next/static|_next/image|favicon.ico|icon.svg|apple-icon.png|opengraph-image.png|twitter-image.png|manifest.webmanifest|robots.txt|sitemap.xml|icon-.*\\.png|embed.js|f/|api/|r/|rv/|u/|pay/|privacy|terms|setup).*)",
   ],
 };

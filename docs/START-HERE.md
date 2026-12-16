@@ -1,9 +1,9 @@
 # Start here: getting Nettrack fully working
 
-Your site is live at **https://nettrack-jchv.netlify.app**. These steps connect it to the services it needs.
+Your site is live at **https://nettrack-uk.netlify.app**. These steps connect it to the services it needs.
 Do them in order. Total time: about 45 minutes. You can do all of it on a laptop; most of it works on a phone too.
 
-**Check your progress any time:** open **https://nettrack-jchv.netlify.app/setup**. Every setting shows ✅ or ❌,
+**Check your progress any time:** open **https://nettrack-uk.netlify.app/setup**. Every setting shows ✅ or ❌,
 with where to find it. When everything in section 1 is ✅ and the database is connected, it says "Nettrack is set up".
 
 Already done for you: `APP_URL`, `APP_SECRET`, `CRON_SECRET`, `TEST_MODE=true`, `COMPANY_NAME`,
@@ -12,7 +12,7 @@ Already done for you: `APP_URL`, `APP_SECRET`, `CRON_SECRET`, `TEST_MODE=true`, 
 ---
 
 ## How to add a setting on Netlify (you'll do this several times)
-1. Go to **app.netlify.com** → open **nettrack-jchv**.
+1. Go to **app.netlify.com** → open **nettrack-uk**.
 2. **Site configuration → Environment variables → Add a variable → Add a single variable.**
 3. **Key** = the name (e.g. `ADMIN_EMAIL`), **Value** = what you copied. Tick **Contains secret values** for keys and passwords.
 4. **Create variable.**
@@ -29,10 +29,11 @@ After adding settings, go to **Deploys → Trigger deploy → Deploy project** s
    (open **github.com/ojr123-q/Nettrack/blob/claude/cool-fermi-cldzv8/supabase/setup-all.sql** and press the **Copy raw file** button, top right of the file), paste it all in, press **Run**.
    You should see "Success. No rows returned".
 5. Left menu → **Authentication → URL Configuration**:
-   - **Site URL:** `https://nettrack-jchv.netlify.app`
-   - **Redirect URLs → Add URL:** `https://nettrack-jchv.netlify.app/auth/confirm`
+   - **Site URL:** `https://nettrack-uk.netlify.app`
+   - **Redirect URLs → Add URL:** `https://nettrack-uk.netlify.app/auth/confirm`
 6. **Authentication → Email Templates.** In **Magic Link** and in **Confirm signup**, replace the link in the message with:
    `{{ .SiteURL }}/auth/confirm?token_hash={{ .TokenHash }}&type=email` and press **Save**.
+   Nicer: paste the ready-made branded emails from **`docs/supabase-email-templates.md`** instead. They already include that link.
 7. **Project Settings → API** (or **API Keys**). Add these to Netlify:
    | Netlify key | Copy from Supabase |
    |---|---|
@@ -72,6 +73,11 @@ After adding settings, go to **Deploys → Trigger deploy → Deploy project** s
 - **ICO registration** (ico.org.uk, from £40/year).
 - **A solicitor** to check: `docs/terms-of-service.md`, `docs/data-processing-note.md` and the privacy page.
 - **Then** set `TEST_MODE` to `false` and trigger a deploy.
+
+## Getting clients
+- **`docs/sales-kit.md`:** who to approach first, messages to copy, answers to common questions, a demo script.
+- **`docs/client-onboarding.md`:** what to send before a setup call, the call itself, and the welcome email.
+- **`docs/brand/`:** your logo files, colours, Instagram profile picture, adding real photos to the website, and choosing a domain name (`domain-names.md`).
 
 ## Stuck?
 Take a screenshot of the screen and send it to Claude.

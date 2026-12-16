@@ -2,13 +2,17 @@
  * Privacy notice (UK GDPR). This is a STARTING POINT, not legal advice:
  * have it checked by a solicitor or a GDPR consultant before you go live.
  */
-export const metadata = { title: "Privacy notice – Nettrack" };
+import Link from "next/link";
+import { Logo } from "@/components/logo";
+
+export const metadata = { title: "Privacy notice" };
 
 export default function PrivacyPage() {
   const company = process.env.COMPANY_NAME || "Nettrack";
   const contact = process.env.PRIVACY_CONTACT_EMAIL || process.env.ADMIN_EMAIL || "privacy@example.co.uk";
   return (
     <main className="mx-auto w-full max-w-2xl space-y-4 px-4 py-10 text-[15px] leading-relaxed [&_h2]:mt-6 [&_h2]:text-lg [&_h2]:font-bold">
+      <Link href="/" aria-label="Home"><Logo size={30} className="text-xl" /></Link>
       <h1 className="text-3xl font-bold">Privacy notice</h1>
       <p>Last updated: {new Date().getFullYear()}</p>
       <p>
