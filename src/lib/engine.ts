@@ -34,12 +34,12 @@ const STOP_STATUSES: EnquiryStatus[] = ["call_booked", "booked", "lost"];
 // ---------------------------------------------------------------------------
 // Small database helpers
 // ---------------------------------------------------------------------------
-async function getClient(id: string): Promise<Client> {
+export async function getClient(id: string): Promise<Client> {
   const { data, error } = await adminDb().from("clients").select("*").eq("id", id).single();
   if (error || !data) throw new Error(`Client not found (${error?.message ?? id})`);
   return data as Client;
 }
-async function getEnquiry(id: string): Promise<Enquiry> {
+export async function getEnquiry(id: string): Promise<Enquiry> {
   const { data, error } = await adminDb().from("enquiries").select("*").eq("id", id).single();
   if (error || !data) throw new Error(`Enquiry not found (${error?.message ?? id})`);
   return data as Enquiry;
@@ -48,7 +48,7 @@ async function updateMessage(id: string, patch: Partial<Message>) {
   const { error } = await adminDb().from("messages").update(patch).eq("id", id);
   if (error) throw new Error(`Could not update message: ${error.message}`);
 }
-async function isSuppressed(clientId: string, email: string): Promise<boolean> {
+export async function isSuppressed(clientId: string, email: string): Promise<boolean> {
   const { data } = await adminDb()
     .from("suppressions").select("email").eq("client_id", clientId).eq("email", email.toLowerCase()).maybeSingle();
   return !!data;
@@ -79,6 +79,8 @@ export type NewEnquiry = {
   needs_attention?: string | null;
   /** true = save it but don't send the instant reply (e.g. you already replied). */
   skipReply?: boolean;
+  /** true = a couple who already booked (added only so they get a review request). */
+  pastCustomer?: boolean;
 };
 
 export async function createEnquiry(clientId: string, input: NewEnquiry, actor: string) {
@@ -106,8 +108,12 @@ export async function createEnquiry(clientId: string, input: NewEnquiry, actor: 
       message: input.message?.trim() || null,
       original_email: input.original_email ?? null,
       value_pence: input.value_pence ?? null,
-      needs_attention: needsAttention,
-      sequence_active: !!email && !client.automations_paused && !input.skipReply,
+      needs_attention: input.pastCustomer ? null : needsAttention,
+      sequence_active: !!email && !client.automations_paused && !input.skipReply && !input.pastCustomer,
+      // PECR: why we're allowed to email them
+      consent_basis: input.pastCustomer ? "past_customer" : "couple_enquired",
+      // Past customers are "booked" but aren't counted as new bookings in stats and reports.
+      ...(input.pastCustomer ? { status: "booked" } : {}),
     })
     .select("*")
     .single();
@@ -116,7 +122,7 @@ export async function createEnquiry(clientId: string, input: NewEnquiry, actor: 
   await audit({ clientId, enquiryId: enquiry.id, actor, action: "enquiry.created", details: { source: input.source } });
 
   let queued = false;
-  if (email && !input.skipReply && !client.automations_paused && !(await isSuppressed(clientId, email))) {
+  if (email && !input.skipReply && !input.pastCustomer && !client.automations_paused && !(await isSuppressed(clientId, email))) {
     const { error: mErr } = await db.from("messages").insert({
       client_id: clientId,
       enquiry_id: enquiry.id,
@@ -284,12 +290,23 @@ async function previousBodies(enquiryId: string): Promise<string[]> {
   return (data ?? []).map((r) => r.body as string).filter(Boolean);
 }
 
-async function countSentToday(email: string): Promise<number> {
-  const { count } = await adminDb()
-    .from("messages").select("id", { count: "exact", head: true })
-    .eq("to_email", email.toLowerCase()).eq("status", "sent")
-    .gte("sent_at", startOfLondonDay(new Date()).toISOString());
-  return count ?? 0;
+/**
+ * How many emails has this couple had from us today (UK time)?
+ * Counts replies/follow-ups AND review requests, for the daily limit.
+ */
+export async function countSentToday(email: string): Promise<number> {
+  const db = adminDb();
+  const since = startOfLondonDay(new Date()).toISOString();
+  const e = email.toLowerCase();
+  const [messages, reviews, reminders] = await Promise.all([
+    db.from("messages").select("id", { count: "exact", head: true })
+      .eq("to_email", e).eq("status", "sent").gte("sent_at", since),
+    db.from("review_requests").select("id", { count: "exact", head: true })
+      .eq("to_email", e).gte("sent_at", since),
+    db.from("review_requests").select("id", { count: "exact", head: true })
+      .eq("to_email", e).gte("reminder_sent_at", since),
+  ]);
+  return (messages.count ?? 0) + (reviews.count ?? 0) + (reminders.count ?? 0);
 }
 
 /** Email the supplier an Approve / Edit / Don't send request. */
@@ -513,6 +530,11 @@ export async function unsubscribe(clientId: string, email: string) {
   await db.from("suppressions").upsert({ client_id: clientId, email: e, reason: "unsubscribed" }, { onConflict: "client_id,email" });
   const { data: enquiries } = await db.from("enquiries").select("id").eq("client_id", clientId).eq("email", e);
   for (const row of enquiries ?? []) await stopSequence(row.id, "The couple unsubscribed", "couple");
+  // No review request or reminder either.
+  await db.from("review_requests").update({ status: "cancelled", next_action_at: null, error: "The couple unsubscribed" })
+    .eq("client_id", clientId).eq("to_email", e).eq("status", "scheduled");
+  await db.from("review_requests").update({ next_action_at: null, error: "The couple unsubscribed" })
+    .eq("client_id", clientId).eq("to_email", e).eq("status", "sent");
   await audit({ clientId, actor: "couple", action: "couple.unsubscribed" });
 }
 

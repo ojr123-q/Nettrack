@@ -5,7 +5,9 @@
  * email from the supplier, not a newsletter (that also helps avoid spam folders).
  * Emails to suppliers have big, thumb-friendly buttons for phones.
  */
-import { formatWeddingDate, type Client, type Enquiry } from "../types";
+import type { MonthlyReport } from "../report-stats";
+import { formatDuration, formatPercent } from "../stats";
+import { formatPounds, formatWeddingDate, type Client, type Enquiry } from "../types";
 
 export function escapeHtml(s: string): string {
   return s
@@ -142,4 +144,131 @@ export function stripQuotedReply(text: string): string {
     if (idx > 0 && idx < cut) cut = idx;
   }
   return text.slice(0, cut).trim() || text.trim();
+}
+
+// ---------------------------------------------------------------------------
+// Phase 2: review requests
+// ---------------------------------------------------------------------------
+
+/** First name(s) for a friendly greeting: "Amy & Ben Smith" -> "Amy & Ben". */
+export function greetingName(coupleName: string | null): string {
+  const name = (coupleName ?? "").trim();
+  if (!name) return "there";
+  const parts = name.split(/\s+(?:&|and)\s+/i).map((p) => p.trim().split(/\s+/)[0]);
+  return parts.filter(Boolean).join(" & ") || "there";
+}
+
+/**
+ * The "please leave us a review" email (and its one reminder).
+ * A fixed, warm template rather than AI: it's short, it never needs checking,
+ * and it costs nothing to send.
+ */
+export function reviewRequestEmail(opts: {
+  client: Client;
+  enquiry: Pick<Enquiry, "couple_name" | "venue">;
+  reviewUrl: string;
+  unsubscribeUrl: string;
+  reminder: boolean;
+}) {
+  const { client, enquiry, reviewUrl, reminder } = opts;
+  const hi = `Hi ${greetingName(enquiry.couple_name)},`;
+  const venue = enquiry.venue ? ` at ${enquiry.venue}` : "";
+  const body = reminder
+    ? `${hi}
+
+Just a gentle nudge in case my last email got buried among all the post-wedding messages! If you have a spare minute, a short review would really help ${client.business_name}:
+
+${reviewUrl}
+
+No worries at all if not, and I won't email about this again.
+
+${client.sign_off_name}`
+    : `${hi}
+
+I hope you're settling into married life! It was a real pleasure being part of your wedding${venue}.
+
+If you have two minutes, I'd be so grateful for a short review. It makes a huge difference to a small business like mine, and helps other couples find us:
+
+${reviewUrl}
+
+Thank you so much, and congratulations again!
+
+${client.sign_off_name}`;
+  const subject = reminder
+    ? `Quick reminder from ${client.business_name}`
+    : `Thank you from ${client.business_name}`;
+  const sig = signature(client);
+  const why = `You're receiving this because you booked ${client.business_name} for your wedding.`;
+  const text = `${body}\n\n${sig}\n\n—\n${why} No more emails please: ${opts.unsubscribeUrl}`;
+  const html = `<div style="font-family:Arial,Helvetica,sans-serif;font-size:15px;line-height:1.55;color:#222;max-width:560px">
+${textToHtml(body.replace(reviewUrl, "[[REVIEW_BUTTON]]")).replace(
+    `<p style="margin:0 0 14px">[[REVIEW_BUTTON]]</p>`,
+    `<p style="margin:0 0 14px"><a href="${reviewUrl}" style="display:inline-block;background:#7c3aed;color:#fff;text-decoration:none;font-weight:bold;padding:12px 20px;border-radius:10px">Leave a review</a></p>`,
+  )}
+<p style="margin:18px 0 0;color:#555;font-size:13px">${escapeHtml(sig).replace(/\n/g, "<br>")}</p>
+<p style="margin:28px 0 0;color:#999;font-size:11px">${escapeHtml(why)} <a href="${opts.unsubscribeUrl}" style="color:#999">Unsubscribe</a></p>
+</div>`;
+  return { subject, text, html };
+}
+
+// ---------------------------------------------------------------------------
+// Phase 2: monthly report to the supplier
+// ---------------------------------------------------------------------------
+
+/** The rows of figures shown in the report (shared by the email and the web page). */
+export function reportLines(r: MonthlyReport): { label: string; value: string; note?: string }[] {
+  const replyNote =
+    r.baselineReplyMinutes != null
+      ? `Before Nettrack: about ${formatDuration(r.baselineReplyMinutes)}${r.timesFaster ? ` (${r.timesFaster}× faster now)` : ""}`
+      : undefined;
+  return [
+    { label: "New enquiries", value: String(r.enquiries) },
+    { label: "Average time to first reply", value: formatDuration(r.avgReplyMinutes), note: replyNote },
+    { label: "Enquiries replied to", value: `${r.replied} (${formatPercent(r.replyRate)})` },
+    { label: "Follow-ups sent", value: String(r.followUpsSent) },
+    { label: "Couples who replied", value: String(r.couplesReplied) },
+    { label: "Bookings", value: String(r.bookings) },
+    { label: "Booked value", value: formatPounds(r.bookedValuePence) },
+    {
+      label: "Review requests sent",
+      value: String(r.reviewRequestsSent),
+      note: r.reviewRemindersSent ? `plus ${r.reviewRemindersSent} reminder${r.reviewRemindersSent === 1 ? "" : "s"}` : undefined,
+    },
+    { label: "Review link clicks", value: String(r.reviewClicks) },
+  ];
+}
+
+export function monthlyReportEmail(client: Client, r: MonthlyReport, dashboardUrl: string) {
+  const lines = reportLines(r);
+  const headline =
+    r.bookings > 0
+      ? `${r.bookings} booking${r.bookings === 1 ? "" : "s"} worth ${formatPounds(r.bookedValuePence)} in ${r.monthLabel}.`
+      : r.enquiries > 0
+        ? `Every one of your ${r.enquiries} enquiries in ${r.monthLabel} got a fast reply.`
+        : `A quiet month – here's your summary for ${r.monthLabel}.`;
+  const subject = `Your Nettrack report for ${r.monthLabel}`;
+  const text = `Hi ${client.sign_off_name},
+
+${headline}
+
+${lines.map((l) => `${l.label}: ${l.value}${l.note ? ` (${l.note})` : ""}`).join("\n")}
+
+See everything in your dashboard: ${dashboardUrl}
+
+Nettrack`;
+  const rows = lines
+    .map(
+      (l) => `<tr><td style="padding:10px 0;border-bottom:1px solid #eee;color:#555">${escapeHtml(l.label)}${
+        l.note ? `<br><span style="font-size:12px;color:#999">${escapeHtml(l.note)}</span>` : ""
+      }</td><td style="padding:10px 0;border-bottom:1px solid #eee;text-align:right;font-weight:bold;font-size:17px">${escapeHtml(l.value)}</td></tr>`,
+    )
+    .join("");
+  const html = `<div style="font-family:Arial,Helvetica,sans-serif;font-size:15px;line-height:1.5;color:#222;max-width:520px;margin:0 auto">
+<p>Hi ${escapeHtml(client.sign_off_name)},</p>
+<p style="font-size:18px;font-weight:bold;color:#6d28d9">${escapeHtml(headline)}</p>
+<table style="width:100%;border-collapse:collapse;margin:0 0 18px">${rows}</table>
+${button(dashboardUrl, "Open my dashboard", "#7c3aed")}
+<p style="color:#999;font-size:12px">Nettrack · monthly report for ${escapeHtml(client.business_name)}</p>
+</div>`;
+  return { subject, text, html };
 }

@@ -23,6 +23,10 @@ export async function addEnquiryAction(_: NewEnquiryState, form: FormData): Prom
   const parsed = EnquiryInput.safeParse(formToObject(form));
   if (!parsed.success) return { error: firstError(parsed.error) };
   const valueText = String(form.get("value") ?? "").replace(/[£,\s]/g, "");
+  const pastCustomer = form.get("kind") === "past_customer";
+  if (pastCustomer && !parsed.data.wedding_date) {
+    return { error: "Add the wedding date for a past customer, so we know when to ask for a review." };
+  }
 
   let enquiryId: string;
   try {
@@ -32,7 +36,8 @@ export async function addEnquiryAction(_: NewEnquiryState, form: FormData): Prom
         ...parsed.data,
         source: "manual",
         value_pence: valueText ? Math.round(Number(valueText) * 100) || null : null,
-        skipReply: form.get("send_reply") !== "on",
+        skipReply: pastCustomer || form.get("send_reply") !== "on",
+        pastCustomer,
       },
       actorLabel(viewer),
     );

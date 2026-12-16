@@ -133,3 +133,45 @@ export function formatWeddingDate(d: string | null | undefined): string {
     weekday: "short", day: "numeric", month: "long", year: "numeric", timeZone: "Europe/London",
   });
 }
+
+// ----- Phase 2 -----
+export type ReviewStatus = "scheduled" | "sent" | "reminded" | "clicked" | "cancelled" | "failed";
+export const REVIEW_STATUS_LABELS: Record<ReviewStatus, string> = {
+  scheduled: "Scheduled",
+  sent: "Sent (reminder to follow if not clicked)",
+  reminded: "Sent + reminder sent",
+  clicked: "They clicked the review link 🎉",
+  cancelled: "Cancelled",
+  failed: "Failed to send",
+};
+
+export type ReviewRequest = {
+  id: string;
+  client_id: string;
+  enquiry_id: string;
+  to_email: string;
+  status: ReviewStatus;
+  next_action_at: string | null;
+  click_token: string;
+  sent_at: string | null;
+  reminder_sent_at: string | null;
+  clicked_at: string | null;
+  click_count: number;
+  attempts: number;
+  error: string | null;
+  created_at: string;
+  updated_at: string;
+};
+
+export type MonthlyReportRow = {
+  client_id: string;
+  month: string; // YYYY-MM-01
+  status: "sending" | "sent" | "failed";
+  stats: Record<string, unknown>;
+  sent_to: string | null;
+  sent_at: string | null;
+  attempts: number;
+  error: string | null;
+  created_at: string;
+  updated_at: string;
+};

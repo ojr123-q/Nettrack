@@ -18,7 +18,8 @@ export default async function DashboardPage() {
 
   const [clientsRes, monthRes, pendingRes, failedRes, attentionRes] = await Promise.all([
     db.from("clients").select("*").order("business_name"),
-    db.from("enquiries").select("client_id, received_at, first_reply_at, status, value_pence").gte("received_at", since),
+    db.from("enquiries").select("client_id, received_at, first_reply_at, status, value_pence")
+      .neq("consent_basis", "past_customer").gte("received_at", since),
     db.from("messages").select("id, enquiry_id, client_id, kind, created_at").eq("status", "pending_approval").order("created_at"),
     db.from("messages").select("id", { count: "exact", head: true }).eq("status", "failed"),
     db.from("enquiries").select("id, client_id, couple_name, needs_attention").not("needs_attention", "is", null)

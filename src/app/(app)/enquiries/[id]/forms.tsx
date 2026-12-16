@@ -31,7 +31,7 @@ export function ApprovalForm({ messageId, body, isFollowUp }: { messageId: strin
   );
 }
 
-export function StatusForm({ enquiryId, status, valuePounds }: { enquiryId: string; status: string; valuePounds: string }) {
+export function StatusForm({ enquiryId, status, valuePounds, weddingDate }: { enquiryId: string; status: string; valuePounds: string; weddingDate: string }) {
   const [state, action, pending] = useActionState<ActionState, FormData>(updateEnquiryAction, {});
   return (
     <form action={action} className="space-y-3">
@@ -48,8 +48,12 @@ export function StatusForm({ enquiryId, status, valuePounds }: { enquiryId: stri
           <input id="value" name="value" inputMode="decimal" defaultValue={valuePounds} placeholder="e.g. 1250" />
         </div>
       </div>
+      <div>
+        <label htmlFor="wedding_date">Wedding date</label>
+        <input id="wedding_date" name="wedding_date" type="date" defaultValue={weddingDate} />
+      </div>
       <button className={buttonClass("primary", "w-full")} disabled={pending}>{pending ? "Saving…" : "Save"}</button>
-      <p className="text-xs text-gray-500">Marking as Call booked, Booked or Lost stops follow-ups automatically.</p>
+      <p className="text-xs text-gray-500">Marking as Call booked, Booked or Lost stops follow-ups automatically. Booked couples are asked for a review after the wedding.</p>
       {state.ok && <Notice kind="success">{state.ok}</Notice>}
       {state.error && <Notice kind="error">{state.error}</Notice>}
     </form>

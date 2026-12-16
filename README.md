@@ -2,7 +2,7 @@
 
 A done-for-you enquiry service for UK wedding suppliers. Every enquiry gets an instant, personal reply in the supplier's own voice, follow-ups go out automatically until the couple replies, and you manage every client from one admin dashboard.
 
-> **Status: Phase 1 (core MVP).** Reviews and monthly reports (Phase 2), Stripe billing and the landing page (Phase 3), and SMS (Phase 4) come next.
+> **Status: Phase 2 done** (core MVP + review requests + monthly reports). Stripe billing and the landing page (Phase 3), and SMS (Phase 4) come next.
 
 ---
 
@@ -36,6 +36,9 @@ A done-for-you enquiry service for UK wedding suppliers. Every enquiry gets an i
 4. **Approve-first mode:** the supplier gets an email with big **Approve / Edit / Don't send** buttons that work on a phone. **Auto-send mode:** it goes straight out.
 5. Follow-ups go out on **day 2, 5, 10 and 21** (changeable per client). The last one politely "closes the file". They only go out **8am–8pm UK time**, and never more than **2 emails per couple per day**.
 6. When the couple **replies**, follow-ups stop instantly and their reply is forwarded to the supplier's normal inbox. The supplier just hits Reply. Follow-ups also stop when the enquiry is marked **Call booked, Booked or Lost**, or the couple **unsubscribes** (permanently).
+
+7. **After the wedding (Phase 2):** when an enquiry is marked **Booked** and has a wedding date, the couple gets a short, warm **"please leave us a review"** email 7 days after the wedding (changeable per client), with a button to the supplier's Google review page. If they haven't clicked it **7 days later, one reminder** goes, and then never again. Clicks are counted. This only happens if the supplier has a Google review link in their details.
+8. **Monthly report (Phase 2):** from **9am on the 1st** of each month, every client is emailed last month's figures: enquiries, average reply time **before vs after Nettrack**, follow-ups sent, couples who replied, bookings, booked £ value, review requests and review clicks. Anyone can view any month on the **Reports** page.
 
 **How we know the couple replied:** every email to a couple has a hidden reply-to address unique to that enquiry (`reply+<code>@<your receiving domain>`). Replies come to us first, which stops the follow-ups, and then we pass them on to the supplier.
 
@@ -126,6 +129,9 @@ npm run worker     # terminal 2
 5. **Website form:** open http://localhost:3000/f/demo-daves-discos, fill it in as a couple, and wait **at least 3 seconds** before sending (the spam filter ignores anything faster). Within a minute a draft appears on the enquiry, and you get an approval email (Dave is in Approve-first mode). Lens & Lace is in **Auto-send** mode, so try `/f/demo-lens-and-lace` too.
 6. **Change a status** to *Booked* and watch the scheduled follow-ups switch to "Cancelled".
 7. **Logs** (admin): failed sends with a Retry button, plus the "Run due work now" button.
+8. **Review requests (Phase 2):** the demo data has past customers whose weddings have happened: *Megan & Josh* (Dave) and *Ella & Sam* (Lens & Lace). With `npm run worker` running, between 8am and 8pm, their review requests are created and sent (to your `TEST_EMAIL`). Open the couple's page to see the **Review request** box. Click **Leave a review** in the email and the box changes to "They clicked". *Rachel & Owen* shows one that has already been clicked. To try it outside 8am–8pm, temporarily change the hours in `src/lib/schedule.ts`.
+9. **Add a past customer:** **Add enquiry** → choose *"A past customer, already booked"*, give the wedding date, and they'll be asked for a review at the right time. No AI reply or follow-ups are sent to them.
+10. **Reports:** open **Reports**, pick a client and month, and tap **Send this report now** to email it to yourself (test mode).
 8. **Supplier view:** the demo suppliers log in as `you+dave@…` and `you+priya@…` (plus-versions of your email). See the note in 2a about login emails.
 
 > Forwarded enquiries and couples' replies arrive through the Resend webhook, which needs a public web address. Test those once the app is on Netlify (section 6).
@@ -135,8 +141,8 @@ npm run worker     # terminal 2
 ## 5. Run the tests
 
 ```bash
-npm test            # 40 logic tests: timings, safety checker, forms, links. No setup needed.
-npm run test:db     # 43 security tests: proves suppliers can't see each other's data
+npm test            # 55 logic tests: timings, safety checker, forms, links, reports, review emails. No setup needed.
+npm run test:db     # 62 database tests: proves suppliers can't see each other's data, and checks who gets review requests
 ```
 
 The security tests need a PostgreSQL database to create a throwaway copy in. The easiest way is **Docker Desktop** + `npx supabase start` (they connect to it automatically). Or point them at any Postgres:
@@ -149,8 +155,11 @@ What the security tests prove, logged in as Supplier A, they **cannot**:
 - change, approve, move, or delete Supplier B's data
 - attach a message to B's enquiry, give themselves access to B, or make themselves admin
 - change their own admin-only settings (slug, pause switch)
+- see or cancel Supplier B's review requests or reports, create review requests, or write reports
 
 Not-logged-in visitors see nothing at all.
+
+The database tests also check **who is due a review request**: only booked couples, with a wedding date at least the client's delay ago (but within the last year), an email address, a supplier with a review link who isn't paused, who haven't been asked before and haven't unsubscribed.
 
 ---
 
@@ -184,6 +193,7 @@ Not-logged-in visitors see nothing at all.
    - **Forwarding address:** in Gmail, *Settings → Forwarding → Add a forwarding address*. Gmail emails a confirmation code to that address; you'll find the code in the subject line on your **Logs** page. Then they create a filter, e.g. "from: hitched.co.uk OR bridebook.com", that forwards to it. Or they can forward enquiries one at a time.
    - **Login:** they go to `/login` with their email.
 4. Send a test enquiry through their form together and approve it on their phone.
+5. *(Optional, Phase 2)* Ask for a list of couples whose weddings were in the last few months and who haven't left a review yet. Add each through **Add enquiry → "A past customer"** with their wedding date, and they'll get a review request. Only add real past customers (PECR).
 
 Forwarded emails from the supplier's own address or from known platforms (Hitched, Bridebook, Facebook and others) are trusted. Anything else is saved but always waits for approval.
 
@@ -213,6 +223,7 @@ Assumptions: each client gets **30 enquiries a month**. Each enquiry uses about 
 | Resend (free = 3,000 emails/month, 100/day; Pro = 50,000) | £16 | £16 | £16 |
 | Claude (about £0.08 per enquiry) | ~£25 | ~£120 | ~£240 |
 | Domain | £1 | £1 | £1 |
+| Review requests + monthly reports (Phase 2: no AI, just a few extra emails) | £0 | £0 | £0 |
 | **Total per month** | **~£60–£75** | **~£170** | **~£290–£300** |
 | Your income at £150–£250/client | £1,500–£2,500 | £7,500–£12,500 | £15,000–£25,000 |
 
@@ -229,7 +240,9 @@ Claude is the biggest cost. Ways to reduce it later: prompt caching (the supplie
 | AI instructions (edit to change the writing style) | `src/lib/ai/prompts.ts` |
 | Safety checker | `src/lib/ai/guardrails.ts` |
 | Email designs | `src/lib/email/templates.ts` |
-| Timing rules (quiet hours, follow-up days) | `src/lib/schedule.ts` |
+| Timing rules (quiet hours, follow-up days, review timing, months) | `src/lib/schedule.ts` |
+| Review requests, reminders and click counting | `src/lib/reviews.ts`, `src/app/rv/` |
+| Monthly reports | `src/lib/reports.ts` (sending), `src/lib/report-stats.ts` (the figures), `src/app/(app)/reports/` |
 | Forwarded emails and couples' replies | `src/lib/inbound.ts`, `src/app/api/inbound/` |
 | Pages | `src/app/` (logged-in pages are in `src/app/(app)/`) |
 | Scheduler | `netlify/functions/tick.mts` (live), `scripts/worker.ts` (laptop) |
@@ -246,4 +259,7 @@ Claude is the biggest cost. Ways to reduce it later: prompt caching (the supplie
 - **Nothing is being sent:** is `npm run worker` running (laptop), or is the `tick` function showing every minute (Netlify)? Check the **Logs** page for errors.
 - **Emails don't arrive (no domain yet):** Resend's test sender only delivers to the email you signed up to Resend with. Keep `TEST_MODE=true` and `TEST_EMAIL` set to that address.
 - **A reply is stuck "Waiting for approval" in Auto-send mode:** the safety checker found a problem. The warning is shown on the enquiry.
+- **No review request was sent:** the enquiry must be **Booked**, have a **wedding date** and an email address, and the supplier needs a **Google review link** in their details (and mustn't be paused). Requests go out between 8am and 8pm, the given number of days after the wedding. Weddings more than a year ago are skipped. The couple's page says what's happening.
+- **Review clicks look too high or too low:** some work email systems "click" every link to scan it. We only count a click when the page's JavaScript runs, which filters most of those out, but it isn't perfect.
+- **A monthly report didn't arrive:** check the **Reports** page for that month (it shows "sent" or the error) and the **Logs** page. Paused clients don't get reports. You can always press **Send this report now**.
 - **Forwarded enquiries don't appear:** check the Resend webhook is pointed at `/api/inbound` with event `email.received`, and that `RESEND_WEBHOOK_SECRET` matches.

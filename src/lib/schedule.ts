@@ -88,3 +88,63 @@ export function tomorrowMorning(date: Date): Date {
   const p = londonParts(new Date(date.getTime() + 24 * 3600 * 1000));
   return fromLondon(p.year, p.month, p.day, QUIET_END_HOUR, 5);
 }
+
+// ---------------------------------------------------------------------------
+// Phase 2: review requests and monthly reports
+// ---------------------------------------------------------------------------
+
+/** One reminder goes this many days after the first review request (if they haven't clicked). */
+export const REVIEW_REMINDER_DAYS = 7;
+
+/** Add days to a YYYY-MM-DD date, giving another YYYY-MM-DD date. */
+export function addDays(ymd: string, days: number): string {
+  const d = new Date(`${ymd}T12:00:00Z`);
+  d.setUTCDate(d.getUTCDate() + days);
+  return d.toISOString().slice(0, 10);
+}
+
+/** The day the review request is due: wedding date + the client's delay (default 7 days). */
+export function reviewDueDate(weddingDate: string, delayDays: number): string {
+  return addDays(weddingDate, delayDays);
+}
+
+/** A calendar month, e.g. { year: 2026, month: 11 } = November 2026. */
+export type Month = { year: number; month: number };
+
+/** The month before the one we're in now (UK time). On 1 Dec that's November. */
+export function previousMonth(now = new Date()): Month {
+  const p = londonParts(now);
+  return p.month === 1 ? { year: p.year - 1, month: 12 } : { year: p.year, month: p.month - 1 };
+}
+
+/** Start (inclusive) and end (exclusive) of a month as real moments in time (UK midnight). */
+export function monthBounds(m: Month): { start: Date; end: Date } {
+  const next = m.month === 12 ? { year: m.year + 1, month: 1 } : { year: m.year, month: m.month + 1 };
+  return { start: fromLondon(m.year, m.month, 1, 0, 0), end: fromLondon(next.year, next.month, 1, 0, 0) };
+}
+
+/** "2026-11-01" – how a month is stored in the database. */
+export function monthKey(m: Month): string {
+  return `${m.year}-${String(m.month).padStart(2, "0")}-01`;
+}
+
+/** Read "2026-11" or "2026-11-01" back into a Month (null if it isn't one). */
+export function parseMonth(text: string | null | undefined): Month | null {
+  const match = /^(\d{4})-(\d{2})(?:-01)?$/.exec(text ?? "");
+  if (!match) return null;
+  const month = Number(match[2]);
+  return month >= 1 && month <= 12 ? { year: Number(match[1]), month } : null;
+}
+
+/** "November 2026" */
+export function monthName(m: Month): string {
+  return new Date(Date.UTC(m.year, m.month - 1, 15)).toLocaleDateString("en-GB", {
+    month: "long", year: "numeric", timeZone: "UTC",
+  });
+}
+
+/** Monthly reports go out from 09:00 UK time on the 1st (or as soon after as the scheduler runs). */
+export function reportsAreDue(now = new Date()): boolean {
+  const p = londonParts(now);
+  return p.day > 1 || p.hour >= 9;
+}

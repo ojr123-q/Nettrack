@@ -37,7 +37,7 @@ Nettrack will tell the Supplier before adding or replacing a sub-processor, so t
 
 **8. Breaches.** Nettrack will tell the Supplier without undue delay (aim: within 24 hours) after becoming aware of a personal data breach affecting their data, with the information the Supplier needs to decide whether to report it to the ICO within 72 hours.
 
-**9. Marketing rules (PECR).** Nettrack only emails couples who contacted the Supplier first, or who were the Supplier's customers (for review requests). Every follow-up and review email includes an unsubscribe link. The Supplier confirms that enquiries they forward or ask Nettrack to add came from couples who contacted them.
+**9. Marketing rules (PECR).** Nettrack only emails couples who contacted the Supplier first, or who were the Supplier's customers (for review requests). Every follow-up and review email includes an unsubscribe link. The Supplier confirms that enquiries they forward or ask Nettrack to add came from couples who contacted them, and that any "past customers" they ask Nettrack to add for review requests really did book them. Review requests go only to couples marked as booked, at most twice (one request and one reminder), within a year of the wedding. Nettrack records whether the review link was clicked, but not whether a review was actually left.
 
 **10. End of the agreement.** When the agreement ends, Nettrack will, at the Supplier's choice, return the data (as a spreadsheet export) or delete it within 30 days, unless the law requires keeping it.
 
@@ -54,3 +54,4 @@ Nettrack will tell the Supplier before adding or replacing a sub-processor, so t
 5. **Retention period:** how long to keep enquiries that didn't book (suggest 12–24 months, then delete).
 6. **Privacy notice wording** on `/privacy`.
 7. **Insurance:** professional indemnity / cyber cover.
+8. **Review requests:** whether emailing past customers for reviews fits the "soft opt-in" (similar products and services, with a chance to opt out at the time their details were collected). Ask the Supplier to mention review requests in their booking terms. Also check you're not asking only happy couples in a way that breaks the Digital Markets, Competition and Consumers Act 2024 rules on fake or selective reviews: Nettrack asks every booked couple, which is the safe approach.

@@ -11,6 +11,7 @@ import {
   approveMessage, deleteEnquiry, onStatusChanged, rejectMessage, runDueWork, stopSequence,
 } from "@/lib/engine";
 import { errorText } from "@/lib/log";
+import { cancelReviewRequest, stopReviewReminder } from "@/lib/reviews";
 import { userDb } from "@/lib/supabase/server";
 import { STATUSES, type EnquiryStatus } from "@/lib/types";
 
@@ -65,10 +66,13 @@ export async function updateEnquiryAction(_: ActionState, form: FormData): Promi
     if (value_pence !== null && (!Number.isFinite(value_pence) || value_pence < 0)) {
       return { error: "Value must be a number of pounds, e.g. 1250" };
     }
+    const dateText = String(form.get("wedding_date") ?? "").trim();
+    if (dateText && !/^\d{4}-\d{2}-\d{2}$/.test(dateText)) return { error: "Please choose a valid wedding date." };
     const db = await userDb();
     const { data: before } = await db.from("enquiries").select("status").eq("id", id).maybeSingle();
     if (!before) return { error: "Enquiry not found." };
-    const { error } = await db.from("enquiries").update({ status, value_pence }).eq("id", id);
+    const { error } = await db.from("enquiries")
+      .update({ status, value_pence, wedding_date: dateText || null }).eq("id", id);
     if (error) return { error: error.message };
     if (before.status !== status) await onStatusChanged(id, status, actorLabel(viewer));
     revalidatePath(`/enquiries/${id}`);
@@ -103,4 +107,28 @@ export async function deleteEnquiryAction(form: FormData) {
   if (form.get("confirm") !== "DELETE") throw new Error('Type DELETE to confirm.');
   await deleteEnquiry(id, actorLabel(viewer));
   redirect("/pipeline");
+}
+
+/** Returns the review request only if this person is allowed to see it (Row Level Security). */
+async function visibleReview(reviewId: string) {
+  const db = await userDb();
+  const { data } = await db.from("review_requests").select("id, enquiry_id").eq("id", reviewId).maybeSingle();
+  if (!data) throw new Error("Review request not found.");
+  return data as { id: string; enquiry_id: string };
+}
+
+/** "Don't ask this couple for a review" (only before it's been sent). */
+export async function cancelReviewAction(form: FormData) {
+  const viewer = await requireViewer();
+  const r = await visibleReview(String(form.get("reviewId")));
+  await cancelReviewRequest(r.id, actorLabel(viewer));
+  revalidatePath(`/enquiries/${r.enquiry_id}`);
+}
+
+/** "Don't send the reminder". */
+export async function stopReviewReminderAction(form: FormData) {
+  const viewer = await requireViewer();
+  const r = await visibleReview(String(form.get("reviewId")));
+  await stopReviewReminder(r.id, actorLabel(viewer));
+  revalidatePath(`/enquiries/${r.enquiry_id}`);
 }

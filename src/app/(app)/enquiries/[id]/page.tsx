@@ -6,9 +6,14 @@ import { notFound } from "next/navigation";
 import { requireViewer } from "@/lib/auth";
 import { FLAG_LABELS, type Flag } from "@/lib/ai/guardrails";
 import { userDb } from "@/lib/supabase/server";
-import { formatWeddingDate, type Client, type Enquiry, type Message } from "@/lib/types";
+import { REVIEW_REMINDER_DAYS, reviewDueDate } from "@/lib/schedule";
+import {
+  formatWeddingDate, REVIEW_STATUS_LABELS, type Client, type Enquiry, type Message, type ReviewRequest,
+} from "@/lib/types";
 import { buttonClass, Card, Notice, Page, StatusBadge } from "@/components/ui";
-import { clearAttentionAction, deleteEnquiryAction, stopFollowUpsAction } from "./actions";
+import {
+  cancelReviewAction, clearAttentionAction, deleteEnquiryAction, stopFollowUpsAction, stopReviewReminderAction,
+} from "./actions";
 import { ApprovalForm, StatusForm } from "./forms";
 
 const KIND_LABEL: Record<string, string> = {
@@ -44,12 +49,14 @@ export default async function EnquiryPage({ params }: { params: Promise<{ id: st
   const { data: e } = await db.from("enquiries").select("*").eq("id", id).maybeSingle();
   if (!e) notFound();
   const enquiry = e as Enquiry;
-  const [{ data: client }, { data: msgs }] = await Promise.all([
-    db.from("clients").select("business_name, slug").eq("id", enquiry.client_id).single(),
+  const [{ data: client }, { data: msgs }, { data: rev }] = await Promise.all([
+    db.from("clients").select("business_name, slug, google_review_link, review_delay_days").eq("id", enquiry.client_id).single(),
     db.from("messages").select("*").eq("enquiry_id", id).order("created_at", { ascending: true }),
+    db.from("review_requests").select("*").eq("enquiry_id", id).maybeSingle(),
   ]);
   const messages = (msgs ?? []) as Message[];
-  const c = client as Pick<Client, "business_name" | "slug">;
+  const c = client as Pick<Client, "business_name" | "slug" | "google_review_link" | "review_delay_days">;
+  const review = rev as ReviewRequest | null;
 
   return (
     <Page title={enquiry.couple_name ?? "Unknown couple"} actions={<StatusBadge status={enquiry.status} />}>
@@ -101,8 +108,19 @@ export default async function EnquiryPage({ params }: { params: Promise<{ id: st
 
         <div className="space-y-4">
           <Card>
-            <StatusForm enquiryId={id} status={enquiry.status} valuePounds={enquiry.value_pence ? String(enquiry.value_pence / 100) : ""} />
+            <StatusForm
+              enquiryId={id}
+              status={enquiry.status}
+              valuePounds={enquiry.value_pence ? String(enquiry.value_pence / 100) : ""}
+              weddingDate={enquiry.wedding_date ?? ""}
+            />
           </Card>
+          {(review || enquiry.status === "booked") && (
+            <Card>
+              <h2 className="mb-2 font-bold">Review request</h2>
+              <ReviewBox enquiry={enquiry} client={c} review={review} />
+            </Card>
+          )}
           <Card>
             <h2 className="mb-2 font-bold">Details</h2>
             <dl className="space-y-1 text-sm">
@@ -137,5 +155,49 @@ export default async function EnquiryPage({ params }: { params: Promise<{ id: st
         </div>
       </div>
     </Page>
+  );
+}
+
+/** What's happening with this couple's review request, and the buttons to change it. */
+function ReviewBox({ enquiry, client, review }: {
+  enquiry: Enquiry;
+  client: Pick<Client, "google_review_link" | "review_delay_days">;
+  review: ReviewRequest | null;
+}) {
+  if (!review) {
+    if (!client.google_review_link) return <p className="text-sm text-gray-500">Add a Google review link to this supplier&apos;s details to ask booked couples for reviews.</p>;
+    if (!enquiry.wedding_date) return <p className="text-sm text-gray-500">Add the wedding date above and we&apos;ll ask for a review {client.review_delay_days} days after it.</p>;
+    if (!enquiry.email) return <p className="text-sm text-gray-500">No email address, so we can&apos;t ask for a review.</p>;
+    return (
+      <p className="text-sm">
+        We&apos;ll ask for a review on <strong>{formatWeddingDate(reviewDueDate(enquiry.wedding_date, client.review_delay_days))}</strong>
+        {" "}(between 8am and 8pm), with one reminder {REVIEW_REMINDER_DAYS} days later if they haven&apos;t clicked.
+      </p>
+    );
+  }
+  return (
+    <div className="space-y-2 text-sm">
+      <p className="font-semibold">{REVIEW_STATUS_LABELS[review.status]}</p>
+      <dl className="space-y-1">
+        {review.status === "scheduled" && review.next_action_at && <div><dt className="inline text-gray-500">Sending: </dt><dd className="inline">{when(review.next_action_at)}</dd></div>}
+        {review.sent_at && <div><dt className="inline text-gray-500">Sent: </dt><dd className="inline">{when(review.sent_at)}</dd></div>}
+        {review.status === "sent" && review.next_action_at && <div><dt className="inline text-gray-500">Reminder due: </dt><dd className="inline">{when(review.next_action_at)}</dd></div>}
+        {review.reminder_sent_at && <div><dt className="inline text-gray-500">Reminder sent: </dt><dd className="inline">{when(review.reminder_sent_at)}</dd></div>}
+        {review.clicked_at && <div><dt className="inline text-gray-500">First click: </dt><dd className="inline">{when(review.clicked_at)} ({review.click_count} click{review.click_count === 1 ? "" : "s"})</dd></div>}
+      </dl>
+      {review.error && review.status !== "clicked" && <p className="text-gray-500">{review.error}</p>}
+      {review.status === "scheduled" && (
+        <form action={cancelReviewAction}>
+          <input type="hidden" name="reviewId" value={review.id} />
+          <button className={buttonClass("secondary", "w-full")}>Don&apos;t ask for a review</button>
+        </form>
+      )}
+      {review.status === "sent" && review.next_action_at && (
+        <form action={stopReviewReminderAction}>
+          <input type="hidden" name="reviewId" value={review.id} />
+          <button className={buttonClass("secondary", "w-full")}>Don&apos;t send the reminder</button>
+        </form>
+      )}
+    </div>
   );
 }

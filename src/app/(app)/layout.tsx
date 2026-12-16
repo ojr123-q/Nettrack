@@ -13,12 +13,14 @@ export default async function AppLayout({ children }: { children: React.ReactNod
         ["/dashboard", "Dashboard"],
         ["/pipeline", "Pipeline"],
         ["/enquiries/new", "Add enquiry"],
+        ["/reports", "Reports"],
         ["/clients/new", "New client"],
         ["/logs", "Logs"],
       ]
     : [
         ["/dashboard", "Home"],
         ["/pipeline", "Enquiries"],
+        ["/reports", "Reports"],
         ["/settings", "My details"],
       ];
   return (

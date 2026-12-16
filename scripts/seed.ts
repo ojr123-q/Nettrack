@@ -98,6 +98,8 @@ const lens = {
 type E = {
   couple_name: string; email: string; wedding: number; venue: string; guests: number; budget: string | null;
   message: string; status: string; received: number; replyMins: number | null; value: number | null; source: string;
+  /** Phase 2: a past customer (wedding already happened), and what's happened with their review request. */
+  past?: "due" | "clicked";
 };
 const daveEnquiries: E[] = [
   { couple_name: "Sophie & Tom", email: "sophie.tom@example.com", wedding: 240, venue: "Hampton Manor", guests: 120, budget: "£800–£1,000", message: "Hi Dave! We're getting married next August and want a packed dance floor, lots of 90s and Motown. Are you free?", status: "new", received: -0.01, replyMins: null, value: null, source: "form" },
@@ -106,12 +108,16 @@ const daveEnquiries: E[] = [
   { couple_name: "Aisha & Daniel", email: "aisha.daniel@example.com", wedding: 120, venue: "Birmingham Botanical Gardens", guests: 110, budget: null, message: "We'd love a mix of Bollywood and pop. Is that something you can do?", status: "call_booked", received: -9, replyMins: 3, value: 119500, source: "email" },
   { couple_name: "Chloe & Ryan", email: "chloe.ryan@example.com", wedding: 60, venue: "Hogarths Hotel", guests: 80, budget: "£900", message: "Hi! Our DJ cancelled, can you help? Wedding is in two months.", status: "booked", received: -20, replyMins: 2, value: 89500, source: "form" },
   { couple_name: "Gemma & Lee", email: "gemma.lee@example.com", wedding: 400, venue: "Warwick Castle", guests: 160, budget: null, message: "Just looking at options for 2028. What does your Ultimate package include?", status: "lost", received: -30, replyMins: 4, value: null, source: "manual" },
+  // Past customers (Phase 2): their weddings have happened, so they're asked for a review.
+  { couple_name: "Megan & Josh", email: "megan.josh@example.com", wedding: -9, venue: "Hampton Manor", guests: 130, budget: null, message: "Booked at a wedding fair.", status: "booked", received: -200, replyMins: 5, value: 89500, source: "manual", past: "due" },
+  { couple_name: "Rachel & Owen", email: "rachel.owen@example.com", wedding: -24, venue: "Coombe Abbey", guests: 100, budget: null, message: "Booked after a phone call.", status: "booked", received: -250, replyMins: 3, value: 99500, source: "manual", past: "clicked" },
 ];
 const lensEnquiries: E[] = [
   { couple_name: "Emma & James", email: "emma.james@example.com", wedding: 210, venue: "Pauntley Court", guests: 70, budget: "£1,500–£2,000", message: "We love your natural style! Are you available for our spring wedding? We'd like coverage from prep to first dance.", status: "new", received: -0.02, replyMins: null, value: null, source: "form" },
   { couple_name: "Hannah & Chris", email: "hannah.chris@example.com", wedding: 260, venue: "Elmore Court", guests: 100, budget: null, message: "Hello! Do you offer engagement shoots? We'd love one in the Cotswolds.", status: "replied", received: -1, replyMins: 1, value: 165000, source: "email" },
   { couple_name: "Olivia & Ben", email: "olivia.ben@example.com", wedding: 330, venue: "Stanway House", guests: 140, budget: "£2,500", message: "We'd like a second shooter and an album. Could you send your brochure?", status: "booked", received: -14, replyMins: 2, value: 225000, source: "form" },
   { couple_name: "Zara & Kai", email: "zara.kai@example.com", wedding: 150, venue: "Kin House", guests: 50, budget: "£1,200", message: "Small wedding, about 4 hours of coverage. What would you recommend?", status: "follow_up", received: -4, replyMins: 2, value: 110000, source: "form" },
+  { couple_name: "Ella & Sam", email: "ella.sam@example.com", wedding: -12, venue: "Elmore Court", guests: 90, budget: null, message: "Booked through Instagram.", status: "booked", received: -300, replyMins: 4, value: 185000, source: "manual", past: "due" },
 ];
 
 async function insertClient(c: Record<string, unknown>, enquiries: E[]) {
@@ -128,8 +134,19 @@ async function insertClient(c: Record<string, unknown>, enquiries: E[]) {
       message: e.message, status: e.status, value_pence: e.value, received_at: iso(received),
       first_reply_at: firstReply ? iso(firstReply) : null,
       sequence_active: !["call_booked", "booked", "lost"].includes(e.status),
+      // When it moved to Call booked / Booked / Lost (used by the monthly report)
+      status_changed_at: ["call_booked", "booked", "lost"].includes(e.status) ? iso(days(e.received + 3)) : null,
     }).select("id").single();
     if (eErr || !enq) throw new Error(eErr?.message);
+
+    // A review request that was sent and clicked (the "due" ones get created by the scheduler).
+    if (e.past === "clicked") {
+      const sent = days(e.wedding + 7);
+      await db.from("review_requests").insert({
+        client_id: client.id, enquiry_id: enq.id, to_email: e.email, status: "clicked", next_action_at: null,
+        sent_at: iso(sent), clicked_at: iso(new Date(sent.getTime() + 3 * 3600 * 1000)), click_count: 1,
+      });
+    }
 
     const first = e.couple_name.split(" ")[0];
     if (firstReply) {
@@ -161,13 +178,15 @@ async function insertClient(c: Record<string, unknown>, enquiries: E[]) {
       });
     }
   }
-  console.log(`✓ ${c.business_name}: ${enquiries.length} enquiries (login: ${c.login_email})`);
+  const past = enquiries.filter((e) => e.past).length;
+  console.log(`✓ ${c.business_name}: ${enquiries.length - past} enquiries + ${past} past customers (login: ${c.login_email})`);
 }
 
 async function main() {
   await insertClient(dave, daveEnquiries);
   await insertClient(lens, lensEnquiries);
   console.log("\nDone. Log in at /login with your ADMIN_EMAIL to see everything.");
+  console.log("With `npm run worker` running, the past customers' review requests go out (to TEST_EMAIL) between 8am and 8pm.");
 }
 main().catch((e) => {
   console.error("Seeding failed:", e.message);
