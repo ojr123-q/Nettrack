@@ -1,0 +1,135 @@
+/** Shapes of the rows in our database tables (see supabase/migrations). */
+
+export const BUSINESS_TYPES = {
+  dj: "DJ",
+  photographer: "Photographer",
+  videographer: "Videographer",
+  florist: "Florist",
+  band: "Band",
+  photo_booth: "Photo booth",
+  caterer: "Caterer",
+  mobile_bar: "Mobile bar",
+  other: "Other",
+} as const;
+export type BusinessType = keyof typeof BUSINESS_TYPES;
+
+export type Package = { name: string; price_from: number | null; includes: string };
+export type Faq = { q: string; a: string };
+
+export type Client = {
+  id: string;
+  slug: string;
+  business_name: string;
+  business_type: BusinessType;
+  area_covered: string | null;
+  website: string | null;
+  instagram: string | null;
+  packages: Package[];
+  share_prices: boolean;
+  deposit_info: string | null;
+  booking_process: string | null;
+  tone_examples: string[];
+  faqs: Faq[];
+  availability_mode: "calendar_link" | "check_with_me";
+  calendar_link: string | null;
+  booking_link: string | null;
+  contract_link: string | null;
+  sign_off_name: string;
+  phone: string | null;
+  email_signature: string | null;
+  contact_email: string;
+  login_email: string | null;
+  reply_mode: "approve" | "auto";
+  followup_days: number[];
+  followups_need_approval: boolean;
+  google_review_link: string | null;
+  review_delay_days: number;
+  baseline_reply_hours: number | null;
+  automations_paused: boolean;
+  plan: string;
+  created_at: string;
+  updated_at: string;
+};
+
+export const STATUSES = {
+  new: "New",
+  replied: "Replied",
+  follow_up: "Follow-up",
+  call_booked: "Call booked",
+  booked: "Booked",
+  lost: "Lost",
+} as const;
+export type EnquiryStatus = keyof typeof STATUSES;
+
+export type Enquiry = {
+  id: string;
+  client_id: string;
+  source: "form" | "email" | "manual";
+  source_ref: string | null;
+  couple_name: string | null;
+  email: string | null;
+  phone: string | null;
+  wedding_date: string | null; // YYYY-MM-DD
+  venue: string | null;
+  guest_count: number | null;
+  budget: string | null;
+  message: string | null;
+  original_email: string | null;
+  status: EnquiryStatus;
+  value_pence: number | null;
+  reply_token: string;
+  sequence_active: boolean;
+  consent_basis: string;
+  needs_attention: string | null;
+  received_at: string;
+  first_reply_at: string | null;
+  couple_replied_at: string | null;
+  status_changed_at: string | null;
+  created_at: string;
+  updated_at: string;
+};
+
+export type MessageStatus =
+  | "scheduled" | "pending_approval" | "approved" | "sending" | "sent"
+  | "failed" | "rejected" | "cancelled" | "received";
+export type MessageKind = "initial_reply" | "follow_up" | "closing" | "couple_reply" | "manual";
+
+export type Message = {
+  id: string;
+  client_id: string;
+  enquiry_id: string;
+  direction: "outbound" | "inbound";
+  kind: MessageKind;
+  step: number;
+  status: MessageStatus;
+  scheduled_for: string | null;
+  to_email: string | null;
+  subject: string | null;
+  body: string | null;
+  ai_flags: string[];
+  approved_by: string | null;
+  approved_at: string | null;
+  sent_at: string | null;
+  provider_id: string | null;
+  error: string | null;
+  attempts: number;
+  created_at: string;
+  updated_at: string;
+};
+
+/** Format pence as "£1,250". */
+export function formatPounds(pence: number | null | undefined): string {
+  if (pence == null) return "—";
+  return new Intl.NumberFormat("en-GB", {
+    style: "currency", currency: "GBP", maximumFractionDigits: 0,
+  }).format(pence / 100);
+}
+
+/** Format a YYYY-MM-DD date as "Sat 14 June 2027". */
+export function formatWeddingDate(d: string | null | undefined): string {
+  if (!d) return "date not given";
+  const date = new Date(`${d}T12:00:00Z`);
+  return date.toLocaleDateString("en-GB", {
+    weekday: "short", day: "numeric", month: "long", year: "numeric", timeZone: "Europe/London",
+  });
+}

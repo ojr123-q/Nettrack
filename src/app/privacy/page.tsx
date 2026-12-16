@@ -1,0 +1,35 @@
+/**
+ * Privacy notice (UK GDPR). This is a STARTING POINT, not legal advice:
+ * have it checked by a solicitor or a GDPR consultant before you go live.
+ */
+export const metadata = { title: "Privacy notice – Nettrack" };
+
+export default function PrivacyPage() {
+  const company = process.env.COMPANY_NAME || "Nettrack";
+  const contact = process.env.PRIVACY_CONTACT_EMAIL || process.env.ADMIN_EMAIL || "privacy@example.co.uk";
+  return (
+    <main className="mx-auto w-full max-w-2xl space-y-4 px-4 py-10 text-[15px] leading-relaxed [&_h2]:mt-6 [&_h2]:text-lg [&_h2]:font-bold">
+      <h1 className="text-3xl font-bold">Privacy notice</h1>
+      <p>Last updated: {new Date().getFullYear()}</p>
+      <p>
+        {company} provides an enquiry-handling service to UK wedding suppliers (DJs, photographers, florists and others).
+        When you enquire with a supplier who uses {company}, <strong>the supplier is the data controller</strong> of your
+        details, and {company} processes them <strong>on the supplier&apos;s behalf</strong> as a data processor.
+      </p>
+      <h2>What we hold</h2>
+      <p>Your name, email, phone number (if given), wedding date, venue, guest numbers, budget and your message, plus the emails exchanged about your enquiry.</p>
+      <h2>Why</h2>
+      <p>To reply to your enquiry quickly, send a small number of follow-up emails about it, and (after your wedding, if you booked) ask for a review. The lawful basis is the supplier&apos;s legitimate interest in responding to an enquiry you made, and steps taken at your request before a contract.</p>
+      <h2>Emails and opting out</h2>
+      <p>We only email people who contacted the supplier first, or who were their customers. Every follow-up and review email has an unsubscribe link, and we respect it permanently.</p>
+      <h2>AI</h2>
+      <p>Replies are drafted with the help of an AI service (Anthropic) using your enquiry and the supplier&apos;s own information. Depending on the supplier&apos;s settings, the supplier reviews replies before they are sent.</p>
+      <h2>Where your data is stored</h2>
+      <p>Our database is hosted in the UK/EU (Supabase, London region). Some service providers we use (Anthropic for AI drafting, Resend for email delivery, Netlify for hosting) may process data in the USA under appropriate safeguards such as the UK International Data Transfer Addendum or the UK–US data bridge.</p>
+      <h2>How long we keep it</h2>
+      <p>Enquiry data is kept for as long as the supplier needs it for the enquiry and any booking, and is deleted on request.</p>
+      <h2>Your rights</h2>
+      <p>You can ask to see, correct or delete your data, or object to how it is used. Contact the supplier you enquired with, or us at <a className="underline" href={`mailto:${contact}`}>{contact}</a>, and we will help. You can also complain to the Information Commissioner&apos;s Office (ico.org.uk).</p>
+    </main>
+  );
+}
