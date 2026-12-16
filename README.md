@@ -2,6 +2,8 @@
 
 A done-for-you enquiry service for UK wedding suppliers. Every enquiry gets an instant, personal reply in the supplier's own voice, follow-ups go out automatically until the couple replies, and you manage every client from one admin dashboard.
 
+> **New here? Read [`docs/START-HERE.md`](docs/START-HERE.md)** — the step-by-step guide to getting the live site working. Check progress at `/setup` on your site.
+
 > **Status: Phase 4 done** (core MVP, review requests, monthly reports, Stripe billing, public landing page, plus for Pro clients: text replies and follow-ups, missed-call text-back, and monthly social content ideas).
 
 ---
@@ -55,7 +57,9 @@ You'll do these by hand. Each is free to start.
 ### a) Supabase: database and logins
 1. Go to **supabase.com** → sign up → **New project**.
 2. **Region: London (eu-west-2)**. This keeps data in the UK for UK GDPR. Choose a strong database password and save it in a password manager.
-3. When it's ready, open **SQL Editor** → **New query**. Paste in the whole of each file in `supabase/migrations/`, **one at a time, in order**, pressing **Run** after each:
+3. When it's ready, open **SQL Editor** → **New query**. **New project:** paste in the whole of **`supabase/setup-all.sql`** and press **Run**, once. That's everything. (It's the files below joined together.)
+
+   **Updating an existing project:** paste in just the new file(s) from `supabase/migrations/`, in order:
    1. `20261216000001_init.sql` (Phase 1: the main tables and security rules)
    2. `20261216000002_reviews_reports.sql` (Phase 2: review requests and monthly reports)
    3. `20261216000003_billing.sql` (Phase 3: billing and demo requests)
@@ -186,7 +190,7 @@ npm run worker     # terminal 2
 ## 5. Run the tests
 
 ```bash
-npm test            # 132 logic tests: timings, safety checker, forms, links, reports, review emails, prices, billing rules, Stripe and Twilio signatures, phone numbers, STOP replies, content ideas, system health. No setup needed.
+npm test            # 138 logic tests: timings, safety checker, forms, links, reports, review emails, prices, billing rules, Stripe and Twilio signatures, phone numbers, STOP replies, content ideas, system health. No setup needed.
 npm run test:db     # 98 database tests: proves suppliers can't see each other's data (including texts, calls and content ideas) or touch billing and phone settings, and checks who gets review requests
 ```
 
@@ -314,6 +318,8 @@ Claude is the biggest cost. Ways to reduce it later: prompt caching (the supplie
 | Test data | `scripts/seed.ts` |
 | Tests | `tests/` |
 | All settings explained | `.env.example` |
+| Setup checklist page (`/setup`) | `src/app/setup/`, `src/lib/setup-status.ts` |
+| Client terms (draft), onboarding pack | `docs/terms-of-service.md`, `docs/client-onboarding.md` |
 
 ---
 

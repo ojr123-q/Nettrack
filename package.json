@@ -13,7 +13,8 @@
     "test:all": "vitest run",
     "seed": "tsx --env-file=.env.local scripts/seed.ts",
     "worker": "tsx --env-file=.env.local scripts/worker.ts",
-    "stripe:setup": "tsx --env-file=.env.local scripts/stripe-setup.ts"
+    "stripe:setup": "tsx --env-file=.env.local scripts/stripe-setup.ts",
+    "db:setup-file": "node scripts/build-setup-sql.mjs"
   },
   "dependencies": {
     "@anthropic-ai/sdk": "^1.21.0",

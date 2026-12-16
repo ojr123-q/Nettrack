@@ -55,7 +55,7 @@ export function isPro(client: { plan: string }): boolean {
   return client.plan === "pro";
 }
 
-/** Annual price: 10 months for the price of 12. */
+/** Annual price: 12 months for the price of 10. */
 export function annualPence(plan: PlanId): number {
   return PLANS[plan].monthlyPence * 10;
 }
