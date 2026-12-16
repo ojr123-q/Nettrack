@@ -8,7 +8,9 @@ import Link from "next/link";
 import { requireViewer } from "@/lib/auth";
 import { formatDuration, formatPercent, startOfMonth, summarise, summariseByClient, type StatRow } from "@/lib/stats";
 import { userDb } from "@/lib/supabase/server";
-import { BUSINESS_TYPES, formatPounds, type Client, type Enquiry, type Message } from "@/lib/types";
+import { subscriptionLabel } from "@/lib/plans";
+import { BUSINESS_TYPES, formatPounds, type Client, type DemoRequest, type Enquiry, type Message } from "@/lib/types";
+import { markDemoHandledAction } from "./actions";
 import { Card, Empty, LinkButton, Page, Stat } from "@/components/ui";
 
 export default async function DashboardPage() {
@@ -16,7 +18,7 @@ export default async function DashboardPage() {
   const db = await userDb();
   const since = startOfMonth().toISOString();
 
-  const [clientsRes, monthRes, pendingRes, failedRes, attentionRes] = await Promise.all([
+  const [clientsRes, monthRes, pendingRes, failedRes, attentionRes, demosRes] = await Promise.all([
     db.from("clients").select("*").order("business_name"),
     db.from("enquiries").select("client_id, received_at, first_reply_at, status, value_pence")
       .neq("consent_basis", "past_customer").gte("received_at", since),
@@ -24,7 +26,10 @@ export default async function DashboardPage() {
     db.from("messages").select("id", { count: "exact", head: true }).eq("status", "failed"),
     db.from("enquiries").select("id, client_id, couple_name, needs_attention").not("needs_attention", "is", null)
       .not("status", "in", "(booked,lost)").order("received_at", { ascending: false }).limit(10),
+    // Only the admin can see these (Row Level Security); suppliers get an empty list.
+    db.from("demo_requests").select("*").eq("handled", false).order("created_at", { ascending: false }).limit(10),
   ]);
+  const demos = (demosRes.data ?? []) as DemoRequest[];
   const clients = (clientsRes.data ?? []) as Client[];
   const rows = (monthRes.data ?? []) as StatRow[];
   const pending = (pendingRes.data ?? []) as Pick<Message, "id" | "enquiry_id" | "client_id" | "kind" | "created_at">[];
@@ -106,6 +111,31 @@ export default async function DashboardPage() {
         </Card>
       </div>
 
+      {viewer.isAdmin && demos.length > 0 && (
+        <Card className="mb-6">
+          <h2 className="mb-2 font-bold">New demo requests ({demos.length})</h2>
+          <ul className="divide-y">
+            {demos.map((d) => (
+              <li key={d.id} className="flex flex-wrap items-start justify-between gap-2 py-2 text-sm">
+                <div>
+                  <span className="font-semibold">{d.business_name}</span>
+                  <span className="text-gray-500"> · {d.name}{d.business_type ? ` · ${BUSINESS_TYPES[d.business_type as keyof typeof BUSINESS_TYPES] ?? d.business_type}` : ""}</span>
+                  <div>
+                    <a className="underline" href={`mailto:${d.email}`}>{d.email}</a>
+                    {d.phone && <> · <a className="underline" href={`tel:${d.phone}`}>{d.phone}</a></>}
+                  </div>
+                  {d.message && <p className="text-gray-500">{d.message}</p>}
+                </div>
+                <form action={markDemoHandledAction}>
+                  <input type="hidden" name="id" value={d.id} />
+                  <button className="text-sm font-semibold text-brand-700 underline">Mark as done</button>
+                </form>
+              </li>
+            ))}
+          </ul>
+        </Card>
+      )}
+
       {viewer.isAdmin && (
         <>
           <h2 className="mb-2 text-lg font-bold">Clients ({clients.length})</h2>
@@ -124,7 +154,15 @@ export default async function DashboardPage() {
                           {BUSINESS_TYPES[c.business_type]} · {c.reply_mode === "auto" ? "Auto-send" : "Approve first"}
                         </div>
                       </div>
-                      {c.automations_paused && <span className="rounded bg-red-100 px-2 py-0.5 text-xs font-semibold text-red-700">Paused</span>}
+                      <div className="flex flex-col items-end gap-1">
+                        {c.automations_paused && <span className="rounded bg-red-100 px-2 py-0.5 text-xs font-semibold text-red-700">Paused</span>}
+                        <span className={`rounded px-2 py-0.5 text-xs font-semibold ${
+                          c.subscription_status === "active" && !c.cancel_at_period_end ? "bg-green-100 text-green-800"
+                            : c.subscription_status ? "bg-amber-100 text-amber-900" : "bg-gray-100 text-gray-600"
+                        }`}>
+                          {subscriptionLabel(c.subscription_status, c.cancel_at_period_end)}
+                        </span>
+                      </div>
                     </div>
                     <dl className="grid grid-cols-2 gap-1 text-sm">
                       <dt className="text-gray-500">Enquiries</dt><dd className="text-right font-semibold">{s.enquiries}</dd>

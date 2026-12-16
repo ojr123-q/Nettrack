@@ -46,7 +46,15 @@ export type Client = {
   review_delay_days: number;
   baseline_reply_hours: number | null;
   automations_paused: boolean;
-  plan: string;
+  paused_reason: "admin" | "billing" | null;
+  plan: "starter" | "pro";
+  // Billing (Phase 3) – filled in from Stripe; card details are never stored here
+  stripe_customer_id: string | null;
+  stripe_subscription_id: string | null;
+  subscription_status: string | null;
+  billing_interval: "month" | "year" | null;
+  current_period_end: string | null;
+  cancel_at_period_end: boolean;
   created_at: string;
   updated_at: string;
 };
@@ -174,4 +182,17 @@ export type MonthlyReportRow = {
   error: string | null;
   created_at: string;
   updated_at: string;
+};
+
+// ----- Phase 3 -----
+export type DemoRequest = {
+  id: string;
+  name: string;
+  business_name: string;
+  business_type: string | null;
+  email: string;
+  phone: string | null;
+  message: string | null;
+  handled: boolean;
+  created_at: string;
 };

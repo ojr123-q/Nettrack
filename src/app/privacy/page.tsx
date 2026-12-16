@@ -28,6 +28,14 @@ export default function PrivacyPage() {
       <p>Our database is hosted in the UK/EU (Supabase, London region). Some service providers we use (Anthropic for AI drafting, Resend for email delivery, Netlify for hosting) may process data in the USA under appropriate safeguards such as the UK International Data Transfer Addendum or the UK–US data bridge.</p>
       <h2>How long we keep it</h2>
       <p>Enquiry data is kept for as long as the supplier needs it for the enquiry and any booking, and is deleted on request.</p>
+      <h2>Wedding suppliers and website visitors</h2>
+      <p>
+        If you ask for a demo on our website, {company} is the data controller of your name, business name, email, phone
+        and message. We use them only to arrange and follow up the demo (legitimate interest) and delete them after 12 months
+        if you don&apos;t become a client. If you subscribe, payments are handled by Stripe: {company} never sees or stores
+        your card details. We keep billing records (plan, payment status, invoices) for as long as the law requires,
+        usually 6 years.
+      </p>
       <h2>Your rights</h2>
       <p>You can ask to see, correct or delete your data, or object to how it is used. Contact the supplier you enquired with, or us at <a className="underline" href={`mailto:${contact}`}>{contact}</a>, and we will help. You can also complain to the Information Commissioner&apos;s Office (ico.org.uk).</p>
     </main>

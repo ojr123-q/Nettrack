@@ -56,6 +56,17 @@ export const env = {
   /** Domain that receives email, e.g. in.nettrack.co.uk or abcd1234.resend.app */
   get inboundDomain() { return (process.env.EMAIL_INBOUND_DOMAIN ?? "").toLowerCase(); },
 
+  // ----- Stripe (Phase 3) -----
+  /** sk_test_... while testing, sk_live_... when you take real payments. */
+  get stripeKey() { return required("STRIPE_SECRET_KEY"); },
+  get stripeConfigured() { return !!process.env.STRIPE_SECRET_KEY; },
+  /** whsec_... from the Stripe webhook you create (see README). */
+  get stripeWebhookSecret() { return required("STRIPE_WEBHOOK_SECRET"); },
+
+  // ----- Landing page -----
+  /** Optional: your Calendly (or similar) link, shown after someone asks for a demo. */
+  get demoBookingUrl() { return process.env.DEMO_BOOKING_URL ?? ""; },
+
   // ----- Safety -----
   /** TEST MODE: every email goes to TEST_EMAIL instead of real couples/suppliers. */
   get testMode() { return bool("TEST_MODE", true); },

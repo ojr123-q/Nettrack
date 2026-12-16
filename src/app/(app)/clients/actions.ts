@@ -58,7 +58,8 @@ export async function togglePauseAction(form: FormData) {
   const id = String(form.get("id"));
   const paused = form.get("paused") === "true";
   const db = await userDb();
-  await db.from("clients").update({ automations_paused: paused }).eq("id", id);
+  // Remember it was YOU who paused, so a Stripe payment never switches it back on by itself.
+  await db.from("clients").update({ automations_paused: paused, paused_reason: paused ? "admin" : null }).eq("id", id);
   await audit({ clientId: id, actor: actorLabel(viewer), action: paused ? "client.paused" : "client.resumed" });
   revalidatePath(`/clients/${id}`);
 }

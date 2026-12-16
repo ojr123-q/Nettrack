@@ -8,16 +8,18 @@ import { requireAdmin } from "@/lib/auth";
 import { env } from "@/lib/env";
 import { userDb } from "@/lib/supabase/server";
 import type { Client } from "@/lib/types";
+import { BillingPanel } from "@/components/billing-panel";
 import { buttonClass, Card, Notice, Page } from "@/components/ui";
+import { payToken } from "@/lib/tokens";
 import { togglePauseAction } from "../actions";
 import { ClientForm } from "../client-form";
 
 export default async function ClientPage({
   params, searchParams,
-}: { params: Promise<{ id: string }>; searchParams: Promise<{ created?: string }> }) {
+}: { params: Promise<{ id: string }>; searchParams: Promise<{ created?: string; paid?: string }> }) {
   await requireAdmin();
   const { id } = await params;
-  const { created } = await searchParams;
+  const { created, paid } = await searchParams;
   const db = await userDb();
   const { data } = await db.from("clients").select("*").eq("id", id).maybeSingle();
   if (!data) notFound();
@@ -27,7 +29,14 @@ export default async function ClientPage({
   return (
     <Page title={c.business_name} actions={<Link className={buttonClass("secondary")} href={`/pipeline?client=${c.id}`}>Pipeline</Link>}>
       {created && <div className="mb-4"><Notice kind="success">Client created. Send them the setup details below.</Notice></div>}
-      {c.automations_paused && <div className="mb-4"><Notice kind="error">Automations are PAUSED: no emails go out for this client.</Notice></div>}
+      {c.automations_paused && (
+        <div className="mb-4">
+          <Notice kind="error">
+            Automations are PAUSED: no emails go out for this client.
+            {c.paused_reason === "billing" && " (Paused automatically: their subscription ended or wasn't paid. It switches back on when they pay.)"}
+          </Notice>
+        </div>
+      )}
 
       <Card className="mb-4 space-y-3">
         <h2 className="text-lg font-bold">Setup details to send the supplier</h2>
@@ -65,6 +74,10 @@ export default async function ClientPage({
           </button>
         </form>
       </Card>
+
+      <div className="mb-4">
+        <BillingPanel client={c} paid={!!paid} payLink={env.stripeConfigured ? `${env.appUrl}/pay/${payToken(c.id, env.appSecret)}` : undefined} />
+      </div>
 
       <ClientForm client={c} isAdmin />
     </Page>

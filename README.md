@@ -2,7 +2,7 @@
 
 A done-for-you enquiry service for UK wedding suppliers. Every enquiry gets an instant, personal reply in the supplier's own voice, follow-ups go out automatically until the couple replies, and you manage every client from one admin dashboard.
 
-> **Status: Phase 2 done** (core MVP + review requests + monthly reports). Stripe billing and the landing page (Phase 3), and SMS (Phase 4) come next.
+> **Status: Phase 3 done** (core MVP, review requests, monthly reports, Stripe billing, public landing page). SMS, missed-call text-back and social content ideas (Phase 4) come next.
 
 ---
 
@@ -42,6 +42,8 @@ A done-for-you enquiry service for UK wedding suppliers. Every enquiry gets an i
 
 **How we know the couple replied:** every email to a couple has a hidden reply-to address unique to that enquiry (`reply+<code>@<your receiving domain>`). Replies come to us first, which stops the follow-ups, and then we pass them on to the supplier.
 
+**Payments (Phase 3):** each client pays by card through Stripe, monthly or yearly (2 months free). When they cancel or stop paying, their automations **pause automatically** and you get an email. When they pay again, automations switch back on (but never a pause *you* made). A failed payment emails you a warning while Stripe retries. Clients change card, plan or cancel themselves through Stripe's billing page.
+
 **Security:** the database itself enforces that a supplier can only ever see their own rows (Supabase "Row Level Security"). This is proven by automated tests (see section 5).
 
 ---
@@ -53,7 +55,12 @@ You'll do these by hand. Each is free to start.
 ### a) Supabase: database and logins
 1. Go to **supabase.com** → sign up → **New project**.
 2. **Region: London (eu-west-2)**. This keeps data in the UK for UK GDPR. Choose a strong database password and save it in a password manager.
-3. When it's ready, open **SQL Editor** → **New query**. Paste in the whole of `supabase/migrations/20261216000001_init.sql` → **Run**. This creates all the tables and security rules.
+3. When it's ready, open **SQL Editor** → **New query**. Paste in the whole of each file in `supabase/migrations/`, **one at a time, in order**, pressing **Run** after each:
+   1. `20261216000001_init.sql` (Phase 1: the main tables and security rules)
+   2. `20261216000002_reviews_reports.sql` (Phase 2: review requests and monthly reports)
+   3. `20261216000003_billing.sql` (Phase 3: billing and demo requests)
+
+   When a future update adds a new file here, run just that new file the same way.
 4. **Authentication → URL Configuration:**
    - Site URL: `http://localhost:3000` for now (change it to your Netlify address later).
    - Redirect URLs: add `http://localhost:3000/auth/confirm` (and later `https://YOUR-SITE.netlify.app/auth/confirm`).
@@ -81,10 +88,24 @@ You'll do these by hand. Each is free to start.
    - Copy the **signing secret** (starts `whsec_`) into `RESEND_WEBHOOK_SECRET`.
 5. **Your own domain (before real clients).** Buy one (about £10 a year, e.g. `nettrack.co.uk`). In Resend → **Domains**, add `mail.yourdomain.co.uk` for sending and follow the DNS instructions. Then set `EMAIL_SEND_DOMAIN=mail.yourdomain.co.uk`. For receiving you can also add `in.yourdomain.co.uk` and switch `EMAIL_INBOUND_DOMAIN` to it. Until then, Resend's shared test sender can **only deliver to your own Resend login email**, which is exactly what test mode needs.
 
-### d) Netlify: hosting (section 6)
+### d) Stripe: payments (Phase 3)
+Card details only ever go to Stripe; Nettrack never sees or stores them.
+1. Go to **stripe.com** → sign up. You'll start in **test mode** (the "Test mode" switch, top right), where nothing is charged. Test card: `4242 4242 4242 4242`, any future date, any CVC.
+2. **Developers → API keys:** copy the **Secret key** (`sk_test_…`) into `STRIPE_SECRET_KEY`.
+3. In a terminal, in the project folder: `npm run stripe:setup`. This creates the two products (Starter, Pro) and four prices (£150/month, £1,500/year, £250/month, £2,500/year). It's safe to run again.
+4. **Settings → Billing → Customer portal:** press **Activate**, and turn on: *update payment method*, *view invoices*, *cancel subscriptions* (choose "at the end of the billing period"), and *switch plans*, adding all four Nettrack prices. Save.
+5. **Webhook:** **Developers → Webhooks → Add destination** (needs a public address, so do this after section 6):
+   - URL: `https://YOUR-SITE.netlify.app/api/stripe/webhook`
+   - Events: `checkout.session.completed`, `customer.subscription.created`, `customer.subscription.updated`, `customer.subscription.deleted`, `customer.subscription.paused`, `customer.subscription.resumed`, `invoice.payment_failed`
+   - Copy the **signing secret** (`whsec_…`) into `STRIPE_WEBHOOK_SECRET`.
+   - *Testing on your laptop instead:* install the Stripe CLI, run `stripe listen --forward-to localhost:3000/api/stripe/webhook`, and use the `whsec_…` it prints.
+6. **Settings → Business → Customer emails:** turn on emails for successful payments and failed payments, so Stripe sends clients their receipts and "please update your card" emails.
+7. **Going live:** finish Stripe's account activation (business details, bank account), switch off test mode, then repeat steps 2–5 with the **live** key (`sk_live_…`) and a new live webhook. Put the live keys in Netlify.
+
+### e) Netlify: hosting (section 6)
 Sign up at **netlify.com** with your GitHub account.
 
-### e) GitHub: your code
+### f) GitHub: your code
 The code lives in your `Nettrack` repository. Make sure the Claude GitHub App has access to it (https://claude.ai/connect-github) so updates can be pushed.
 
 ---
@@ -132,7 +153,9 @@ npm run worker     # terminal 2
 8. **Review requests (Phase 2):** the demo data has past customers whose weddings have happened: *Megan & Josh* (Dave) and *Ella & Sam* (Lens & Lace). With `npm run worker` running, between 8am and 8pm, their review requests are created and sent (to your `TEST_EMAIL`). Open the couple's page to see the **Review request** box. Click **Leave a review** in the email and the box changes to "They clicked". *Rachel & Owen* shows one that has already been clicked. To try it outside 8am–8pm, temporarily change the hours in `src/lib/schedule.ts`.
 9. **Add a past customer:** **Add enquiry** → choose *"A past customer, already booked"*, give the wedding date, and they'll be asked for a review at the right time. No AI reply or follow-ups are sent to them.
 10. **Reports:** open **Reports**, pick a client and month, and tap **Send this report now** to email it to yourself (test mode).
-8. **Supplier view:** the demo suppliers log in as `you+dave@…` and `you+priya@…` (plus-versions of your email). See the note in 2a about login emails.
+11. **Landing page (Phase 3):** open http://localhost:3000 and fill in **Book a free demo** (wait 3 seconds before sending). It appears at the top of your dashboard and you get an email.
+12. **Payments (Phase 3, Stripe test mode):** open a client's page → **Billing** → choose a plan → pay with card `4242 4242 4242 4242`. With `stripe listen` running (section 2d step 5), the status changes to *Active*. To see what happens when someone cancels: in Stripe → **Customers** → that customer → their subscription → **Cancel subscription → Immediately**. The client's automations pause and you get an email. (Clients cancelling through **Manage billing** stop at the end of the period they've paid for.)
+13. **Supplier view:** the demo suppliers log in as `you+dave@…` and `you+priya@…` (plus-versions of your email). See the note in 2a about login emails.
 
 > Forwarded enquiries and couples' replies arrive through the Resend webhook, which needs a public web address. Test those once the app is on Netlify (section 6).
 
@@ -141,8 +164,8 @@ npm run worker     # terminal 2
 ## 5. Run the tests
 
 ```bash
-npm test            # 55 logic tests: timings, safety checker, forms, links, reports, review emails. No setup needed.
-npm run test:db     # 62 database tests: proves suppliers can't see each other's data, and checks who gets review requests
+npm test            # 75 logic tests: timings, safety checker, forms, links, reports, review emails, prices, billing rules, Stripe signatures. No setup needed.
+npm run test:db     # 78 database tests: proves suppliers can't see each other's data or touch billing, and checks who gets review requests
 ```
 
 The security tests need a PostgreSQL database to create a throwaway copy in. The easiest way is **Docker Desktop** + `npx supabase start` (they connect to it automatically). Or point them at any Postgres:
@@ -156,6 +179,7 @@ What the security tests prove, logged in as Supplier A, they **cannot**:
 - attach a message to B's enquiry, give themselves access to B, or make themselves admin
 - change their own admin-only settings (slug, pause switch)
 - see or cancel Supplier B's review requests or reports, create review requests, or write reports
+- change their own plan, subscription status or Stripe details, or see demo requests
 
 Not-logged-in visitors see nothing at all.
 
@@ -170,6 +194,7 @@ The database tests also check **who is due a review request**: only booked coupl
 3. Deploy. Then:
    - **Supabase → Authentication → URL Configuration:** set Site URL to your Netlify address and add `https://YOUR-SITE.netlify.app/auth/confirm` to Redirect URLs.
    - **Resend → Webhooks:** add `https://YOUR-SITE.netlify.app/api/inbound` (section 2c step 4).
+   - **Stripe → Webhooks:** add `https://YOUR-SITE.netlify.app/api/stripe/webhook` (section 2d step 5), then put its `whsec_…` secret in Netlify and redeploy.
 4. **Check the scheduler:** Netlify → **Logs → Functions → tick** should show a line every minute, like `[tick] 200 {"ok":true,"processed":0,...}`.
 5. Send yourself a test enquiry through `https://YOUR-SITE.netlify.app/f/demo-daves-discos`.
 
@@ -193,7 +218,8 @@ The database tests also check **who is due a review request**: only booked coupl
    - **Forwarding address:** in Gmail, *Settings → Forwarding → Add a forwarding address*. Gmail emails a confirmation code to that address; you'll find the code in the subject line on your **Logs** page. Then they create a filter, e.g. "from: hitched.co.uk OR bridebook.com", that forwards to it. Or they can forward enquiries one at a time.
    - **Login:** they go to `/login` with their email.
 4. Send a test enquiry through their form together and approve it on their phone.
-5. *(Optional, Phase 2)* Ask for a list of couples whose weddings were in the last few months and who haven't left a review yet. Add each through **Add enquiry → "A past customer"** with their wedding date, and they'll get a review request. Only add real past customers (PECR).
+5. **Payment (Phase 3):** on their client page, the **Billing** box has a **payment link** (valid 14 days). Send it to them, or open it together on the call. They choose Starter or Pro, monthly or annual, and pay with Stripe. Their status changes to *Active* within a minute. If you look after someone for free, just don't send it: clients with no subscription keep working.
+6. *(Optional, Phase 2)* Ask for a list of couples whose weddings were in the last few months and who haven't left a review yet. Add each through **Add enquiry → "A past customer"** with their wedding date, and they'll get a review request. Only add real past customers (PECR).
 
 Forwarded emails from the supplier's own address or from known platforms (Hitched, Bridebook, Facebook and others) are trusted. Anything else is saved but always waits for approval.
 
@@ -208,6 +234,9 @@ Forwarded emails from the supplier's own address or from known platforms (Hitche
 - [ ] A signed agreement with each supplier that includes the data-processing terms
 - [ ] Registered with the ICO (data protection fee, from £40 a year), which processors and controllers in the UK usually need. Check at ico.org.uk.
 - [ ] Tried at least 10 real-looking enquiries in test mode, and the replies look right
+- [ ] Stripe account activated, live keys and live webhook in Netlify, `npm run stripe:setup` run with the live key, Customer Portal activated in live mode
+- [ ] Your prices and plan features checked in `src/lib/plans.ts` (Pro lists Phase 4 features as "coming soon")
+- [ ] Terms of service for clients (cancellation, refunds, what each plan includes) **checked by a solicitor**
 - [ ] **Then** set `TEST_MODE=false` on Netlify and redeploy
 
 ---
@@ -224,6 +253,7 @@ Assumptions: each client gets **30 enquiries a month**. Each enquiry uses about 
 | Claude (about £0.08 per enquiry) | ~£25 | ~£120 | ~£240 |
 | Domain | £1 | £1 | £1 |
 | Review requests + monthly reports (Phase 2: no AI, just a few extra emails) | £0 | £0 | £0 |
+| Stripe fees (about 1.5% + 20p per UK card payment, plus 0.7% for subscriptions; taken from payments, not billed) | ~£40 | ~£200 | ~£400 |
 | **Total per month** | **~£60–£75** | **~£170** | **~£290–£300** |
 | Your income at £150–£250/client | £1,500–£2,500 | £7,500–£12,500 | £15,000–£25,000 |
 
@@ -243,6 +273,9 @@ Claude is the biggest cost. Ways to reduce it later: prompt caching (the supplie
 | Timing rules (quiet hours, follow-up days, review timing, months) | `src/lib/schedule.ts` |
 | Review requests, reminders and click counting | `src/lib/reviews.ts`, `src/app/rv/` |
 | Monthly reports | `src/lib/reports.ts` (sending), `src/lib/report-stats.ts` (the figures), `src/app/(app)/reports/` |
+| **Prices and plan features** | `src/lib/plans.ts` |
+| Stripe: checkout, portal, webhook | `src/lib/billing.ts`, `src/app/api/stripe/webhook/`, `src/app/pay/`, `src/app/(app)/billing/` |
+| Landing page and demo form | `src/app/page.tsx`, `src/app/_landing/`, `src/lib/demo.ts` |
 | Forwarded emails and couples' replies | `src/lib/inbound.ts`, `src/app/api/inbound/` |
 | Pages | `src/app/` (logged-in pages are in `src/app/(app)/`) |
 | Scheduler | `netlify/functions/tick.mts` (live), `scripts/worker.ts` (laptop) |
@@ -262,4 +295,7 @@ Claude is the biggest cost. Ways to reduce it later: prompt caching (the supplie
 - **No review request was sent:** the enquiry must be **Booked**, have a **wedding date** and an email address, and the supplier needs a **Google review link** in their details (and mustn't be paused). Requests go out between 8am and 8pm, the given number of days after the wedding. Weddings more than a year ago are skipped. The couple's page says what's happening.
 - **Review clicks look too high or too low:** some work email systems "click" every link to scan it. We only count a click when the page's JavaScript runs, which filters most of those out, but it isn't perfect.
 - **A monthly report didn't arrive:** check the **Reports** page for that month (it shows "sent" or the error) and the **Logs** page. Paused clients don't get reports. You can always press **Send this report now**.
+- **Paid, but the status still says "No subscription":** the Stripe webhook isn't reaching the app. In Stripe → Webhooks, open your endpoint and look at recent deliveries for errors. Check `STRIPE_WEBHOOK_SECRET` matches that endpoint (test and live have different secrets). On your laptop, `stripe listen` must be running.
+- **"No Stripe price called nettrack_…":** run `npm run stripe:setup` with the same key (test or live) the app is using.
+- **A client's automations paused by themselves:** their subscription was cancelled or payments failed (you'll have had an email, and the Logs page says so). They switch back on automatically when the client pays again.
 - **Forwarded enquiries don't appear:** check the Resend webhook is pointed at `/api/inbound` with event `email.received`, and that `RESEND_WEBHOOK_SECRET` matches.
