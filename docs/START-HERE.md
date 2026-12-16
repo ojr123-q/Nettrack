@@ -26,7 +26,7 @@ After adding settings, go to **Deploys → Trigger deploy → Deploy project** s
 2. **New project.** Name: `nettrack`. **Region: London (eu-west-2).** Make a strong database password and save it in your password manager. Free plan is fine to start.
 3. Wait about 2 minutes while it's created.
 4. Left menu → **SQL Editor** → **New query**. Open the file **`supabase/setup-all.sql`** from GitHub
-   (github.com/ojr123-q/Nettrack → `supabase` folder → `setup-all.sql` → the **Copy raw file** button), paste it all in, press **Run**.
+   (open **github.com/ojr123-q/Nettrack/blob/claude/cool-fermi-cldzv8/supabase/setup-all.sql** and press the **Copy raw file** button, top right of the file), paste it all in, press **Run**.
    You should see "Success. No rows returned".
 5. Left menu → **Authentication → URL Configuration**:
    - **Site URL:** `https://nettrack-jchv.netlify.app`
