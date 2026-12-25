@@ -44,6 +44,7 @@
     lock: n => { noise(.08, 1800, .5); tone(hz(deg(n)), .16, 'triangle', .35); },
     join: n => tone(hz(deg(n + 1)), .18, 'triangle', .32),
     bank: n => { for (let i = 0; i < Math.min(8, 2 + n); i++) tone(hz(deg(i + 2)), .26, 'triangle', .3, ac && ac.currentTime + i * .045); tone(120, .2, 'sine', .6, ac && ac.currentTime + .26, 0, 60); noise(.4, 620, .55, .26); },
+    pay: n => { tone(hz(deg(4 + Math.min(n, 9))), .16, 'triangle', .2); },
     beat: () => { tone(62, .13, 'sine', .75, 0, 0, 44); },
     empty: () => tone(220, .16, 'sine', .3, 0, 0, 150),
     snap: () => { noise(.22, 900, 1.2); tone(300, .35, 'sawtooth', .22, 0, 0, 60); },

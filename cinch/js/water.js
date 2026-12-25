@@ -20,16 +20,18 @@ void main(){
   for(int i=0;i<8;i++){ vec4 r=rip[i]; if(r.w<=0.) continue; vec2 d=u-r.xy; float l=length(d)+.01,front=r.z*105.; float w=exp(-pow((l-front)/13.,2.))*r.w*max(0.,1.-r.z/1.5); float s=sin((l-front)*.34); off+=d/l*s*w*11.; crest+=s*w; }
   vec2 q=u+off; float depth=smoothstep(.25,.8,ns(q*.0052+3.)*.65+ns(q*.013+1.)*.35);
   vec3 st=stones(q/31.),sm=stones(q/13.+40.);
-  float big=step(.52,st.y)*smoothstep(.03,.13,st.x);
-  vec3 bed=mix(cB*.80,cB*1.08,sm.y)*(.80+.24*smoothstep(0.,.22,sm.x));
+  float big=step(.66,st.y)*smoothstep(.44,.37,st.z+.05*ns(q*.16));
+  float sand=ns(q*.05)*.6+ns(q*.19)*.4; vec3 bed=cB*(.78+.34*sand);
+  bed=mix(bed,cB*(.7+.6*sm.y),step(.82,sm.y)*smoothstep(.42,.32,sm.z)*.8); // stray pebbles on sand
   bed=mix(bed,mix(cB*.62,cB*1.25,fract(st.y*7.))*(1.06-.55*st.z),big);
-  bed*=mix(1.,.72,smoothstep(.14,0.,st.x)*step(.52,st.y));
-  float murk=mix(.60,.95,depth);
+  bed*=1.-.34*(1.-big)*step(.66,st.y)*smoothstep(.62,.40,st.z);
+  float murk=mix(.52,.96,depth);
   vec3 c=mix(bed,mix(cM,cD,depth),murk);
   float ca=caustic(q/330.,t*.42+20.);
   c+=cL*ca*mix(.62,.20,depth)*N;
   c+=cL*(max(0.,crest)*.42)+min(0.,crest)*.10;
   float sh=ns(vec2(u.x*.012+t*.05,u.y*.045-t*.12)); c+=cL*smoothstep(.74,.95,sh)*.10; // sky sheen
+  float ray=ns(vec2((u.x-u.y*.62)*.013+t*.05,t*.07))*.6+ns(vec2((u.x-u.y*.62)*.034-t*.04,5.))*.4; c+=cL*smoothstep(.48,.86,ray)*(1.-u.y*S/R.y)*.24*N; // light shafts from the top left
   vec2 v=u/(R/S)-.5; c*=1.-dot(v,v)*.52;
   if(P>.5){ // woodblock: flat inks and hand-cut wave lines
     float d2=floor(depth*3.+.5)/3.; c=mix(cM,cD,d2*.9);

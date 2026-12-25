@@ -8,6 +8,7 @@
   root.Native = {
     isApp: !!(root.Capacitor && root.Capacitor.isNativePlatform && root.Capacitor.isNativePlatform()),
     canBuzz: !!(cap.Haptics || navigator.vibrate && /Android/i.test(navigator.userAgent)),
+    owns(id) { const s = root.CinchStore; try { return !!(s && s.owns(id)); } catch (e) { return false; } }, // real store purchases, never stored in the save
     buzz(p) {
       if (cap.Haptics) { const n = Array.isArray(p) ? p.reduce((a, b) => a + b, 0) : p; quiet(cap.Haptics.impact({ style: n > 60 ? 'HEAVY' : n > 14 ? 'MEDIUM' : 'LIGHT' })); }
       else if (navigator.vibrate) try { navigator.vibrate(p); } catch (e) { /* unsupported */ }

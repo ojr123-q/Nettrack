@@ -101,3 +101,14 @@ nav button,.pill{box-shadow:0 5px 14px rgba(4,16,34,.28);transition:transform .0
 @media(max-width:380px){#b-daily{padding-left:14px;padding-right:14px}#moons{gap:3px;transform:scale(.8);transform-origin:right}}
 .purse{position:sticky;top:44px;z-index:1;background:var(--milk);margin:0 -4px;padding:6px 4px}
 #o-line,#o-near{text-wrap:balance}
+
+/* third edition: the title is drawn on the canvas with your own rope */
+.logo svg{visibility:hidden}
+#home{transition:opacity .26s ease-in,transform .26s ease-in}#home.go{opacity:0;transform:scale(1.05);pointer-events:none}
+#moons i.now{box-shadow:0 0 0 2.5px var(--milk),0 0 0 4.5px var(--ink)}
+.print{position:relative;transform:rotate(-2deg)}#poster{display:block;transform:none}
+.seal{position:absolute;left:85%;top:91.2%;width:22%;aspect-ratio:80/46;display:grid;place-items:center;transform:translate(-50%,-50%) rotate(-4deg);background:#d8392b;color:#fbf1dc;border-radius:12%/20%;font:400 clamp(9px,2.9vw,15px)/1 Titan,sans-serif}
+.print.new #poster{animation:unroll .5s cubic-bezier(.2,.7,.3,1) both}.print.new .seal{animation:stamp .34s .55s cubic-bezier(.5,0,.9,.5) both}
+@keyframes unroll{from{clip-path:inset(0 0 100% 0)}to{clip-path:inset(-20px)}}
+@keyframes stamp{0%{opacity:0;transform:translate(-50%,-50%) rotate(-16deg) scale(2.6)}70%{opacity:1;transform:translate(-50%,-50%) rotate(-4deg) scale(.92)}100%{transform:translate(-50%,-50%) rotate(-4deg)}}
+@media(prefers-reduced-motion:reduce){.print.new #poster,.print.new .seal{animation:none}#home{transition:none}}

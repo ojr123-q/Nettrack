@@ -7,23 +7,26 @@
 
   /* ---- save: one versioned key, merged over defaults, never throws ---- */
   const KEY = 'cinch.v1';
-  const fresh = () => ({ v: 1, coins: 0, best: 0, xp: 0, runs: 0, taught: false, rope: 'classic', ropes: ['classic'], pond: 'lagoon', feats: {}, seen: 0, top: [], life: { fish: 0, gold: 0, close: 0, loop: 0 }, goals: { date: '', a: 0, b: 0, c: 0, paid: 0 }, pending: { on: false }, daily: { date: '', score: 0, days: 0, share: '' }, set: { sound: true, music: true, haptics: true, lift: true } });
-  function load(raw) {
+  const fresh = () => ({ v: 1, coins: 0, best: 0, xp: 0, runs: 0, taught: false, rope: 'classic', ropes: ['classic'], pond: 'lagoon', feats: {}, seen: 0, top: [], life: { fish: 0, gold: 0, close: 0, match: 0, big: 0, pike: 0, loop: 0 }, week: { id: 0, mask: 0, sum: 0, last: 0, paid: 0 }, goals: { date: '', a: 0, b: 0, c: 0, paid: 0 }, pending: { on: false }, daily: { date: '', score: 0, days: 0, share: '' }, set: { sound: true, music: true, haptics: true, lift: true } });
+  const parse = r => { try { const s = JSON.parse(r); return s && typeof s === 'object' && s.v === 1 ? s : null; } catch (e) { return null; } };
+  const kept = k => { try { return localStorage.getItem(k); } catch (e) { return null; } };
+  function load(raw) { // the live save, or last launch's good copy if it is damaged
     const d = fresh();
     try {
-      const s = JSON.parse(raw || localStorage.getItem(KEY));
-      if (s && typeof s === 'object' && s.v === 1) for (const k in d) {
+      const s = parse(raw) || parse(kept(KEY)) || parse(kept(KEY + '.bak'));
+      if (s) for (const k in d) {
         if (s[k] == null || typeof s[k] !== typeof d[k] || Array.isArray(s[k]) !== Array.isArray(d[k])) continue;
         d[k] = typeof d[k] === 'object' && !Array.isArray(d[k]) ? Object.assign(d[k], s[k]) : s[k];
       }
     } catch (e) { /* corrupt or blocked storage: play on with defaults */ }
-    for (const k of ['coins', 'best', 'xp', 'runs']) if (!Number.isFinite(d[k]) || d[k] < 0) d[k] = 0;
-    for (const o of [d.life, d.goals]) for (const k in o) if (k !== 'date' && (!Number.isFinite(o[k]) || o[k] < 0)) o[k] = 0;
+    for (const k of ['coins', 'best', 'xp', 'runs']) if (!Number.isFinite(d[k]) || d[k] < 0) d[k] = 0; else d[k] = Math.min(d[k], 1e9);
+    for (const o of [d.life, d.goals, d.week]) for (const k in o) if (k !== 'date' && (!Number.isFinite(o[k]) || o[k] < 0)) o[k] = 0;
     d.top = d.top.filter(x => x && Number.isFinite(x.s)).slice(0, 5);
     if (!d.ropes.includes('classic')) d.ropes.push('classic');
     return d;
   }
-  let S = load();
+  const bare = !parse(kept(KEY)) && !parse(kept(KEY + '.bak')); let S = load();
+  if (parse(kept(KEY))) try { localStorage.setItem(KEY + '.bak', kept(KEY)); } catch (e) { /* storage full */ }
   const save = () => { const j = JSON.stringify(S); try { localStorage.setItem(KEY, j); } catch (e) { /* memory only */ } Native.mirror(KEY, j); };
 
   /* ---- progression ---- */
@@ -56,11 +59,11 @@
   const today = () => new Date().toISOString().slice(0, 10);
   const dayNo = d => Math.round((Date.parse(d) - Date.parse('2026-12-24')) / 864e5);
   const dailySeed = d => hash('cinch|' + d) % Code.seedMax;
-  const dailyDone = () => S.daily.date === today();
+  const dailyDone = () => S.daily.date >= today(); // turning the clock back does not hand out extra tries
   const twistOf = d => { const k = Object.keys(TWISTS); return k[(dayNo(d) - 1 + k.length * 999) % k.length]; };
 
   /* ---- three goals a day, the same for everyone; progress adds up across runs ---- */
-  const GOALS = [['fish', 60, 'Catch 60 fish'], ['gold', 3, 'Catch 3 golden koi'], ['close', 3, 'Make 3 close calls'], ['match', 3, 'Bank 3 one-colour loops'], ['big', 4, 'Bank 4 loops of 8 or more'], ['pike', 1, 'Loop a dazed pike'], ['fish', 120, 'Catch 120 fish'], ['score', 40000, 'Score 40,000 in total']];
+  const GOALS = [['fish', 120, 'Catch 120 fish'], ['gold', 5, 'Catch 5 golden koi'], ['close', 5, 'Make 5 close calls'], ['match', 5, 'Bank 5 one-colour loops'], ['big', 10, 'Bank 10 loops of 8 or more'], ['pike', 2, 'Loop 2 dazed pike'], ['fish', 250, 'Catch 250 fish'], ['score', 60000, 'Score 60,000 in total']];
   function goals() {
     const d = today(); if (S.goals.date !== d) S.goals = { date: d, a: 0, b: 0, c: 0, paid: 0 };
     const q = rng32(hash('goals|' + d)), pool = GOALS.slice(), out = [];
@@ -73,6 +76,13 @@
     if (!S.goals.paid && goals().every(g => g.got >= g.need)) { S.goals.paid = 1; won += 60; feat('goals'); }
     return won;
   }
+  /* any five dailies between Monday and Sunday pay out; a missed day resets nothing */
+  const WEEK = 5, days = m => { let n = 0; for (; m; m >>= 1) n += m & 1; return n; };
+  function week(d) { const n = Date.parse(d) / 864e5 + 3, id = Math.floor(n / 7), w = S.week; if (w.id !== id) S.week = { id, mask: 0, sum: 0, last: w.id === id - 1 ? w.sum : 0, paid: 0 }; return n % 7; }
+  function weekStep(d, s) { const bit = week(d), w = S.week; w.mask |= 1 << bit; w.sum += s; if (!w.paid && days(w.mask) >= WEEK) { w.paid = 1; return 200; } return 0; }
+  /* album fish grow twice as you keep doing what won them */
+  const GROW = { first: ['fish', 500, 2500], match: ['match', 20, 100], eight: ['big', 40, 200], gold: ['gold', 30, 150], close: ['close', 30, 150], pike: ['pike', 10, 50] };
+  const grown = id => GROW[id] ? GROW[id].slice(1).filter(n => S.life[GROW[id][0]] >= n).length : 0;
   const goalRows = () => goals().map(g => `<div class="goal ${g.got >= g.need ? 'ok' : ''}"><span>${g.text}</span><em>${g.got >= g.need ? 'Done' : `${fmt(g.got)}/${fmt(g.need)}`}</em><i><b style="width:${g.got / g.need * 100}%"></b></i></div>`).join('');
 
   /* ---- canvas ---- */
@@ -84,11 +94,11 @@
     const top = $('hud').hidden ? 100 : $('hud').offsetHeight - 26, av = vh - top - 6;
     k = Math.min(vw / W, av / H); ox = (vw - W * k) / 2; oy = top + (av - H * k) / 2;
   }
-  addEventListener('resize', layout);
+  addEventListener('resize', () => { layout(); if (paused || mode === 'over') draw(0); }); // resizing clears the canvas
 
   /* ---- run state ---- */
   let sim = new Sim({ seed: (Math.random() * 2 ** 32) >>> 0, tutorial: true }), mode = 'home', run = null, paused = false;
-  let fx = [], parts = [], texts = [], freeze = 0, shake = 0, clock = 0, acc = 0, last = 0, banner = 0, shown = 0, fly = [], flash = 0, bump = 0, beatT = 0, count = 0;
+  let fx = [], parts = [], texts = [], freeze = 0, shake = 0, clock = 0, acc = 0, last = 0, banner = 0, shown = 0, fly = [], flash = 0, bump = 0, beatT = 0, count = 0, gasp = 0, pull = 0, tip = null, due = null;
   const rope = () => A.ROPES.find(r => r.id === S.rope) || A.ROPES[0], pond = () => A.PONDS.find(p => p.id === S.pond) || A.PONDS[0];
   const buzz = p => { if (S.set.haptics) Native.buzz(p); };
   const wave = (x, y, p) => Water.ripple(x * k + ox, y * k + oy, p);
@@ -96,13 +106,13 @@
   function start(o) {
     Sfx.init(); o = o || {};
     if (!S.taught && (o.daily || o.seed != null)) { // the lesson pauses the clock, so it never runs inside a scored challenge
-      modal('One quick lesson first', '<p>Learn the rope in a practice pond, then come back for this one. Your daily try is safe.</p><button class="btn big" id="l-go">Start the lesson</button>'); $('l-go').onclick = () => { closeModal(true); start(); }; return;
+      due = o; modal('One quick lesson first', `<p>Learn the rope in a practice pond, then come straight back to this one.${o.daily ? ' Your daily try is safe.' : ''}</p><button class="btn big" id="l-go">Start the lesson</button>`); $('l-go').onclick = () => { closeModal(true); start(); }; return;
     }
     const teach = !S.taught;
     const seed = o.seed != null ? o.seed : o.daily ? dailySeed(today()) : Math.floor(Math.random() * Code.seedMax);
     run = { seed, daily: o.daily ? today() : '', target: o.target || 0, revived: false, coins: 0, done: false, lost: 0, teach, lesson: teach, fair: 0, hold: 0 };
     if (run.daily) { S.daily.date = run.daily; S.daily.score = 0; S.daily.share = ''; save(); } // locked before the first touch
-    sim = new Sim({ seed, tutorial: teach, twist: run.daily ? twistOf(run.daily) : '' }); fx = []; parts = []; texts = []; fly = []; won = []; shake = shown = flash = bump = count = 0; A.forget(); freeze = acc = 0; paused = false; finger = null;
+    sim = new Sim({ seed, tutorial: teach, twist: run.daily ? twistOf(run.daily) : '' }); fx = []; parts = []; texts = []; fly = []; won = []; shake = shown = flash = bump = count = gasp = pull = 0; tip = null; A.forget(); $('home').classList.remove('go'); freeze = acc = 0; paused = false; finger = null;
     mode = 'play'; show(null); $('hud').hidden = false; layout(); hudState = {}; hud();
     hint(teach ? 'Draw a loop around some fish' : '');
     if (!teach) say(run.daily ? TWISTS[twistOf(run.daily)].name : run.target ? `Beat ${fmt(run.target)}` : 'Go fish!', A.SUN);
@@ -120,11 +130,11 @@
       case 'empty': Sfx.play('empty'); fx.push({ t: 0, d: .3, p: e.p, sink: true, closed: true }); texts.push({ s: 'Empty', c: A.MILK, x: e.c.x, y: e.c.y, z: 26, t: 0, d: .8 }); if (run.teach) hint('No fish in there. Try a bigger loop'); break;
       case 'bank': {
         Sfx.play('bank', e.n); buzz([12, 248, 30]); run.hold = clock + .62;
-        fx.push({ t: 0, d: .44, cinch: true, n: e.n, p: e.p, c: e.c, pike: e.pike, fish: e.fish.map(f => ({ ...f })) });
-        const x = clamp(e.c.x, 90, W - 90), y = clamp(e.c.y, 70, H - 60);
-        texts.push({ s: '+' + fmt(e.pts), c: A.SUN, x, y, z: clamp(26 + e.n * 2, 28, 52), t: -.24, d: 1.1 });
-        const tag = e.pike ? 'Pike caught! +3' : e.close ? `Close call! x${sim.T.closeMul}` : e.same ? 'All one colour! x2' : e.n >= 12 ? 'Colossal!' : e.n >= 8 ? 'Big haul!' : e.sec ? '+3 seconds' : '';
-        if (tag) texts.push({ s: tag, c: A.MILK, x: clamp(x, 120, W - 120), y: y + 36, z: 21, t: -.32, d: 1.2 });
+        fx.push({ t: 0, d: .44, cinch: true, n: e.n, pts: e.pts, close: e.close, p: e.p, c: e.c, pike: e.pike, fish: e.fish.map(f => ({ ...f })) });
+        const x = clamp(e.c.x, 90, W - 90), y = clamp(e.c.y, 90, H - 60);
+        texts.push({ s: '+' + fmt(e.pts), c: A.SUN, x, y: y - 54, z: clamp(26 + e.n * 2, 28, 52), t: -.32, d: 1.15 }); if (!e.fish.length) popScore();
+        const tag = e.pike ? 'Pike caught! +3' : e.close ? `Cinched it! x${sim.T.closeMul}` : e.same ? 'All one colour! x2' : e.n >= 12 ? 'Colossal!' : e.n >= 8 ? 'Big haul!' : e.sec ? '+3 seconds' : '';
+        if (tag) texts.push({ s: tag, c: e.close ? A.CORAL : A.MILK, x: clamp(x, 130, W - 130), y: y - 14, z: e.close ? 33 : 22, t: -.32, d: 1.2 });
         if (e.dazed && !S.feats.pike) toast('The pike is dazed. Loop it!');
         if (!e.nerve && e.n >= 3 && S.runs < 4 && !run.nudge) { run.nudge = 1; toast('Lure 2 more fish in to grow your combo'); }
         if (e.pike) feat('pike');
@@ -132,27 +142,30 @@
         if (sim.score >= 25000) feat('s25'); if (sim.score >= 100000) feat('s100');
         if (run.teach) { run.teach = false; S.taught = true; save(); hint('Bigger loops pay far more. Let go before a pike bites!'); setTimeout(() => { if (run && !run.teach) hint(''); }, 4200); }
         if (run.target && !run.beat && sim.score > run.target) { run.beat = true; Sfx.play('win'); say('Friend beaten!', A.SUN); }
+        stash(); // the phone can close the game at any moment
+        if (!run.target && !run.passed && S.best && sim.score > S.best) { run.passed = true; Sfx.play('win'); say('New best!', A.SUN); }
         break;
       }
-      case 'snap': Sfx.play('snap'); buzz([60, 40, 90]); freeze = .14; shake = 14; wave(e.x, e.y, 1.3); run.lost = Math.max(run.lost, e.lost);
+      case 'snap': { const b = sim.pikes.reduce((m, o) => !m || Math.hypot(o.x - e.x, o.y - e.y) < Math.hypot(m.x - e.x, m.y - e.y) ? o : m, null); if (b) b.ch = .42; } Sfx.play('snap'); buzz([60, 40, 90]); freeze = .14; shake = 14; wave(e.x, e.y, 1.3); run.lost = Math.max(run.lost, e.lost);
         if (e.p.length > 3) { let bi = 0, bd = 1e9; e.p.forEach((o, i) => { const q = Math.hypot(o.x - e.x, o.y - e.y); if (q < bd) { bd = q; bi = i; } }); if (e.closed) e.p = e.p.slice(bi).concat(e.p.slice(0, bi)); else e.cut = clamp(bi, 1, e.p.length - 1); } // it parts where it was bitten
         fx.push({ t: 0, d: .7, p: e.p, snap: true, cut: e.cut, x: e.x, y: e.y }); burst(e.x, e.y, 18, [rope().a, A.CORAL], 210);
         texts.push({ s: e.why === 'inside' ? 'Pike in the loop!' : 'Snapped!', c: A.CORAL, x: clamp(e.x, 130, W - 130), y: clamp(e.y, 80, H - 60), z: 32, t: 0, d: 1.2 }); break;
       case 'pike': toast(sim.pikes[sim.pikes.length - 1].kind.id === 'darter' ? 'A darter! Watch for its charge' : sim.pikes[sim.pikes.length - 1].kind.id === 'lurker' ? 'A lurker. Slow, but sneaky' : 'Pike in the pond!'); break;
       case 'charge': Sfx.play('charge'); buzz(18); break;
       case 'gold': Sfx.play('gold'); break;
-      case 'frenzy': Sfx.play('frenzy'); say('Frenzy! x2', A.SUN); break;
+      case 'frenzy': { Sfx.play('frenzy'); say('Frenzy! x2', A.SUN); const gap = (run.target || S.best) - sim.score; if (gap > 0 && gap < sim.score * .5) toast(`${fmt(gap)} to beat ${run.target ? 'your friend' : 'your best'}`); break; }
+      case 'shoal': toast('A shoal is passing!'); Sfx.play('gold'); break;
       case 'over': run.why = e.why; Sfx.play('over'); banner = 1.15; mode = 'ending'; hint(''); shown = sim.score; hud(); stash(); say(e.why === 'time' ? 'Time!' : 'Out of rope!', A.MILK); break;
     }
   }
 
   /* ---- hud: touch the DOM only when a value changes ---- */
   let hudState = {};
+  function popScore() { const el = $('score'); el.classList.remove('pop'); void el.offsetWidth; el.classList.add('pop'); }
   function hud() {
     const h = hudState, set = (id, v, f) => { if (h[id] !== v) { h[id] = v; f(v); } };
-    if (clock >= run.hold || sim.over) shown = Math.abs(sim.score - shown) < 30 ? sim.score : shown + (sim.score - shown) * .16;
+    if ((!fly.length && clock >= run.hold) || sim.over) shown = Math.abs(sim.score - shown) < 30 ? sim.score : shown + (sim.score - shown) * .16;
     set('sc', Math.round(shown), v => { $('score').textContent = fmt(v); });
-    set('pop', sim.score, v => { const el = $('score'); el.classList.remove('pop'); if (v) { void el.offsetWidth; el.classList.add('pop'); } });
     set('ro', sim.ropes, v => { $('ropes').innerHTML = [0, 1, 2].map(i => `<i class="${i < v ? '' : 'off'}"></i>`).join(''); });
     set('se', Math.ceil(sim.left), v => { $('secs').textContent = v; $('bar').classList.toggle('hot', v <= 10); if (v <= 5 && v > 0 && mode === 'play') Sfx.play('tick'); });
     $('bar').firstElementChild.style.transform = `scaleX(${clamp(sim.left / 75, 0, 1)})`;
@@ -169,14 +182,15 @@
     return [(e.clientX - r.left - ox) / k, (y - lift - oy) / k];
   }
   cv.addEventListener('pointerdown', e => {
-    Sfx.init(); if (mode !== 'play' || paused || (finger !== null && !e.isPrimary)) return;
+    Sfx.init(); if (paused && count > 0 && finger === null) { finger = e.pointerId; try { cv.setPointerCapture(finger); } catch (x) { /* synthetic pointer */ } tip = world(e); return; } // ready during the countdown
+    if (mode !== 'play' || paused || (finger !== null && !e.isPrimary)) return;
     finger = e.pointerId; try { cv.setPointerCapture(finger); } catch (x) { /* synthetic pointer */ }
     if (sim.state === 'held') sim.up(); // recover from a lift the system never reported
-    sim.down(...world(e));
+    tip = world(e); sim.down(...tip);
   });
   cv.addEventListener('pointermove', e => {
-    if (e.pointerId !== finger || paused || mode !== 'play') return;
-    sim.move(...world(e));
+    if (e.pointerId !== finger || mode !== 'play') return;
+    tip = world(e); if (!paused) sim.move(...tip);
   });
   const lift = e => { if (e.pointerId !== finger) return; finger = null; if (mode === 'play' && !paused) sim.up(); };
   cv.addEventListener('pointerup', lift);
@@ -190,10 +204,11 @@
   function drawFish(list, alpha) {
     const pets = mode === 'home' ? looks() : [], ink = pond().print;
     const at = list.map((f, i) => {
-      const pet = pets[i], s = pet ? (pet.s || 1) * 1.4 : (f.gold ? 1.3 : f.s) * 1.06;
+      const pet = pets[i], s = pet ? (pet.s || 1) * 1.3 * (1 + .16 * grown(pet.id)) : (f.gold ? 1.3 : f.s) * 1.06;
       f.ph = (f.ph == null ? f.id * 1.7 : f.ph) + dtv * (4.5 + f.v * .085);
       const x = f.x + Math.cos(f.a) * f.v * DT * alpha, y = f.y + Math.sin(f.a) * f.v * DT * alpha;
-      return { f, s, k: pet ? pet.k : A.KINDS[f.k], p: A.chain(f.id, x, y, f.a, A.koiLen(s), f.ph, (3.4 + f.v * .035) * s) };
+      if (f.ra == null) f.ra = f.a; f.ra += Math.atan2(Math.sin(f.a - f.ra), Math.cos(f.a - f.ra)) * (1 - Math.exp(-10 * dtv)); // steady heads against a tight rope
+      return { f, s, k: pet ? pet.k : A.KINDS[f.k], p: A.chain(f.id, x, y, f.ra, A.koiLen(s), f.ph, (3.4 + f.v * .035) * s) };
     });
     for (const q of at) A.shadow(g, q.p, q.s);
     for (const q of at) { if (q.f.gold) { g.fillStyle = 'rgba(255,226,120,.055)'; for (let i = 1; i < 8; i++) A.ell(g, q.f.x, q.f.y, i * 5.5, i * 5.5); for (let i = 0; i < 4; i++) { const a = clock * 1.3 + i * 1.7, l = Math.max(0, Math.sin(clock * 5 + i * 2)); g.fillStyle = `rgba(255,250,210,${l})`; A.ell(g, q.f.x + Math.cos(a) * 22, q.f.y + Math.sin(a * 1.3) * 18, 1.9 * l, 1.9 * l); } } A.koi(g, q.p, q.s, q.k, q.f.ph, ink); }
@@ -215,26 +230,28 @@
     }
     drawFish(sim.fish, alpha);
     if (sim.rope.length > 1) {
-      A.rope(g, sim.rope, false, skin, 0);
-      const s = sim.rope[0], t = sim.rope[sim.rope.length - 1];
+      const end = tip ? { x: clamp(tip[0], 2, W - 2), y: clamp(tip[1], 2, H - 2) } : null, rp = end ? sim.rope.concat(end) : sim.rope; A.rope(g, rp, false, skin, 0);
+      const s = rp[0], t = rp[rp.length - 1];
       g.strokeStyle = A.MILK; g.lineWidth = 3; g.setLineDash([5, 6]); g.beginPath(); g.arc(s.x, s.y, 15 + Math.sin(clock * 8) * 2, 0, 6.29); g.stroke(); g.setLineDash([]);
       g.fillStyle = A.INK; A.ell(g, t.x, t.y, 9, 9); g.fillStyle = skin.a; A.ell(g, t.x, t.y, 5.5, 5.5);
     }
     if (L) { // taut rope: springs on lock, trembles as a pike closes in
       const sp = flash > 0 && !calm ? 1 + Math.sin(flash * 9) * .05 * flash : 1, tr = calm ? 0 : heat * 2.2;
-      const q = L.p.map((o, i) => ({ x: L.c.x + (o.x - L.c.x) * sp + Math.sin(clock * 41 + i * 1.9) * tr, y: L.c.y + (o.y - L.c.y) * sp + Math.cos(clock * 37 + i * 2.3) * tr }));
+      const q = L.p.map((o, i) => ({ x: L.c.x + (o.x - L.c.x) * sp + Math.sin(clock * 41 + i * .55) * tr, y: L.c.y + (o.y - L.c.y) * sp + Math.cos(clock * 37 + i * .62) * tr }));
       A.rope(g, q, true, skin, clock * 2, 8.5 + flash * 5, heat * (calm ? 1 : .6 + .4 * Math.sin(clock * 24)));
       if (flash > .5) { A.path(g, q, true); g.strokeStyle = `rgba(255,255,255,${(flash - .5) * 1.6})`; g.lineWidth = 15; g.stroke(); }
     }
     for (const p of sim.pikes) {
       if (p.gone > 0) continue;
-      p.wr = (p.wr || 6) + ((p.st === 'charge' ? 21 : p.st === 'daze' ? 2 : 6) - (p.wr || 6)) * Math.min(1, dtv * 8); p.ph = (p.ph || 0) + dtv * p.wr;
-      const near = L ? sim.danger() : 999, body = A.chain('p' + sim.pikes.indexOf(p), p.x - Math.cos(p.a) * 44, p.y - Math.sin(p.a) * 44, p.a, 96, p.ph, p.st === 'charge' ? 11 : 7);
+      p.wr = (p.wr || 6) + ((p.st === 'charge' ? 21 : p.st === 'daze' ? 2 : p.st === 'aim' ? 3 : 6) - (p.wr || 6)) * Math.min(1, dtv * 8); p.ph = (p.ph || 0) + dtv * p.wr;
+      const u = p.st === 'aim' ? clamp(1 - p.tm / p.kind.aim, 0, 1) : 0; p.co = u ? 18 * (1 - (1 - u) ** 2) : (p.co || 0) * Math.exp(-dtv * 28); p.ch = Math.max(0, (p.ch || 0) - dtv); // draws back like a spring, then lunges
+      const near = L ? sim.danger() : 999, pa = p.a + (calm ? 0 : Math.sin(clock * 40) * .3 * p.ch / .42), body = A.chain('p' + sim.pikes.indexOf(p), p.x - Math.cos(pa) * (44 + p.co), p.y - Math.sin(pa) * (44 + p.co), pa, 96 - p.co * .6, p.ph, p.st === 'charge' ? 11 : 7 + p.co * .35);
       if (p.st === 'aim' || p.st === 'charge') { g.save(); g.setLineDash([3, 9]); g.lineCap = 'round'; g.lineWidth = 4; g.strokeStyle = A.CORAL; g.globalAlpha = p.st === 'aim' ? .5 : .9; g.beginPath(); g.moveTo(p.x, p.y); g.lineTo(p.tx, p.ty); g.stroke(); g.restore(); }
-      A.pike(g, body, p.ph, p.st === 'daze' ? 'roam' : p.st, p.st === 'charge' ? clamp(1.3 - near / 90, .25, 1) : 0);
+      A.pike(g, body, p.ph, p.ch > 0 ? 'charge' : p.st === 'daze' ? 'roam' : p.st, p.ch > 0 ? clamp((p.ch - .34) / .08, 0, 1) : p.st === 'charge' ? clamp(1.3 - near / 90, .25, 1) : 0);
       if (p.st === 'daze') for (let i = 0; i < 3; i++) text('★', p.x + Math.cos(clock * 5 + i * 2.1) * 24, p.y - 18 + Math.sin(clock * 5 + i * 2.1) * 8, 17, A.SUN, 1);
       if (p.st === 'aim') text('!', p.x, p.y - 34, 30, A.CORAL, 1);
     }
+    if (gasp > 0) { g.fillStyle = `rgba(6,12,32,${.88 * gasp})`; g.fillRect(-600, -600, W + 1200, H + 1200); } // cinched it: for a beat there is only the rope
     for (const f of fx) {
       const t = Math.max(0, f.t), q = clamp(t / f.d, 0, 1);
       if (f.sink) { g.save(); g.globalAlpha = 1 - q; g.translate(0, q * q * 16); A.rope(g, f.p, !!f.closed, skin, 0, 8 - q * 3); g.restore(); continue; }
@@ -262,7 +279,21 @@
       if (P.air === 'fly') { const l = Math.max(0, Math.sin(clock * 1.4 + o.a)); g.fillStyle = `rgba(255,240,150,${l * .22})`; A.ell(g, x, y, 9, 9); g.fillStyle = `rgba(255,250,200,${l})`; A.ell(g, x, y, 2, 2); }
       else { g.fillStyle = 'rgba(4,22,40,.18)'; A.ell(g, x + 4, y + 8, 5 * o.s, 3 * o.s, clock * .4 + o.a); g.fillStyle = P.bloom; A.ell(g, x, y, 5.4 * o.s, 3.2 * o.s, clock * .4 + o.a); g.fillStyle = 'rgba(255,255,255,.5)'; A.ell(g, x - 1, y - 1, 2 * o.s, 1.1 * o.s, clock * .4 + o.a); }
     }
+    if (mode === 'home') title();
     if (count > 0) { g.save(); g.translate(vw / 2 - W / 2, vh * .42 - H * .4); text(String(Math.ceil(count / .5)), W / 2, H * .4, 96, A.SUN, 1); g.restore(); }
+  }
+  /* the title is your own rope, and Play cinches it shut */
+  let logo = null;
+  function title() {
+    const el = document.querySelector('.logo'); if (!el || !el.offsetWidth) return;
+    if (!logo) { const q = el.querySelector('.a'), n = 74, l = q.getTotalLength(); logo = Array.from({ length: n }, (_, i) => { const o = q.getPointAtLength(l * i / (n - 1)); return { x: o.x, y: o.y }; }); }
+    const z = el.offsetWidth / 340, q = pull > 0 ? 1 - pull / PULL : 0, e = 1 - .86 * q * q * q, up = Math.min(1, clock / .9), n = calm ? logo.length : Math.max(3, Math.ceil(logo.length * (1 - (1 - up) ** 3)));
+    A.rope(g, logo.slice(0, n).map((o, i) => ({ x: el.offsetLeft + (186 + (o.x - 186) * e + (calm ? 0 : Math.sin(clock * 1.3 + i * .3) * 1.3)) * z, y: el.offsetTop + (108 + (o.y - 108) * e + (calm ? 0 : Math.cos(clock * 1.1 + i * .26) * 1.5)) * z })), false, rope(), clock, 13.5 * z);
+  }
+  const PULL = .3;
+  function play() {
+    if (pull > 0 || mode !== 'home') return; Sfx.init(); if (calm) return start();
+    pull = PULL; $('home').classList.add('go'); Sfx.play('lock', 6); buzz(12); const el = document.querySelector('.logo'); Water.ripple(el.offsetLeft + el.offsetWidth / 2, el.offsetTop + el.offsetHeight / 2, 1.6);
   }
   function ghost() { // first-run demonstration around the densest shoal
     let b = sim.fish[0], bn = -1; for (const f of sim.fish) { const n = sim.fish.filter(o => Math.hypot(o.x - f.x, o.y - f.y) < 80).length; if (n > bn) { bn = n; b = f; } }
@@ -273,18 +304,26 @@
   }
 
   /* ---- main loop: fixed 60 Hz simulation, any display rate ---- */
-  function frame(now) {
+  let bad = 0;
+  function frame(now) { // one bad frame must never freeze the game or lose the run
     requestAnimationFrame(frame);
+    try { tick(now); bad = 0; } catch (e) {
+      setTimeout(() => { throw e; }); layout(); A.forget(); fx = []; parts = []; texts = []; fly = [];
+      if (++bad > 20) { bad = 0; stash(); if (run) run.done = true; settle(); mode = ''; paused = false; closeModal(true); home(); }
+    }
+  }
+  function tick(now) {
     let dt = Math.min(.1, (now - last) / 1000 || 0); last = now;
     if (!vw || mode === 'over' || (paused && count <= 0)) return; // a still pond costs no battery
     if (paused) { const was = Math.ceil(count / .5); if ((count -= dt) <= 0) resumeNow(); else { if (Math.ceil(count / .5) < was) Sfx.play('tick'); dtv = 0; draw(0); } return; }
     slowT = slowT * .95 + dt * .05; if (!window.__hq && Water.ok && slowT > .023 && wq > .4 && clock > 2) { wq *= .7; slowT = .016; Water.size(vw, vh, wq); } // softer water before slower play
-    dtv = freeze > 0 ? 0 : dt; clock += dt; Water.step(dt); shake *= Math.pow(.002, dt); flash = Math.max(0, flash - dt / .22); bump = Math.max(0, bump - dt / .16);
+    dtv = freeze > 0 ? 0 : dt; clock += dt; Water.step(dt); shake *= Math.pow(.002, dt); flash = Math.max(0, flash - dt / .22); bump = Math.max(0, bump - dt / .16); gasp = Math.max(0, gasp - dt / .26);
+    if (pull > 0 && (pull -= dt) <= 0) { pull = 0; start(); }
     for (const f of fx) if (f.cinch && !f.hit && f.t >= .26) { // everything lands on the crunch
-      f.hit = true; if (f.n >= 6) shake = Math.min(9, f.n * .7); wave(f.c.x, f.c.y, 1.4); burst(f.c.x, f.c.y, 10 + Math.min(20, f.n * 2), [A.MILK, A.SUN, '#bfeee8', '#ffffff'], 200);
-      f.fish.slice(0, 9).forEach((b, i) => fly.push({ t: -i * .045, d: .5, x: f.c.x, y: f.c.y, o: (i % 2 ? 1 : -1) * (16 + i * 5), k: b.k }));
+      f.hit = true; if (f.close && !calm) gasp = 1; if (f.n >= 6) shake = Math.min(9, f.n * .7); wave(f.c.x, f.c.y, 1.4); burst(f.c.x, f.c.y, 10 + Math.min(20, f.n * 2), [A.MILK, A.SUN, '#bfeee8', '#ffffff'], 200);
+      f.fish.slice(0, 9).forEach((b, i) => fly.push({ t: -i * .045, d: .5, x: f.c.x, y: f.c.y, o: (i % 2 ? 1 : -1) * (16 + i * 5), k: b.k, i, v: f.pts / Math.min(9, f.fish.length) }));
     }
-    for (let i = fly.length; i--;) if ((fly[i].t += dt) >= fly[i].d) fly.splice(i, 1);
+    for (let i = fly.length; i--;) if ((fly[i].t += dt) >= fly[i].d) { const b = fly.splice(i, 1)[0]; shown = Math.min(sim.score, shown + b.v); if (mode === 'play') { Sfx.play('pay', b.i); popScore(); } } // every fish pays as it lands
     for (const l of [fx, parts, texts]) { for (const p of l) { p.t += dt; if (p.vx) { p.x += p.vx * dt; p.y += p.vy * dt; const m = Math.pow(.046, dt); p.vx *= m; p.vy *= m; } } for (let i = l.length; i--;) if (l[i].t >= l[i].d) l.splice(i, 1); }
     if (mode === 'ending') { if ((banner -= dt) <= 0) ended(); }
     else if (freeze > 0) freeze -= dt;
@@ -327,10 +366,10 @@
   function award(s, st, daily, whole) {
     const l0 = level(S.xp).l, was = S.best; let bonus = 0;
     if (s >= 25000) feat('s25'); if (s >= 100000) feat('s100'); if (whole && s > 0) feat('whole');
-    if (daily) { S.daily.score = s; if (s > 0) { S.daily.days++; bonus = 40 + ((S.daily.days - 1) % 7) * 15; feat('daily'); if (S.daily.days >= 7) feat('week'); } }
+    if (daily) { S.daily.score = s; if (s > 0) { S.daily.days++; bonus = 40 + ((S.daily.days - 1) % 7) * 15; feat('daily'); if (S.daily.days >= 7) feat('week'); bonus += weekStep(daily, s); } }
     const coins = Math.min(300, Math.round(s / 400)) + (st.gold || 0) * 10, goal = goalStep(s, st);
     S.coins += coins + bonus + goal; S.xp += Math.round(s / 100); S.runs++; S.best = Math.max(S.best, s);
-    for (const [a, b] of [['fish', 'fish'], ['gold', 'gold'], ['close', 'close']]) S.life[a] += st[b] || 0; S.life.loop = Math.max(S.life.loop, st.best || 0);
+    for (const [a, b] of ['fish', 'gold', 'close', 'match', 'big', 'pike'].map(q => [q, q])) S.life[a] += st[b] || 0; S.life.loop = Math.max(S.life.loop, st.best || 0);
     if (s > 0) S.top = S.top.concat({ s, d: today() }).sort((a, b) => b.s - a.s).slice(0, 5);
     const l1 = level(S.xp).l; S.coins += (l1 - l0) * 50; return { coins, bonus, goal, l0, l1, was };
   }
@@ -341,14 +380,15 @@
     $('o-title').textContent = run.daily ? `Daily pond ${dayNo(run.daily)}` : run.target ? (s > run.target ? 'You beat your friend!' : 'Not this time') : beat && wasBest ? 'New best!' : s ? 'Nice haul' : 'They got away';
     const sc = $('o-score'); sc.style.fontSize = s > 999999 ? 'clamp(20px,7.4vw,36px)' : ''; sc.textContent = fmt(s);
     if (!calm && s) { const t0 = performance.now(), me = run; (function up(n) { if (run !== me || mode !== 'over') return; const q = clamp((n - t0) / 700, 0, 1); sc.textContent = fmt(s * (1 - Math.pow(1 - q, 3))); if (q < 1) requestAnimationFrame(up); })(t0); }
-    $('o-line').textContent = `${st.fish} fish. Biggest loop: ${st.best}`;
+    $('o-line').textContent = run.daily && S.week.last ? `This week ${fmt(S.week.sum)}. Last week ${fmt(S.week.last)}` : run.daily ? `This week ${fmt(S.week.sum)}` : `${st.fish} fish. Biggest loop: ${st.best}`;
     $('o-near').textContent = run.target ? (s > run.target ? `Ahead by ${fmt(s - run.target)}` : `Short by ${fmt(run.target - s + 1)}`) : run.lost > Math.max(300, wasBest * .04) ? `Your snapped loop was worth ${fmt(run.lost)}` : beat ? (wasBest ? `Old best: ${fmt(wasBest)}` : 'Your first score to beat') : `Best: ${fmt(S.best)}`;
     const extra = R.bonus + R.goal; $('o-coins').innerHTML = `<span class="cn"></span>+${R.coins}${extra ? `<small>+${extra} ${R.bonus && R.goal ? 'daily and goals' : R.bonus ? 'daily' : 'goals'}</small>` : ''}`;
     $('x-l').textContent = `Level ${L1.l}`; $('x-r').textContent = `${fmt(L1.xp)}/${fmt(L1.need)}`; $('x-b').style.width = '0'; requestAnimationFrame(() => requestAnimationFrame(() => { $('x-b').style.width = L1.xp / L1.need * 100 + '%'; }));
     const nw = won.map(f => `<button data-go="album">${f.n} joined your pond<span>Album</span></button>`);
     if (ups) { nw.unshift(`<button data-go="records">Level ${L1.l}! +${ups * 50} coins<span>Records</span></button>`); A.PONDS.filter(p => p.level > R.l0 && p.level <= R.l1).forEach(p => nw.unshift(`<button data-go="shop">New pond: ${p.name}<span>Shop</span></button>`)); }
+    const nx = A.ROPES.find(q => !has(q)); if (nx && nw.length < 2) nw.push(`<button data-go="shop">${nx.name} rope: ${S.coins >= nx.price ? 'ready to buy' : fmt(nx.price - S.coins) + ' coins to go'}<span>Shop</span></button>`);
     $('o-new').innerHTML = nw.slice(0, 2).join(''); $('o-goals').innerHTML = goalRows();
-    $('b-again').textContent = run.daily ? 'Free play' : run.target && !run.beat ? 'Try again' : 'Play again';
+    $('b-again').textContent = run.lesson && due ? (due.daily ? "Play today's daily" : "Fish your friend's pond") : run.daily ? 'Free play' : run.target && !run.beat ? 'Try again' : 'Play again';
     const ad = Native.ads(); $('b-double').hidden = !ad || !run.coins; $('b-double').disabled = false; $('b-double').innerHTML = 'Double coins<small>Watch a short ad</small>'; $('b-double').parentElement.classList.toggle('one', $('b-double').hidden);
     $('b-share').innerHTML = `${run.daily ? 'Share result' : 'Challenge a friend'}<small>${run.daily ? 'No spoilers' : 'Same pond, their turn'}</small>`; $('b-share').hidden = !run.daily && (!s || run.lesson);
     $('toast').replaceChildren(); poster(); if (beat || run.beat) Sfx.play('win'); show('over');
@@ -358,7 +398,7 @@
     const c = document.createElement('canvas'), p = c.getContext('2d'), P = pond(); c.width = 720; c.height = 1000; p.scale(2, 2);
     p.fillStyle = '#fbf1dc'; p.fillRect(0, 0, 360, 500); p.fillStyle = P.deep; p.fillRect(12, 12, 336, 404); p.save(); p.beginPath(); p.rect(12, 12, 336, 404); p.clip();
     p.strokeStyle = P.light; p.globalAlpha = .13; p.lineWidth = 1.4; for (let y = 0; y < 21; y++) for (let x = -1; x < 9; x++) for (const q of [21, 14, 7]) { p.beginPath(); p.arc(12 + x * 44 + (y % 2) * 22, 30 + y * 20, q, Math.PI, 0); p.stroke(); } p.globalAlpha = 1;
-    const top = sim.banks.filter(b => b.k >= 0).sort((a, b) => b.n - a.n).slice(0, 5), slot = [[180, 138, 98], [84, 262, 60], [276, 262, 60], [98, 360, 46], [262, 360, 46]];
+    const top = sim.banks.filter(b => b.k >= 0).sort((a, b) => b.n - a.n).slice(0, 5), slot = [[180, 138, 98], [84, 262, 60], [276, 262, 60], top.length === 4 ? [180, 352, 50] : [98, 360, 46], [262, 360, 46]];
     if (top.length < 4) { slot[0] = [180, 150, 105]; slot[1] = [100, 318, 74]; slot[2] = [262, 318, 74]; }
     top.forEach((b, j) => {
       const [x, y, r] = slot[j], m = b.p.reduce((q, v) => [q[0] + v.x / b.p.length, q[1] + v.y / b.p.length], [0, 0]), far = Math.max(...b.p.map(v => Math.hypot(v.x - m[0], v.y - m[1]))), z = r / far, poly = b.p.map(v => ({ x: x + (v.x - m[0]) * z, y: y + (v.y - m[1]) * z }));
@@ -367,9 +407,10 @@
       A.rope(p, poly, true, rope(), .5, j ? 5 : 7); p.fillStyle = A.INK; A.ell(p, x + r * .72, y - r * .66, j ? 17 : 24, j ? 17 : 24); p.fillStyle = A.SUN; p.textAlign = 'center'; p.textBaseline = 'middle'; p.font = `${j ? 18 : 27}px Titan, sans-serif`; p.fillText(b.n, x + r * .72, y - r * .66 + 1);
     });
     if (!top.length) { p.fillStyle = A.MILK; p.textAlign = 'center'; p.font = '24px Titan, sans-serif'; p.fillText('An empty net', 180, 215); }
-    p.restore(); p.fillStyle = A.INK; p.textAlign = 'left'; p.textBaseline = 'alphabetic'; p.font = '38px Titan, sans-serif'; p.fillText(fmt(sim.score), 16, 459); p.font = '800 14px Nunito, sans-serif'; p.fillText(run.daily ? `Daily pond ${dayNo(run.daily)}` : `Biggest loop ${sim.stats.best}`, 17, 482);
+    p.restore(); p.fillStyle = A.INK; p.textAlign = 'left'; p.textBaseline = 'alphabetic'; p.font = '38px Titan, sans-serif'; p.fillText(fmt(sim.score), 16, 459); p.font = '800 14px Nunito, sans-serif'; p.fillText(run.daily ? `Daily pond ${dayNo(run.daily)}` : !sim.score || run.lesson ? `Biggest loop ${sim.stats.best}` : `Friend code ${Code.make(run.seed, run.revived ? run.fair : sim.score)}`, 17, 482);
+    try { $('poster').src = c.toDataURL('image/png'); } catch (e) { /* poster is decorative */ } // on screen the seal is stamped on after
     p.save(); p.translate(306, 456); p.rotate(-.07); p.fillStyle = '#d8392b'; p.beginPath(); if (p.roundRect) p.roundRect(-40, -23, 80, 46, 9); else p.rect(-40, -23, 80, 46); p.fill(); p.fillStyle = '#fbf1dc'; p.textAlign = 'center'; p.textBaseline = 'middle'; p.font = '23px Titan, sans-serif'; p.fillText('Cinch', 0, 1); p.restore();
-    blob = null; try { $('poster').src = c.toDataURL('image/png'); c.toBlob(b => { blob = b; }); } catch (e) { /* poster is decorative */ }
+    blob = null; const pr = $('poster').parentElement; pr.classList.remove('new'); void pr.offsetWidth; pr.classList.add('new'); try { c.toBlob(b => { blob = b; }); } catch (e) { /* poster is decorative */ }
   }
   function shareText() {
     const top = sim.banks.map(b => b.k < 0 ? '✕' : b.n), row = (top.length > 14 ? top.slice(0, 14).concat('…') : top).join(' ');
@@ -391,10 +432,10 @@
     if (mode !== 'home') { mode = 'home'; sim = new Sim({ seed: (Math.random() * 2 ** 32) >>> 0, tutorial: true }); fx = []; parts = []; texts = []; fly = []; freeze = acc = shake = 0; A.forget(); }
     show('home'); hint(''); layout(); $('app').style.background = pond().deep;
     $('b-level').textContent = `Level ${level(S.xp).l}`; $('b-coins').textContent = fmt(S.coins); $('best').textContent = S.best ? `Best ${fmt(S.best)}` : 'One thumb. 75 seconds';
-    const d = dailyDone(), f = S.daily.days % 7, on = d && S.daily.days && !f ? 7 : f;
+    const d = dailyDone(), wd = week(today());
     const tw = TWISTS[twistOf(today())]; $('d-t').textContent = d ? `Daily: ${fmt(S.daily.score)}` : `Daily: ${tw.name}`; $('d-s').textContent = d ? `Tap to share. Tomorrow: ${TWISTS[twistOf(new Date(Date.now() + 864e5).toISOString().slice(0, 10))].name}` : `${tw.note}. One try`; $('b-daily').classList.toggle('done', d);
     const gs = goals(), gd = gs.filter(q => q.got >= q.need).length; $('b-goals').textContent = gd === 3 ? 'Goals done' : `Goals ${gd}/3`;
-    $('moons').innerHTML = Array.from({ length: 7 }, (_, i) => `<i class="${i < on ? 'on' : ''}"></i>`).join('');
+    $('moons').innerHTML = Array.from({ length: 7 }, (_, i) => `<i class="${S.week.mask >> i & 1 ? 'on' : ''}${i === wd ? ' now' : ''}"></i>`).join('');
     const n = Object.keys(S.feats).length - S.seen; $('n-album').textContent = n > 0 ? n : '';
   }
   function cellArt(root) {
@@ -409,27 +450,28 @@
   }
   function album() {
     S.seen = Object.keys(S.feats).length; save();
-    modal(`Album ${S.seen}/${FEATS.length}`, `<p>Each feat brings a new fish to live in your pond.</p><div class="grid">${FEATS.map(f => `<div class="cell ${S.feats[f.id] ? '' : 'no'}"><canvas data-a="fish:${f.id}"></canvas>${S.feats[f.id] ? f.n : '???'}<span>${f.d}</span></div>`).join('')}</div>`); cellArt($('m-b'));
+    modal(`Album ${S.seen}/${FEATS.length}`, `<p>Each feat brings a new fish to your pond. Some grow as you keep playing.</p><div class="grid">${FEATS.map(f => `<div class="cell ${S.feats[f.id] ? '' : 'no'}"><canvas data-a="fish:${f.id}"></canvas>${S.feats[f.id] ? f.n : '???'}<span>${!S.feats[f.id] || !GROW[f.id] ? f.d : grown(f.id) > 1 ? 'Fully grown' : `Grows at ${fmt(S.life[GROW[f.id][0]])}/${fmt(GROW[f.id][1 + grown(f.id)])}`}</span></div>`).join('')}</div>`); cellArt($('m-b'));
   }
+  const has = q => S.ropes.includes(q.id) || Native.owns('rope.' + q.id);
   let buying = '', buyAt = 0;
   function shop(msg) {
     const at = document.activeElement && (document.activeElement.dataset.rope || document.activeElement.dataset.pond), l = level(S.xp).l, top = $('modal').hidden ? 0 : $('modal').firstElementChild.scrollTop, was = buying;
-    modal('Shop', `<p class="purse"><span class="cn"></span>${fmt(S.coins)} coins <span class="err" role="alert">${msg || ''}</span></p><h3>Ropes</h3><div class="grid">${A.ROPES.map(r => { const o = S.ropes.includes(r.id); return `<button class="cell ${S.rope === r.id ? 'on' : ''} ${was === r.id ? 'ask' : ''}" data-rope="${r.id}"><canvas data-a="rope:${r.id}"></canvas>${r.name}<span>${S.rope === r.id ? 'In use' : o ? 'Use' : was === r.id ? `Buy for ${fmt(r.price)}?` : fmt(r.price) + ' coins'}</span></button>`; }).join('')}</div><h3>Ponds</h3><div class="grid">${A.PONDS.map(p => `<button class="cell ${S.pond === p.id ? 'on' : ''}" data-pond="${p.id}"><canvas data-a="pond:${p.id}"></canvas>${p.name}<span>${S.pond === p.id ? 'In use' : l < p.level ? 'Reach level ' + p.level : 'Use'}</span></button>`).join('')}</div><p class="note">Coins come from playing. Ropes and ponds change the look, never your score.</p>`);
+    modal('Shop', `<p class="purse"><span class="cn"></span>${fmt(S.coins)} coins <span class="err" role="alert">${msg || ''}</span></p><h3>Ropes</h3><div class="grid">${A.ROPES.map(r => { const o = has(r); return `<button class="cell ${S.rope === r.id ? 'on' : ''} ${was === r.id ? 'ask' : ''}" data-rope="${r.id}"><canvas data-a="rope:${r.id}"></canvas>${r.name}<span>${S.rope === r.id ? 'In use' : o ? 'Use' : was === r.id ? `Buy for ${fmt(r.price)}?` : fmt(r.price) + ' coins'}</span></button>`; }).join('')}</div><h3>Ponds</h3><div class="grid">${A.PONDS.map(p => `<button class="cell ${S.pond === p.id ? 'on' : ''}" data-pond="${p.id}"><canvas data-a="pond:${p.id}"></canvas>${p.name}<span>${S.pond === p.id ? 'In use' : l < p.level ? 'Reach level ' + p.level : 'Use'}</span></button>`).join('')}</div><p class="note">Coins come from playing. Ropes and ponds change the look, never your score.</p>`);
     buying = was; cellArt($('m-b')); $('modal').firstElementChild.scrollTop = top; const c = at && $('m-b').querySelector(`[data-rope="${at}"],[data-pond="${at}"]`); if (c) c.focus({ preventScroll: true });
   }
   function records() {
     const l = level(S.xp);
     modal('Your records', `<div class="xp"><span>Level ${l.l}</span><i><b style="width:${l.xp / l.need * 100}%"></b></i><span>${fmt(l.xp)}/${fmt(l.need)}</span></div><div class="stats">${[['Best score', S.best], ['Biggest loop', S.life.loop], ['Fish caught', S.life.fish], ['Close calls', S.life.close]].map(([a, b]) => `<div><b>${fmt(b)}</b>${a}</div>`).join('')}</div><h3>Top runs</h3>${S.top.length ? `<ol class="top5">${S.top.map(t => `<li><b>${fmt(t.s)}</b><span>${new Date(t.d + 'T12:00:00').toLocaleDateString('en-GB', { day: 'numeric', month: 'short' })}</span></li>`).join('')}</ol>` : '<p>Finish a run to set your first score.</p>'}<p class="note">Kept on this device.</p>`);
   }
-  const goalCard = () => modal("Today's goals", `<p>Progress adds up over every run today. 40 coins each, and 60 more for all three.</p>${goalRows()}<p class="note">New goals at midnight UTC.</p>`);
+  const goalCard = () => modal("Today's goals", `<p>Progress adds up over every run today. 40 coins each, and 60 more for all three.</p>${goalRows()}<h3>This week</h3><p>${S.week.paid ? 'Five dailies done. 200 coins won!' : `${days(S.week.mask)} of ${WEEK} daily ponds. Play any ${WEEK} by Sunday for 200 coins.`}</p><p class="note">New goals at midnight UTC.</p>`);
   $('m-b').addEventListener('click', e => {
     const b = e.target.closest('[data-rope],[data-pond],[data-set]'); if (!b) return; Sfx.play('tap');
     if (b.dataset.rope) {
       const r = A.ROPES.find(x => x.id === b.dataset.rope);
-      if (!S.ropes.includes(r.id)) { if (S.coins >= r.price && buying !== r.id) { buying = r.id; buyAt = performance.now(); return shop(); } if (S.coins >= r.price && performance.now() - buyAt < 400) return; buying = ''; if (S.coins < r.price) return shop(`${fmt(r.price - S.coins)} more needed`); S.coins -= r.price; S.ropes.push(r.id); Sfx.play('win'); }
-      S.rope = r.id; save(); shop();
+      if (!has(r)) { if (S.coins >= r.price && buying !== r.id) { buying = r.id; buyAt = performance.now(); return shop(); } if (S.coins >= r.price && performance.now() - buyAt < 400) return; buying = ''; if (S.coins < r.price) return shop(`${fmt(r.price - S.coins)} more needed`); S.coins -= r.price; S.ropes.push(r.id); Sfx.play('win'); }
+      buying = ''; S.rope = r.id; save(); shop();
     } else if (b.dataset.pond) {
-      const p = A.PONDS.find(x => x.id === b.dataset.pond); if (level(S.xp).l < p.level) return shop(`Reach level ${p.level} first`);
+      buying = ''; const p = A.PONDS.find(x => x.id === b.dataset.pond); if (level(S.xp).l < p.level) return shop(`Reach level ${p.level} first`);
       S.pond = p.id; save(); shop();
     } else { const s = b.dataset.set; S.set[s] = !S.set[s]; save(); b.setAttribute('aria-checked', S.set[s]); Sfx.set(s, S.set[s]); if (s === 'haptics') buzz(30); }
   });
@@ -438,7 +480,7 @@
     modal('Settings', switches() + '<button class="btn sun" id="s-how">Replay the lesson</button><button class="lnk" id="s-priv">Privacy</button><button class="lnk" id="s-reset">Erase my progress</button><p class="note">Cinch 1.0</p>');
     $('s-how').onclick = () => { S.taught = false; save(); closeModal(true); start(); };
     $('s-priv').onclick = () => modal('Privacy', '<p>Cinch collects no personal data. It has no accounts, no adverts and no tracking.</p><p>Your scores and settings are saved on your device, and in your phone\u2019s own backup if you use one. Erase them in Settings, or by deleting the app.</p><p>Friend codes hold a pond number and a score, nothing about you. You choose when to share one.</p>', settings);
-    $('s-reset').onclick = e => { if (e.target.dataset.sure) { S = fresh(); save(); for (const s in S.set) Sfx.set(s, S.set[s]); closeModal(); toast('Progress erased'); } else { e.target.dataset.sure = 1; e.target.textContent = 'Tap again to erase everything'; } };
+    $('s-reset').onclick = e => { if (e.target.dataset.sure) { S = fresh(); save(); try { localStorage.setItem(KEY + '.bak', JSON.stringify(S)); } catch (x) { /* blocked */ } for (const s in S.set) Sfx.set(s, S.set[s]); closeModal(); toast('Progress erased'); } else { e.target.dataset.sure = 1; e.target.textContent = 'Tap again to erase everything'; } };
   }
   function friend() {
     modal('Play a friend', '<p>Enter a friend code to fish the very same pond and beat their score.</p><input type="text" id="f-in" maxlength="14" autocomplete="off" autocapitalize="characters" spellcheck="false" aria-label="Friend code" placeholder="Code"><div class="err" id="f-e" role="alert"></div><button class="btn big" id="f-go">Fish it</button><p class="note">To make a code, finish a run and tap Challenge a friend.</p>');
@@ -450,11 +492,11 @@
     modal('Paused', `<button class="btn big" id="p-go">Resume</button>${switches()}<button class="lnk" id="p-end">End this run</button>`, () => { count = 1.5; last = performance.now(); });
     $('p-go').onclick = () => closeModal(); $('p-end').onclick = () => { closeModal(true); paused = false; if (sim.state === 'held') sim.up(); const ev = sim.events; sim.events = []; ev.forEach(onEvent); sim.over = true; run.why = 'quit'; results(); };
   }
-  function resumeNow() { paused = false; count = acc = 0; last = performance.now(); if (sim.state === 'held' && finger === null) sim.up(); } // no finger on the glass, so a held loop banks
+  function resumeNow() { paused = false; count = acc = 0; last = performance.now(); if (sim.state === 'held' && finger === null) sim.up(); else if (finger !== null && sim.state === 'idle' && tip) sim.down(...tip); } // no finger on the glass, so a held loop banks
 
   const tap = (id, f) => $(id).addEventListener('click', () => { Sfx.init(); Sfx.play('tap'); f(); });
-  tap('b-play', () => start()); tap('b-daily', () => { if (!dailyDone()) start({ daily: true }); else share(S.daily.share || `Cinch daily pond: ${fmt(S.daily.score)} points`); });
-  tap('b-again', () => start(run && run.target && !run.beat ? { seed: run.seed, target: run.target } : {})); tap('b-home', () => { mode = ''; home(); });
+  tap('b-play', play); tap('b-daily', () => { if (!dailyDone()) start({ daily: true }); else share(S.daily.share || `Cinch daily pond: ${fmt(S.daily.score)} points`); });
+  tap('b-again', () => { if (run && run.lesson && due) { const o = due; due = null; return start(o); } start(run && run.target && !run.beat ? { seed: run.seed, target: run.target } : {}); }); tap('b-home', () => { due = null; mode = ''; home(); });
   tap('b-pause', pause); tap('b-album', album); tap('b-level', records); tap('b-goals', goalCard); tap('b-shop', () => shop()); tap('b-coins', () => shop()); tap('b-code', friend); tap('b-set', settings); tap('b-share', () => share(shareText(), blob));
   $('o-new').addEventListener('click', e => { const b = e.target.closest('[data-go]'); if (b) { Sfx.play('tap'); ({ album, shop: () => shop(), records })[b.dataset.go](); } });
   tap('b-double', () => { if (!run.coins) return; const me = run; reward('double', () => { if (!me.coins) return; S.coins += me.coins; me.coins = 0; save(); $('b-double').disabled = true; $('b-double').innerHTML = 'Doubled'; Sfx.play('win'); }, () => toast('No reward this time')); });
@@ -465,7 +507,6 @@
 
   for (const s in S.set) Sfx.set(s, S.set[s]);
   settle(); home(); if (document.fonts) document.fonts.load('20px Titan').catch(() => {});
-  let bare = true; try { bare = !localStorage.getItem(KEY); } catch (e) { /* blocked */ }
   Native.restore(KEY).then(v => { if (v && bare && !S.runs && mode === 'home') { S = load(v); settle(); home(); } });
   requestAnimationFrame(frame);
   window.__cinch = { get sim() { return sim; }, get mode() { return mode; }, get S() { return S; }, get run() { return run; }, view: () => ({ k, ox, oy }) }; // read-only handle for tests

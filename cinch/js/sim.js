@@ -149,7 +149,7 @@
       }
     }
     lock(poly) {
-      this.loop = { p: poly, c: centroid(poly), t: 0, n: 0 };
+      this.loop = { p: poly, c: centroid(poly), r: Math.sqrt(area(poly) / Math.PI), t: 0, n: 0 };
       this.state = 'held'; this.rope = [];
       for (const k of this.pikes) if (inside(poly, k.x, k.y) && !(k.gone > 0) && !(k.daze > 0)) { this.snap(k, 'inside'); return; }
       for (const f of this.fish) if (inside(poly, f.x, f.y)) f.on = true;
@@ -223,6 +223,11 @@
       const played = this.T.time + this.bonus - this.left;
       if (this.pikeN < this.T.pikeAt.length && played >= this.T.pikeAt[this.pikeN]) { this.pikeN++; this.spawnPike(); }
 
+      if (!this.shoaled && !this.tutorial && played >= 50) { // one colour streams through: a chance worth waiting for
+        this.shoaled = true; const h = Math.floor(this.r() * 4);
+        for (let i = 0; i < 9; i++) { this.spawn(); const f = this.fish[this.fish.length - 1]; f.k = f.home = h; f.x = -20 - i * 9; f.y = 320 + (i % 3 - 1) * 26; f.a = 0; }
+        this.emit('shoal');
+      }
       const want = this.frenzy ? this.T.frenzyFish : this.T.fish, free = this.fish.length;
       if (free < want && (this.spawnT -= DT) <= 0) { this.spawn(); this.spawnT = this.frenzy ? .12 : .24; }
       if (!this.tutorial && (this.goldT -= DT) <= 0) { this.goldT = this.T.goldEvery * (1 + this.r() * .46); if (this.fish.filter(f => f.gold).length < this.T.goldMax) { this.spawn(false, true); this.emit('gold'); } }
@@ -230,7 +235,7 @@
       const L = this.state === 'held' ? this.loop : null;
       if (L) L.t += DT;
       const full = L && this.tutorial && L.n >= L.n0 + this.T.lessonCap; // the lesson has no pike, so it caps the haul
-      const reach = L && !full ? 120 + Math.min(L.t, 4) * 32 : 0;
+      const reach = L && !full ? L.r * 1.25 + Math.min(L.t, 4) * 32 : 0; // a wider loop calls fish from further away
       for (const f of this.fish) this.fishStep(f, L, reach, full);
       for (const k of this.pikes) { this.pikeStep(k, L, played); if (this.over || (L && this.state !== 'held')) break; }
 
