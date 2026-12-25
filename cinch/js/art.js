@@ -78,6 +78,7 @@
     for (let i = 1; i < p.length - 1; i++) g.quadraticCurveTo(p[i].x, p[i].y, (p[i].x + p[i + 1].x) / 2, (p[i].y + p[i + 1].y) / 2);
     const l = p[p.length - 1]; g.lineTo(l.x, l.y); if (closed) g.closePath();
   }
+  function prism(g) { const q = g.createLinearGradient(0, 0, 400, 120); for (let i = 0; i <= 24; i++) q.addColorStop(i / 24, `hsl(${i * 60 % 360} 88% 55%)`); return q; }
   function rope(g, p, closed, skin, t, w, heat) {
     if (p.length < 2) return;
     w = w || 8; g.save(); g.lineCap = g.lineJoin = 'round';
@@ -85,7 +86,7 @@
     path(g, p, closed); g.strokeStyle = INK; g.lineWidth = w + 3.5; g.stroke();
     g.strokeStyle = skin.a; g.lineWidth = w; g.stroke();
     g.lineCap = 'butt'; g.setLineDash([6, 8]); g.lineDashOffset = -t * 14; g.lineWidth = w * .8;
-    g.strokeStyle = skin.b === 'prism' ? `hsl(${(t * 90) % 360} 85% 55%)` : skin.b; g.stroke(); g.setLineDash([]);
+    g.strokeStyle = skin.b === 'prism' ? prism(g) : skin.b; g.stroke(); g.setLineDash([]);
     if (heat > 0) { g.globalAlpha = heat; g.strokeStyle = CORAL; g.lineWidth = w + 1; g.stroke(); }
     g.restore();
   }

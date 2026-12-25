@@ -45,7 +45,7 @@
   function feat(id) {
     if (S.feats[id]) return;
     S.feats[id] = 1; S.coins += 50; const f = FEATS.find(x => x.id === id); won.push(f); save();
-    toast(`${f.n} joined your pond! +50 coins`);
+    if (mode === 'play') toast(`${f.n} joined your pond! +50 coins`);
   }
 
   /* ---- daily: one UTC day boundary for everyone ---- */
@@ -145,7 +145,6 @@
   });
   cv.addEventListener('pointermove', e => {
     if (e.pointerId !== finger || paused || mode !== 'play') return;
-    if (sim.state === 'idle' && !sim.over && freeze <= 0 && e.buttons) sim.down(...world(e));
     sim.move(...world(e));
   });
   const lift = e => { if (e.pointerId !== finger) return; finger = null; if (mode === 'play' && !paused) sim.up(); };
@@ -250,7 +249,7 @@
     const l1 = level(S.xp); const ups = l1.l - l0.l; S.coins += ups * 50; save();
     const beat = s > wasBest && s > 0;
     $('o-title').textContent = run.daily ? `Daily pond ${dayNo(run.daily)}` : run.target ? (s > run.target ? 'You beat your friend!' : 'Not this time') : beat && wasBest ? 'New best!' : s ? 'Nice haul' : 'They got away';
-    $('o-score').textContent = fmt(s);
+    $('o-score').textContent = fmt(s); $('o-score').style.fontSize = s > 999999 ? 'clamp(20px,7.4vw,36px)' : '';
     $('o-line').textContent = `${st.fish} fish. Biggest loop: ${st.best}`;
     $('o-near').textContent = run.target ? (s > run.target ? `Ahead by ${fmt(s - run.target)}` : `Short by ${fmt(run.target - s + 1)}`) : run.lost > Math.max(300, wasBest * .04) ? `Your snapped loop was worth ${fmt(run.lost)}` : beat ? (wasBest ? `Old best: ${fmt(wasBest)}` : 'Your first score to beat') : `Best: ${fmt(S.best)}`;
     $('o-coins').innerHTML = `<span class="cn"></span>+${run.coins}${bonus ? ` and +${bonus} daily` : ''}`;
@@ -260,16 +259,16 @@
     $('o-new').innerHTML = nw.slice(0, 3).join('') + (nw.length > 3 ? `<div>And ${nw.length - 3} more in your album</div>` : '');
     $('b-again').textContent = run.daily ? 'Free play' : 'Play again';
     $('b-double').disabled = !run.coins; $('b-double').innerHTML = 'Double coins<small>Watch a test ad</small>'; $('b-share').innerHTML = `${run.daily ? 'Share' : 'Challenge'}<small>Copy your result</small>`;
-    poster(); if (beat || run.beat) Sfx.play('win'); show('over');
+    $('toast').replaceChildren(); poster(); if (beat || run.beat) Sfx.play('win'); show('over');
   }
   function poster() { // every run prints a unique poster of its loops
     const c = document.createElement('canvas'), p = c.getContext('2d'); c.width = 600; c.height = 880; p.scale(2, 2);
     p.fillStyle = '#fffaf0'; p.fillRect(0, 0, 300, 440); p.globalCompositeOperation = 'multiply';
     const col = ['#ff8a7d', '#ffd35c', '#8fd8e4', '#ffb1cf', '#ffe27a']; p.save(); p.translate(24, 14); p.scale(252 / W, 252 / W * .86);
-    for (const b of sim.banks) { if (b.p.length < 3) continue; A.path(p, b.p, true); if (b.k < 0) { p.setLineDash([10, 9]); p.lineWidth = 5; p.strokeStyle = '#1b2a4988'; p.stroke(); p.setLineDash([]); } else { p.fillStyle = col[b.k]; p.fill(); } }
+    for (const b of sim.banks) { if (b.p.length < 3) continue; A.path(p, b.p, true); if (b.k < 0) { p.setLineDash([10, 9]); p.lineWidth = 5; p.strokeStyle = '#1b2a4988'; p.stroke(); p.setLineDash([]); } else { p.globalAlpha = .62; p.fillStyle = col[b.k]; p.fill(); p.globalAlpha = 1; } }
     p.globalCompositeOperation = 'source-over'; p.textAlign = 'center'; p.textBaseline = 'middle'; p.fillStyle = A.INK;
-    for (const b of sim.banks) if (b.k >= 0) { const m = b.p.reduce((q, v) => [q[0] + v.x / b.p.length, q[1] + v.y / b.p.length], [0, 0]); p.font = `${14 + b.n * 3}px Titan, sans-serif`; p.fillText(b.n, m[0], m[1]); }
-    p.restore(); p.fillStyle = A.INK; p.fillRect(0, 380, 300, 60); p.fillStyle = A.MILK; p.textBaseline = 'middle'; p.font = '25px Titan, sans-serif'; p.textAlign = 'left'; p.fillText('Cinch', 18, 411); p.textAlign = 'right'; p.fillText(fmt(sim.score), 282, 411);
+    for (const b of sim.banks) if (b.k >= 0 && b.n >= 5) { const m = b.p.reduce((q, v) => [q[0] + v.x / b.p.length, q[1] + v.y / b.p.length], [0, 0]); p.font = `${22 + b.n * 4}px Titan, sans-serif`; p.fillText(b.n, m[0], m[1]); }
+    p.restore(); p.globalCompositeOperation = 'source-over'; p.fillStyle = A.INK; p.fillRect(0, 380, 300, 60); p.fillStyle = A.MILK; p.textBaseline = 'middle'; p.font = '25px Titan, sans-serif'; p.textAlign = 'left'; p.fillText('Cinch', 18, 411); p.textAlign = 'right'; p.fillText(fmt(sim.score), 282, 411);
     try { $('poster').src = c.toDataURL('image/png'); } catch (e) { /* poster is decorative */ }
   }
   function shareText() {

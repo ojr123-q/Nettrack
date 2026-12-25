@@ -78,7 +78,7 @@
       this.fish = []; this.pikes = []; this.rope = []; this.loop = null;
       this.state = 'idle'; this.over = false; this.frenzy = false;
       this.events = []; this.nextId = 1; this.spawnT = 0; this.goldT = 11 + this.r() * 5; this.pikeN = 0;
-      this.banks = []; this.stats = { fish: 0, best: 0, gold: 0, close: 0, match: 0, snaps: 0, maxCombo: 1 };
+      this.calm = 0; this.banks = []; this.stats = { fish: 0, best: 0, gold: 0, close: 0, match: 0, snaps: 0, maxCombo: 1 };
       this.anch = [0, 1, 2, 3].map(() => ({ a: this.r() * 6.28, b: this.r() * 6.28, u: 0.16 + this.r() * 0.14, v: 0.13 + this.r() * 0.13 }));
       for (let i = 0; i < T.fish; i++) this.spawn(true);
     }
@@ -171,7 +171,8 @@
     }
     snap(k, why) {
       const L = this.loop, lost = L ? L.n * L.n * 10 * this.combo : 0, p = L ? L.p : this.rope.slice();
-      this.ropes--; this.stats.snaps++; this.combo = 1; this.comboT = 0;
+      this.ropes--; this.stats.snaps++; this.calm = this.t + 1.4; // no chain bites: pikes back off for a moment
+    k.w = Math.atan2(k.y - H / 2, k.x - W / 2); this.combo = 1; this.comboT = 0;
       this.banks.push({ n: 0, p, k: -1 });
       for (const f of this.fish) f.on = false;
       this.release();
@@ -247,7 +248,7 @@
       } else {
         k.w += DT * .7;
         vx = Math.cos(k.w) + (W / 2 - k.x) / 210; vy = Math.sin(k.w * .8) + (H / 2 - k.y) / 330;
-        if (this.state === 'draw' && this.rope.length > 2) {
+        if (this.state === 'draw' && this.rope.length > 2 && this.t > this.calm) {
           const old = this.rope.filter(p => this.t - p.t > .3);
           if (old.length > 1 && nearPath(old, k.x, k.y, false).d < 9) { this.snap(k, 'bite'); return; }
         }
