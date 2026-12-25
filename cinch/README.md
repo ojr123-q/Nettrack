@@ -25,6 +25,6 @@ Open `index.html`, or serve the folder: `npx serve cinch`. The browser version n
 ## Ship it
 `npm install`, then `npm run ios` (needs a Mac with Xcode) or `npm run android` (needs Android Studio). Both build `www/` first, and the build stops if test hooks are present. `npm run art` redraws the icon, splash and store screenshots.
 
-**Not store-ready yet.** The phone apps have never been compiled or run on a device. See [store/CHECKLIST.md](store/CHECKLIST.md).
+**Not store-ready yet.** The Android app compiles, but the iOS app never has, and neither has run on a device. See [store/CHECKLIST.md](store/CHECKLIST.md).
 
 See [STRATEGY.md](STRATEGY.md) for the business case and launch plan. Fonts: Titan One and Nunito, under the SIL Open Font License (`fonts/`).

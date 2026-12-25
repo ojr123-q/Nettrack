@@ -16,7 +16,8 @@
 - [ ] Google feature graphic, 1024x500
 
 ## Must be tested before submitting (not done here)
-- [ ] Compile on a Mac with Xcode, and in Android Studio
+- [x] Android debug app and release bundle compile (Gradle 8.14.3, SDK 36). The release bundle is unsigned
+- [ ] Compile the iOS app on a Mac with Xcode. It has never been built
 - [ ] Real phones: one older iPhone, one recent iPhone, one cheap Android. Check frame rate, heat, sound, haptics, notch, calls, app switching, back button
 - [ ] Google closed testing. New personal accounts need 12 testers for 14 days: check the current rule
 - [ ] TestFlight with people who have never seen the game
