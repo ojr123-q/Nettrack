@@ -21,6 +21,12 @@
       try {
         if (blob && navigator.canShare) { const f = new File([blob], 'cinch.png', { type: 'image/png' }); if (navigator.canShare({ files: [f] })) { await navigator.share({ files: [f], text }); return 'shared'; } }
       } catch (e) { if (gone(e)) return 'closed'; }
+      try { // inside the Android app the web share sheet cannot take pictures, so the print goes through a cached file
+        if (blob && cap.Share && cap.Filesystem) {
+          const data = await new Promise((y, n) => { const r = new FileReader(); r.onload = () => y(r.result); r.onerror = n; r.readAsDataURL(blob); });
+          const { uri } = await cap.Filesystem.writeFile({ path: 'cinch.png', data, directory: 'CACHE' }); await cap.Share.share({ text, files: [uri] }); return 'shared';
+        }
+      } catch (e) { if (gone(e)) return 'closed'; }
       try { if (cap.Share) { await cap.Share.share({ text }); return 'shared'; } } catch (e) { if (gone(e)) return 'closed'; }
       try { await navigator.clipboard.writeText(text); return 'copied'; } catch (e) { return 'manual'; }
     },

@@ -2,7 +2,7 @@
 
 **Loop the fish. Hold your nerve. Let go.** A one-thumb arcade game for iOS and Android.
 
-Draw a rope around koi. The loop locks, and while you hold it lures more fish in. Each extra fish is worth far more than the last (score = fish² × 10 × combo), but pike are coming to bite the rope. Lift your finger to bank the catch. Your combo only grows if you hold on for at least two more fish.
+Draw a rope around koi. The loop locks, and while you hold it lures more fish in. Each extra fish is worth far more than the last (score = fish² × 10 × combo), but pike are coming to bite the rope. Lift your finger to bank the catch. Your combo only grows if you hold on for at least two more fish. Bigger loops call fish from further away, but give the pike more rope to bite.
 
 ## Run it
 Open `index.html`, or serve the folder: `npx serve cinch`. The browser version needs no build step, has no runtime dependencies and works offline.
@@ -23,7 +23,7 @@ Open `index.html`, or serve the folder: `npx serve cinch`. The browser version n
 | `npm run balance` | Balance bots. Add `gold`, `hungry`, `long` or `shoal` for a daily twist |
 
 ## Ship it
-`npm install`, then `npm run ios` (needs a Mac with Xcode) or `npm run android` (needs Android Studio). Both build `www/` first, and the build stops if test hooks are present. `npm run art` redraws the icon, splash and store screenshots.
+`npm install`, then `npm run ios` (needs a Mac with Xcode) or `npm run android` (needs Android Studio). Both build `www/` first, and the build stops if test hooks are present. `npm run art` redraws the icon, splash, store screenshots and Google feature graphic. `npm run set-id -- com.yourname.cinch` changes the app ID everywhere.
 
 **Not store-ready yet.** The Android app compiles, but the iOS app never has, and neither has run on a device. See [store/CHECKLIST.md](store/CHECKLIST.md).
 

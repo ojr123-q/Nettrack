@@ -20,7 +20,7 @@ Prices are launch hypotheses, not tested. Nothing sold affects score.
 |---|---|---|
 | Rewarded ads | One continue per run (never in the daily), double coins | No ads ship. The offers stay hidden until a real provider is connected. The continue can be bought with 100 earned coins |
 | Cosmetics | Ropes, ponds, later fish sets. $1.99 single, $4.99 bundle | Coins only |
-| Remove ads | $3.99 one-off. Interstitials at most every 4th run, none in the first 5 | No |
+| Supporter pack | $3.99 one-off: every rope, and double coins for good. No forced adverts at any point | No. Needs a store billing plugin that registers as `window.CinchStore` |
 | Season pass | $4.99 for 30 days, cosmetic, with a free track | No |
 | Subscription | $2.99 a month: no ads, monthly rope, daily archive. Only once retention is proven | No |
 | Events | Weekend ponds with one rule change (all gold, night pond) | No |
@@ -54,6 +54,7 @@ Go or no-go targets for a soft launch: day 1 at least 35%, day 7 at least 10%, 4
 - Version 1.0 has no ads or purchases, so it earns nothing. No accounts, cloud save or global leaderboard
 - The one-try daily is enforced on the device only, so changing the clock or clearing data gets round it
 - Daily and friend ponds share the opening fish, golden-fish schedule and pond layout. After that, fish respond to how you play
+- The weekly prize (any five dailies, 200 coins) and all daily rules run on the device, not a server
 - Balance was tuned with bots, not people
 - Tested in Chromium with emulated touch, not on real iPhones or Android phones. Sound and vibration need checking by ear and hand
 - Landscape is playable but not designed for

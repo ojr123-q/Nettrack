@@ -18,13 +18,34 @@ const srv = require('http').createServer((q, r) => { if (q.url === '/art') { r.w
         swim(56, -30, 1.15, .026, 3.75, 0, 1); swim(-56, 30, 4.29, .026, 3.75, 1, 1);
         A.rope(g, L, true, A.ROPES[0], .5, 27); return c.toDataURL('image/png');
       }, [size, mode]); fs.writeFileSync(`${root}/assets/${f}.png`, Buffer.from(d.split(',')[1], 'base64'));
-    } await p.close();
+    }
+    // Google Play feature graphic
+    await p.addStyleTag({ content: '@font-face{font-family:Titan;src:url(/fonts/titan-one.woff2)}' }); await p.evaluate(() => document.fonts.load('80px Titan'));
+    const d = await p.evaluate(() => {
+      const A = Art, c = document.createElement('canvas'), g = c.getContext('2d'); c.width = 1024; c.height = 500; const w = document.createElement('canvas'); Water.init(w); Water.size(1024, 500, 1); Water.ripple(760, 250, 1); Water.step(.8); Water.draw(A.PONDS[0], 21); g.drawImage(w, 0, 0);
+      const swim = (x, y, a, t, s, k, q) => { let z; for (let j = 40; j >= 0; j--) z = A.chain('f' + x + k, x - Math.cos(a - t * j) * j * 3, y - Math.sin(a - t * j) * j * 3, a - t * j, A.koiLen(s), q, 4 * s); A.shadow(g, z, s); A.koi(g, z, s, A.KINDS[k], q); };
+      const L = []; for (let i = 0; i < 60; i++) { const a = i / 60 * 6.283; L.push({ x: 765 + Math.cos(a) * (182 + Math.sin(a * 2) * 6), y: 252 + Math.sin(a) * (178 + Math.cos(a * 3) * 5) }); }
+      A.path(g, L, true); g.rect(1024, 0, -1024, 500); g.fillStyle = 'rgba(4,12,32,.30)'; g.fill('evenodd');
+      swim(700, 180, .6, .02, 2.3, 0, 1); swim(840, 200, 2.4, -.02, 2.3, 1, 2); swim(745, 300, -.3, .02, 2.3, 2, 3); swim(850, 325, 3.4, .02, 2.2, 3, 4); swim(690, 350, .9, -.02, 2.1, 4, 5);
+      A.rope(g, L, true, A.ROPES[0], .5, 17); g.save(); g.translate(494, 96); g.scale(1.5, 1.5); A.pike(g, A.straight(0, 0, .42, 96, 1, 7), 1, 'charge', .95); g.restore();
+      const t = (s, x, y, z, f) => { g.font = z + 'px Titan'; g.lineJoin = 'round'; g.lineWidth = z * .2; g.strokeStyle = A.INK; g.strokeText(s, x, y + z * .06); g.fillStyle = f; g.fillText(s, x, y); };
+      t('Cinch', 62, 292, 132, A.MILK); t('Loop the fish.', 66, 352, 32, A.SUN); t('Hold your nerve. Let go.', 66, 396, 32, A.SUN); return c.toDataURL('image/png');
+    }); fs.writeFileSync(`${root}/store/feature-graphic.png`, Buffer.from(d.split(',')[1], 'base64')); await p.close();
+  };
+  const CAPTION = { '1-hold-your-nerve': 'Hold your nerve', '2-home': 'Loop. Hold. Let go.', '3-moonlit': 'Lure in the whole shoal', '4-one-colour': 'One colour pays double', '5-album': 'Win and grow your own koi', '6-woodblock': 'Unlock five living ponds', '7-blossom': 'Fool the pike' };
+  const frame = async (file, text) => { // the real screenshot under a plain caption, same pixel size
+    const p = await b.newPage(); await p.goto(url + '/art'); await p.addStyleTag({ content: '@font-face{font-family:Titan;src:url(/fonts/titan-one.woff2)}' }); await p.evaluate(() => document.fonts.load('80px Titan'));
+    const d = await p.evaluate(async ([src, text]) => {
+      const i = new Image(); i.src = src; await i.decode(); const W = i.width, H = i.height, c = document.createElement('canvas'), g = c.getContext('2d'); c.width = W; c.height = H; g.fillStyle = '#16233f'; g.fillRect(0, 0, W, H);
+      let z = W * .098; g.font = z + 'px Titan'; z *= Math.min(1, W * .88 / g.measureText(text).width); g.font = z + 'px Titan'; g.fillStyle = '#ffc43a'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText(text, W / 2, H * .072);
+      const s = .86, w = W * s, x = (W - w) / 2, y = H * .14; g.beginPath(); g.roundRect(x, y, w, H, W * .06); g.save(); g.clip(); g.drawImage(i, x, y, w, H * s); g.restore(); g.lineWidth = W * .012; g.strokeStyle = '#fff6e6'; g.stroke(); return c.toDataURL('image/png');
+    }, ['data:image/png;base64,' + fs.readFileSync(file).toString('base64'), text]); fs.writeFileSync(file, Buffer.from(d.split(',')[1], 'base64')); await p.close();
   };
   const save = JSON.stringify({ v: 1, taught: true, coins: 1240, xp: 2600, best: 41870, runs: 14, rope: 'classic', ropes: ['classic', 'candy', 'kelp'], feats: { first: 1, match: 1, eight: 1, gold: 1, close: 1, combo: 1, s25: 1, daily: 1, big: 1 }, seen: 9, top: [{ s: 41870, d: '2026-12-24' }], life: { fish: 1204, gold: 31, close: 22, loop: 14 } });
   const shot = async (dev, vp, dpr) => { // staged ponds, genuine renderer and UI
     const c = await b.newContext({ viewport: vp, deviceScaleFactor: dpr, hasTouch: true, isMobile: true }); await c.addInitScript(s => { localStorage.setItem('cinch.v1', s); window.__hq = 1; }, save);
     const dir = `${root}/store/screenshots/${dev}`; fs.mkdirSync(dir, { recursive: true });
-    const scene = async (n, f, wait) => { const p = await c.newPage(); await p.goto(url); await p.waitForTimeout(1300); await p.evaluate(f); await p.waitForTimeout(wait || 300); await p.screenshot({ path: `${dir}/${n}.png` }); await p.close(); };
+    const scene = async (n, f, wait) => { const p = await c.newPage(); await p.goto(url); await p.waitForTimeout(1300); await p.evaluate(f); await p.waitForTimeout(wait || 300); await p.screenshot({ path: `${dir}/${n}.png` }); await p.close(); await frame(`${dir}/${n}.png`, CAPTION[n]); };
     const hold = (pond, fishN, kind) => `(async () => { __cinch.S.pond='${pond}'; document.getElementById('b-play').click(); while (!__cinch.run || __cinch.sim.t < 1.7) await new Promise(r => setTimeout(r, 60)); const s=__cinch.sim; s.score=12480; s.combo=3; s.comboT=6; s.left=41; s.pikeN=2; s.spawnPike(); s.events.length = 0; const L=[]; for(let i=0;i<70;i++){const a=i/70*6.283;L.push({x:200+Math.cos(a)*(112+Math.sin(a*2)*7),y:350+Math.sin(a)*(106+Math.cos(a*3)*6)});} s.fish.slice(0,${fishN}).forEach((f,i)=>{const a=i*2.4,d=78*Math.sqrt((i+.4)/${fishN});f.x=200+Math.cos(a)*d;f.y=350+Math.sin(a)*d;f.a=a+1.7;${kind >= 0 ? `f.k=f.home=${kind};` : ''}}); s.lock(L); const k=s.pikes[0]; k.kind=Object.assign({},k.kind,{cap:9}); k.st='charge'; k.x=94; k.y=${pond === 'sunset' ? 246 : 251}; k.a=.75; k.v=2; })()`;
     await Promise.all([scene('1-hold-your-nerve', hold('lagoon', 9), 900), scene('2-home', '0', 700), scene('3-moonlit', hold('moonlit', 12), 900), scene('4-one-colour', hold('sunset', 8, 1), 900), scene('5-album', `document.getElementById('b-album').click()`), scene('6-woodblock', hold('print', 10), 900), scene('7-blossom', hold('blossom', 9), 900)]);
     await c.close();

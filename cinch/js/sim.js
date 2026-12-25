@@ -4,7 +4,7 @@
   'use strict';
   const W = 390, H = 640, DT = 1 / 60;
   const base = {
-    time: 75, ropes: 3, maxLen: 900, minArea: 1800, snapDist: 13,
+    time: 75, ropes: 3, maxLen: 900, lure: 1.25, minArea: 1800, snapDist: 13,
     fish: 18, frenzyFish: 26, frenzyAt: 10, comboTime: 6, comboMax: 5,
     bonusAt: 6, bonusSec: 3, bonusCap: 24,
     pikeAt: [9, 27, 45, 62], pikeAim: 0.75, pikeStagger: 0.55, closeCall: 46, closeMul: 1.5, goldEvery: 13, goldMax: 1, lessonCap: 4
@@ -21,7 +21,7 @@
   const TWISTS = {
     gold: { name: 'Gold rush', note: 'Golden koi everywhere', goldEvery: 4, goldMax: 3 },
     hungry: { name: 'Hungry pike', note: 'Pike come early. Close calls pay x2', pikeAt: [3, 14, 28, 44], closeMul: 2 },
-    long: { name: 'Long rope', note: 'Draw much bigger loops', maxLen: 1300 },
+    long: { name: 'Long rope', note: 'Bigger loops call fish from further', maxLen: 1300, lure: 2, pikeAt: [14, 38, 58] },
     shoal: { name: 'Big shoal', note: 'The pond is packed', fish: 27, frenzyFish: 34 }
   };
 
@@ -235,7 +235,7 @@
       const L = this.state === 'held' ? this.loop : null;
       if (L) L.t += DT;
       const full = L && this.tutorial && L.n >= L.n0 + this.T.lessonCap; // the lesson has no pike, so it caps the haul
-      const reach = L && !full ? L.r * 1.25 + Math.min(L.t, 4) * 32 : 0; // a wider loop calls fish from further away
+      const reach = L && !full ? L.r * this.T.lure + Math.min(L.t, 4) * 32 : 0; // a wider loop calls fish from further away
       for (const f of this.fish) this.fishStep(f, L, reach, full);
       for (const k of this.pikes) { this.pikeStep(k, L, played); if (this.over || (L && this.state !== 'held')) break; }
 

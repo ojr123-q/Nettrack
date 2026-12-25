@@ -65,7 +65,7 @@
     g.moveTo(r.x + dx * w * .4, r.y + dy * w * .4); g.quadraticCurveTo(r.x + ox * len * .5 - px * w * .8, r.y + oy * len * .5 - py * w * .8, tx, ty); g.quadraticCurveTo(r.x + ox * len * .55 + px * w * .75, r.y + oy * len * .55 + py * w * .75, r.x - dx * w * .5, r.y - dy * w * .5); g.closePath();
   }
   const koiLen = s => 47 * s;
-  function koi(g, p, s, k, wag, ink) {
+  function koi(g, p, s, k, wag, ink, scales) {
     const n = normals(p), beat = Math.sin(wag * .55) * .22;
     g.save(); g.lineJoin = g.lineCap = 'round'; const ga = g.globalAlpha;
     g.fillStyle = k.fin || k.p; g.globalAlpha = ga * .74;
@@ -91,7 +91,7 @@
     else if (k.pat === 'net') { g.lineWidth = .9 * s; for (let i = 1; i < N; i++) for (const d of [1, -1]) { const m = p[i], z = n[i], c = p[i - 1]; g.beginPath(); g.moveTo(m.x - z.y * 9 * d * s, m.y + z.x * 9 * d * s); g.lineTo(c.x + z.y * 9 * d * s, c.y - z.x * 9 * d * s); g.stroke(); } }
     if (!ink) { // rounded form: shade away from the light, sheen towards it
       const along = (ox, oy) => { g.beginPath(); g.moveTo(p[0].x + ox, p[0].y + oy); for (let i = 1; i < N; i++) g.lineTo(p[i].x + ox, p[i].y + oy); g.stroke(); };
-      if (s > 1.3) { // scales on the close-up fish only
+      if (scales) { // costly, so only the golden koi and album portraits wear them
         g.lineWidth = .5 * s; g.strokeStyle = 'rgba(70,14,40,.24)'; g.beginPath();
         for (let i = 2; i < 8; i++) for (let h = 0; h < 2; h++) for (let o = -2; o <= 2; o++) { const m = p[i], d = n[i], v = (o + h * .5) * 3 * s, x = m.x - d.y * v + d.x * h * 2.9 * s, y = m.y + d.x * v + d.y * h * 2.9 * s, b = Math.atan2(d.y, d.x); g.moveTo(x + Math.cos(b + 1.25) * 1.7 * s, y + Math.sin(b + 1.25) * 1.7 * s); g.arc(x, y, 1.7 * s, b + 1.25, b + 5.03); }
         g.stroke();
@@ -114,7 +114,8 @@
   function pike(g, p, wag, mode, bite) {
     const n = normals(p), s = 1.12, hot = mode !== 'roam'; shade(g, p, s, PIKE, 9, 19);
     g.save(); g.lineJoin = g.lineCap = 'round';
-    g.fillStyle = hot ? '#c8465a' : '#31513f'; tail(g, p, n, s, 25, .6, wag); g.fill(); g.beginPath(); for (const d of [1, -1]) { fin(g, p[3], n[3], d, 17 * s, 8 * s, .8 + Math.sin(wag * .5) * .2); fin(g, p[7], n[7], d, 15 * s, 8 * s, .55); } g.fill();
+    g.strokeStyle = hot ? 'rgba(255,190,150,.9)' : 'rgba(200,222,235,.62)'; g.lineWidth = 1.8;
+    g.fillStyle = hot ? '#c8465a' : '#31513f'; tail(g, p, n, s, 25, .6, wag); g.fill(); g.stroke(); g.beginPath(); for (const d of [1, -1]) { fin(g, p[3], n[3], d, 17 * s, 8 * s, .8 + Math.sin(wag * .5) * .2); fin(g, p[7], n[7], d, 15 * s, 8 * s, .55); } g.fill(); g.stroke();
     const open = bite > .05, bp = open ? p.slice(1) : p, bn = open ? n.slice(1) : n, bw = open ? PIKE.slice(1) : PIKE;
     hull(g, bp, bn, bw, s, 2.2); g.fillStyle = hot ? 'rgba(255,190,150,.9)' : 'rgba(200,222,235,.62)'; g.fill(); // pale rim: readable on every pond
     hull(g, bp, bn, bw, s); g.fillStyle = hot ? '#1c2b2c' : '#26443a'; g.fill(); g.save(); g.clip();
@@ -147,7 +148,7 @@
   function charm(g, c) {
     g.strokeStyle = INK; g.lineWidth = 1.4;
     if (c === 'leaf') for (const m of [-1, 1]) { g.fillStyle = m < 0 ? '#7fc04a' : '#3f9a4c'; g.beginPath(); g.ellipse(3 * m, 8 * m, 3.6, 7.5, -.5, 0, TAU); g.fill(); g.stroke(); }
-    if (c === 'bell') { g.fillStyle = '#ffd24a'; g.beginPath(); g.arc(0, 9, 5.5, 0, TAU); g.fill(); g.stroke(); g.fillStyle = INK; g.fillRect(-3.5, 9, 7, 1.5); ell(g, 0, 12, 1.4, 1.4); }
+    if (c === 'bell') { g.fillStyle = '#ffd24a'; g.beginPath(); g.arc(0, 9, 5.5, 0, TAU); g.fill(); g.stroke(); g.fillStyle = '#fff6cf'; ell(g, -1.6, 7.4, 1.5, 1.5); }
     if (c === 'gem') { g.fillStyle = '#d9fbff'; g.beginPath(); g.moveTo(0, -8); g.lineTo(6, 0); g.lineTo(0, 8); g.lineTo(-6, 0); g.closePath(); g.fill(); g.stroke(); g.fillStyle = '#7fe0ff'; g.beginPath(); g.moveTo(0, -8); g.lineTo(6, 0); g.lineTo(0, 0); g.fill(); }
   }
   function rope(g, p, closed, skin, t, w, heat) {

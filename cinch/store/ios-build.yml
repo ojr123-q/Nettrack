@@ -1,0 +1,15 @@
+# Not switched on. Copy to .github/workflows/ios.yml at the top of the repository to compile the iOS app on GitHub.
+# It uses a macOS machine, which can cost money or use up your free minutes on a private repository. Never run yet.
+name: Cinch iOS compile
+on: workflow_dispatch
+jobs:
+  build:
+    runs-on: macos-latest
+    defaults: { run: { working-directory: cinch } }
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 22 }
+      - run: npm ci
+      - run: npm run build && npx cap sync ios
+      - run: xcodebuild -project ios/App/App.xcodeproj -scheme App -configuration Release -destination 'generic/platform=iOS Simulator' CODE_SIGNING_ALLOWED=NO build

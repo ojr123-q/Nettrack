@@ -8,6 +8,7 @@
     "test": "node test/e2e.js && npm run build && node test/www.js",
     "balance": "node test/bot.js",
     "art": "node tools/store-art.js",
+    "set-id": "node tools/set-id.js",
     "sync": "npm run build && cap sync",
     "ios": "npm run sync && cap open ios",
     "android": "npm run sync && cap open android"
@@ -16,6 +17,7 @@
     "@capacitor/android": "^8.0.0",
     "@capacitor/app": "^8.0.0",
     "@capacitor/core": "^8.0.0",
+    "@capacitor/filesystem": "^8.1.7",
     "@capacitor/haptics": "^8.0.0",
     "@capacitor/ios": "^8.0.0",
     "@capacitor/preferences": "^8.0.0",
