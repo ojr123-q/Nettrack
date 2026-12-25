@@ -1,0 +1,274 @@
+/* CINCH simulation: pure, deterministic, no DOM. Fixed 60 Hz step in a 390x640 world.
+   Same seed + same inputs = same run, on every device. */
+(function (root) {
+  'use strict';
+  const W = 390, H = 640, DT = 1 / 60;
+  const T = {
+    time: 75, ropes: 3, maxLen: 900, minArea: 1800, snapDist: 13,
+    fish: 18, frenzyFish: 26, frenzyAt: 10, comboTime: 6, comboMax: 5,
+    bonusAt: 6, bonusSec: 3, bonusCap: 45,
+    pikeAt: [7, 26, 46, 64], pikeAim: 0.75, pikeStagger: 0.55, closeCall: 46
+  };
+
+  function rng32(a) {
+    a >>>= 0;
+    return function () {
+      a = (a + 0x6D2B79F5) | 0;
+      let t = Math.imul(a ^ (a >>> 15), 1 | a);
+      t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
+      return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+    };
+  }
+  function hash(s) {
+    let h = 2166136261;
+    for (let i = 0; i < s.length; i++) h = Math.imul(h ^ s.charCodeAt(i), 16777619);
+    return h >>> 0;
+  }
+  const clamp = (v, a, b) => v < a ? a : v > b ? b : v;
+  const angDiff = (a, b) => { let d = (b - a) % (2 * Math.PI); if (d > Math.PI) d -= 2 * Math.PI; if (d < -Math.PI) d += 2 * Math.PI; return d; };
+
+  function area(p) {
+    let s = 0;
+    for (let i = 0, j = p.length - 1; i < p.length; j = i++) s += p[j].x * p[i].y - p[i].x * p[j].y;
+    return Math.abs(s / 2);
+  }
+  function centroid(p) {
+    let s = 0, x = 0, y = 0;
+    for (let i = 0, j = p.length - 1; i < p.length; j = i++) {
+      const k = p[j].x * p[i].y - p[i].x * p[j].y;
+      s += k; x += (p[j].x + p[i].x) * k; y += (p[j].y + p[i].y) * k;
+    }
+    return Math.abs(s) < 1e-6 ? { x: p[0].x, y: p[0].y } : { x: x / (3 * s), y: y / (3 * s) };
+  }
+  function inside(p, x, y) {
+    let c = false;
+    for (let i = 0, j = p.length - 1; i < p.length; j = i++)
+      if ((p[i].y > y) !== (p[j].y > y) && x < (p[j].x - p[i].x) * (y - p[i].y) / (p[j].y - p[i].y) + p[i].x) c = !c;
+    return c;
+  }
+  function segHit(a, b, c, d) {
+    const rx = b.x - a.x, ry = b.y - a.y, sx = d.x - c.x, sy = d.y - c.y, q = rx * sy - ry * sx;
+    if (Math.abs(q) < 1e-9) return null;
+    const t = ((c.x - a.x) * sy - (c.y - a.y) * sx) / q, u = ((c.x - a.x) * ry - (c.y - a.y) * rx) / q;
+    return t >= 0 && t <= 1 && u >= 0 && u <= 1 ? { x: a.x + rx * t, y: a.y + ry * t } : null;
+  }
+  function nearSeg(a, b, x, y) {
+    const dx = b.x - a.x, dy = b.y - a.y, l = dx * dx + dy * dy;
+    const t = l ? clamp(((x - a.x) * dx + (y - a.y) * dy) / l, 0, 1) : 0;
+    const px = a.x + dx * t, py = a.y + dy * t;
+    return { x: px, y: py, d: Math.hypot(x - px, y - py) };
+  }
+  function nearPath(p, x, y, closed) {
+    let best = { d: 1e9, x: 0, y: 0 };
+    for (let i = closed ? 0 : 1; i < p.length; i++) {
+      const n = nearSeg(p[(i || p.length) - 1], p[i], x, y);
+      if (n.d < best.d) best = n;
+    }
+    return best;
+  }
+
+  class Sim {
+    constructor(o) {
+      o = o || {};
+      this.seed = o.seed >>> 0;
+      this.r = rng32(this.seed);
+      this.tutorial = !!o.tutorial;
+      this.t = 0; this.left = T.time; this.bonus = 0;
+      this.score = 0; this.combo = 1; this.comboT = 0; this.ropes = T.ropes;
+      this.fish = []; this.pikes = []; this.rope = []; this.loop = null;
+      this.state = 'idle'; this.over = false; this.frenzy = false;
+      this.events = []; this.nextId = 1; this.spawnT = 0; this.goldT = 11 + this.r() * 5; this.pikeN = 0;
+      this.banks = []; this.stats = { fish: 0, best: 0, gold: 0, close: 0, match: 0, snaps: 0, maxCombo: 1 };
+      this.anch = [0, 1, 2, 3].map(() => ({ a: this.r() * 6.28, b: this.r() * 6.28, u: 0.16 + this.r() * 0.14, v: 0.13 + this.r() * 0.13 }));
+      for (let i = 0; i < T.fish; i++) this.spawn(true);
+    }
+    emit(e, d) { this.events.push(Object.assign({ e }, d)); }
+    anchor(k) {
+      const a = this.anch[k];
+      return { x: W / 2 + Math.cos(a.a + this.t * a.u) * 125, y: H / 2 + Math.sin(a.b + this.t * a.v) * 225 };
+    }
+    spawn(start, gold) {
+      const r = this.r, k = Math.floor(r() * 4), an = this.anchor(k);
+      let x, y;
+      if (start) { x = clamp(an.x + (r() - .5) * 170, 25, W - 25); y = clamp(an.y + (r() - .5) * 170, 25, H - 25); }
+      else if (r() < .7) { x = r() < .5 ? -24 : W + 24; y = 60 + r() * (H - 120); }
+      else { x = 40 + r() * (W - 80); y = r() < .5 ? -24 : H + 24; }
+      this.fish.push({
+        id: this.nextId++, k: gold ? 4 : k, home: k, gold: !!gold, x, y, a: Math.atan2(H / 2 - y, W / 2 - x),
+        v: 0, sp: (gold ? 66 : 36) + r() * 16, w: r() * 6.28, ws: .5 + r() * .9, s: .88 + r() * .28, on: false
+      });
+    }
+    spawnPike() {
+      const r = this.r, left = r() < .5;
+      this.pikes.push({ x: left ? -50 : W + 50, y: 80 + r() * (H - 160), a: left ? 0 : Math.PI, w: r() * 6.28, st: 'roam', tm: 0, v: 40, tx: 0, ty: 0 });
+      this.emit('pike', { left });
+    }
+
+    /* ---- input ---- */
+    down(x, y) {
+      if (this.over || this.state !== 'idle') return;
+      this.state = 'draw'; this.rope = [{ x: clamp(x, 2, W - 2), y: clamp(y, 2, H - 2), t: this.t }];
+    }
+    move(x, y) {
+      if (this.state !== 'draw') return;
+      x = clamp(x, 2, W - 2); y = clamp(y, 2, H - 2);
+      // resample fast swipes at even spacing so detection never depends on the device's touch rate
+      for (let guard = 0; guard < 200 && this.state === 'draw'; guard++) {
+        const l = this.rope[this.rope.length - 1], dx = x - l.x, dy = y - l.y, d = Math.hypot(dx, dy);
+        if (d < 7) return;
+        this.add({ x: l.x + dx / d * 7, y: l.y + dy / d * 7, t: this.t });
+      }
+    }
+    add(p) {
+      const R = this.rope, last = R[R.length - 1];
+      R.push(p);
+      if (R.length * 7 > T.maxLen) R.shift();
+      for (let i = 0; i < R.length - 9; i++) {
+        const hit = segHit(last, p, R[i], R[i + 1]) || (R.length - i > 26 && Math.hypot(R[i].x - p.x, R[i].y - p.y) < T.snapDist ? { x: R[i].x, y: R[i].y } : null);
+        if (!hit) continue;
+        const poly = [hit].concat(R.slice(i + 1, -1)).map(q => ({ x: q.x, y: q.y }));
+        if (area(poly) < T.minArea) continue;
+        this.lock(poly); return;
+      }
+    }
+    lock(poly) {
+      this.loop = { p: poly, c: centroid(poly), t: 0, n: 0 };
+      this.state = 'held'; this.rope = [];
+      for (const k of this.pikes) if (inside(poly, k.x, k.y)) { this.snap(k, 'inside'); return; }
+      for (const f of this.fish) if (inside(poly, f.x, f.y)) f.on = true;
+      this.count();
+      this.pikes.forEach((k, i) => { k.st = 'aim'; k.tm = T.pikeAim + i * T.pikeStagger; });
+      this.emit('lock', { n: this.loop.n });
+    }
+    count() { this.loop.n = this.fish.reduce((s, f) => s + (f.on ? (f.gold ? 3 : 1) : 0), 0); }
+    up() {
+      if (this.state === 'draw') { this.state = 'idle'; this.rope = []; this.emit('drop'); }
+      else if (this.state === 'held') this.bank();
+    }
+    mult(caught) {
+      const same = caught.length >= 3 && caught.every(f => f.k === caught[0].k);
+      const L = this.loop, close = this.pikes.some(k => k.st === 'charge' && nearPath(L.p, k.x, k.y, true).d < T.closeCall);
+      return { same, close };
+    }
+    bank() {
+      const L = this.loop, c = this.fish.filter(f => f.on), n = L.n;
+      const { same, close } = this.mult(c);
+      this.release();
+      if (!n) { this.combo = 1; this.comboT = 0; this.emit('empty', { c: L.c, p: L.p }); return; }
+      const pts = Math.round(n * n * 10 * this.combo * (same ? 2 : 1) * (close ? 1.5 : 1) * (this.frenzy ? 2 : 1));
+      this.score += pts;
+      const gold = c.filter(f => f.gold).length, S = this.stats, used = this.combo;
+      S.fish += c.length; S.gold += gold; S.best = Math.max(S.best, n); if (close) S.close++; if (same) S.match++;
+      if (n >= 3) this.combo = Math.min(T.comboMax, this.combo + 1);
+      S.maxCombo = Math.max(S.maxCombo, this.combo);
+      this.comboT = T.comboTime;
+      let sec = 0;
+      if (n >= T.bonusAt && !this.frenzy && this.bonus < T.bonusCap) { sec = T.bonusSec; this.left += sec; this.bonus += sec; }
+      this.fish = this.fish.filter(f => !f.on);
+      this.banks.push({ n, p: L.p, k: c[0].k, same });
+      this.tutorial = false;
+      this.emit('bank', { n, pts, same, close, sec, gold, combo: used, next: this.combo, c: L.c, p: L.p, fish: c });
+    }
+    snap(k, why) {
+      const L = this.loop, lost = L ? L.n * L.n * 10 * this.combo : 0, p = L ? L.p : this.rope.slice();
+      this.ropes--; this.stats.snaps++; this.combo = 1; this.comboT = 0;
+      this.banks.push({ n: 0, p, k: -1 });
+      for (const f of this.fish) f.on = false;
+      this.release();
+      this.emit('snap', { x: k.x, y: k.y, p, lost, why, closed: !!L });
+      if (this.ropes <= 0) { this.over = true; this.emit('over', { why: 'ropes' }); }
+    }
+    release() {
+      this.loop = null; this.rope = []; this.state = 'idle';
+      for (const k of this.pikes) { k.st = 'roam'; k.tm = 0; }
+    }
+    revive() {
+      this.ropes = 1; this.over = false; this.left = Math.max(this.left, 15);
+      this.state = 'idle'; this.pikes.forEach((k, i) => { k.x = i % 2 ? -40 : W + 40; });
+    }
+
+    /* ---- step ---- */
+    step() {
+      if (this.over) return;
+      this.t += DT;
+      if (!this.tutorial) {
+        this.left -= DT;
+        if (this.state !== 'held' && this.comboT > 0 && (this.comboT -= DT) <= 0) { this.combo = 1; this.emit('comboEnd'); }
+      }
+      if (!this.frenzy && this.left <= T.frenzyAt) { this.frenzy = true; this.emit('frenzy'); }
+      const played = T.time + this.bonus - this.left;
+      if (this.pikeN < T.pikeAt.length && played >= T.pikeAt[this.pikeN]) { this.pikeN++; this.spawnPike(); }
+
+      const want = this.frenzy ? T.frenzyFish : T.fish, free = this.fish.length;
+      if (free < want && (this.spawnT -= DT) <= 0) { this.spawn(); this.spawnT = this.frenzy ? .12 : .24; }
+      if (!this.tutorial && (this.goldT -= DT) <= 0) { this.goldT = 13 + this.r() * 6; if (!this.fish.some(f => f.gold)) { this.spawn(false, true); this.emit('gold'); } }
+
+      const L = this.state === 'held' ? this.loop : null;
+      if (L) L.t += DT;
+      const reach = L ? 120 + Math.min(L.t, 4) * 32 : 0;
+      for (const f of this.fish) this.fishStep(f, L, reach);
+      for (const k of this.pikes) { this.pikeStep(k, L, played); if (this.over || (L && this.state !== 'held')) break; }
+
+      if (this.left <= 0 && !this.over) {
+        this.left = 0;
+        if (this.state === 'held') this.bank();
+        this.left = 0; this.over = true; this.rope = []; this.state = 'idle'; this.emit('over', { why: 'time' });
+      }
+    }
+    fishStep(f, L, reach) {
+      const an = this.anchor(f.home);
+      let dx = an.x - f.x, dy = an.y - f.y, d = Math.hypot(dx, dy) || 1, sp = f.sp, tr = 2.4;
+      const wa = f.w + this.t * f.ws;
+      let vx = dx / d * Math.min(1, d / 120) + Math.cos(wa) * .8, vy = dy / d * Math.min(1, d / 120) + Math.sin(wa * 1.3) * .8;
+      if (f.x < 26) vx += 1.6; if (f.x > W - 26) vx -= 1.6; if (f.y < 26) vy += 1.6; if (f.y > H - 26) vy -= 1.6;
+      if (L) {
+        const cx = L.c.x - f.x, cy = L.c.y - f.y, cd = Math.hypot(cx, cy) || 1;
+        if (f.on) { if (cd > 22) { vx += cx / cd * 1.1; vy += cy / cd * 1.1; } sp *= .9; tr = 4; }
+        else if (cd < reach && !f.gold) { vx = cx / cd; vy = cy / cd; sp = 74; tr = 5; }
+      }
+      f.a += clamp(angDiff(f.a, Math.atan2(vy, vx)), -tr * DT, tr * DT);
+      f.v += (sp - f.v) * .08;
+      const nx = f.x + Math.cos(f.a) * f.v * DT, ny = f.y + Math.sin(f.a) * f.v * DT;
+      if (L) {
+        const isIn = inside(L.p, nx, ny);
+        if (f.on && !isIn) { f.a += .22; return; }         // the rope holds them in
+        f.x = nx; f.y = ny;
+        if (!f.on && isIn) { f.on = true; this.count(); this.emit('join', { n: L.n, x: f.x, y: f.y }); }
+      } else { f.x = nx; f.y = ny; }
+    }
+    pikeStep(k, L, played) {
+      let vx, vy, sp = 42, tr = 1.6;
+      if (L) {
+        const n = nearPath(L.p, k.x, k.y, true); k.tx = n.x; k.ty = n.y;
+        vx = n.x - k.x; vy = n.y - k.y; tr = 7;
+        if (k.st === 'aim') { sp = 8; if ((k.tm -= DT) <= 0) { k.st = 'charge'; this.emit('charge', { x: k.x, y: k.y }); } }
+        else sp = Math.min(290, Math.max(k.v, 78 + played * .7) + (70 + played * .7) * DT);
+        if (n.d < 9) { this.snap(k, 'bite'); return; }
+      } else {
+        k.w += DT * .7;
+        vx = Math.cos(k.w) + (W / 2 - k.x) / 210; vy = Math.sin(k.w * .8) + (H / 2 - k.y) / 330;
+        if (this.state === 'draw' && this.rope.length > 2) {
+          const old = this.rope.filter(p => this.t - p.t > .3);
+          if (old.length > 1 && nearPath(old, k.x, k.y, false).d < 9) { this.snap(k, 'bite'); return; }
+        }
+      }
+      k.a += clamp(angDiff(k.a, Math.atan2(vy, vx)), -tr * DT, tr * DT);
+      k.v = k.st === 'charge' ? sp : k.v + (sp - k.v) * .08;
+      k.x += Math.cos(k.a) * k.v * DT; k.y += Math.sin(k.a) * k.v * DT;
+    }
+  }
+
+  /* friend codes: 4 chars of seed + score + 1 check char, all base 36 */
+  const chk = s => (hash('cinch' + s) % 36).toString(36);
+  const Code = {
+    seedMax: 36 ** 4,
+    make(seed, score) { const s = seed.toString(36).padStart(4, '0') + Math.max(0, score | 0).toString(36); return (s + chk(s)).toUpperCase(); },
+    read(c) {
+      c = String(c).toLowerCase().replace(/[^a-z0-9]/g, '');
+      if (c.length < 6 || c.length > 12 || chk(c.slice(0, -1)) !== c.slice(-1)) return null;
+      return { seed: parseInt(c.slice(0, 4), 36), score: parseInt(c.slice(4, -1), 36) };
+    }
+  };
+  root.Cinch = { Sim, T, W, H, DT, rng32, hash, Code, inside, nearPath, area };
+  if (typeof module !== 'undefined') module.exports = root.Cinch;
+})(typeof window !== 'undefined' ? window : globalThis);

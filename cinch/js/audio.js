@@ -1,0 +1,57 @@
+/* Synthesised sound: no audio files. Starts only after a touch, as phones require. */
+(function (root) {
+  'use strict';
+  let ac = null, out, mus, on = { sound: true, music: true }, next = 0, beat = 0, timer = 0;
+  const PENT = [0, 2, 4, 7, 9], hz = n => 262 * Math.pow(2, n / 12), deg = i => PENT[((i % 5) + 5) % 5] + 12 * Math.floor(i / 5);
+  function init() {
+    if (ac) { if (ac.state === 'suspended') ac.resume().catch(() => {}); return; }
+    const C = window.AudioContext || window.webkitAudioContext; if (!C) return;
+    try {
+      ac = new C(); out = ac.createGain(); out.gain.value = .5; mus = ac.createGain(); mus.gain.value = .16;
+      const cp = ac.createDynamicsCompressor(); out.connect(cp); mus.connect(cp); cp.connect(ac.destination);
+      next = ac.currentTime + .1; timer = setInterval(music, 120);
+    } catch (e) { ac = null; }
+  }
+  function tone(f, d, type, v, when, dest, slide) {
+    if (!ac) return;
+    const t = when || ac.currentTime, o = ac.createOscillator(), g = ac.createGain();
+    o.type = type || 'triangle'; o.frequency.setValueAtTime(f, t); if (slide) o.frequency.exponentialRampToValueAtTime(slide, t + d);
+    g.gain.setValueAtTime(0.0001, t); g.gain.exponentialRampToValueAtTime(v || .3, t + .008); g.gain.exponentialRampToValueAtTime(.0001, t + d);
+    o.connect(g); g.connect(dest || out); o.start(t); o.stop(t + d + .03);
+  }
+  function noise(d, f, v) {
+    if (!ac) return;
+    const n = Math.floor(ac.sampleRate * d), b = ac.createBuffer(1, n, ac.sampleRate), a = b.getChannelData(0);
+    for (let i = 0; i < n; i++) a[i] = (Math.random() * 2 - 1) * (1 - i / n) ** 2;
+    const s = ac.createBufferSource(), q = ac.createBiquadFilter(), g = ac.createGain();
+    s.buffer = b; q.type = 'bandpass'; q.frequency.value = f; g.gain.value = v; s.connect(q); q.connect(g); g.connect(out); s.start();
+  }
+  const BASS = [-15, -15, -20, -17];
+  function music() {
+    if (!ac || ac.state !== 'running') return;
+    if (next < ac.currentTime - .3) next = ac.currentTime + .05;
+    while (next < ac.currentTime + .3) {
+      if (on.music) {
+        const bar = Math.floor(beat / 8) % 4, k = beat % 8;
+        if (k === 0 || k === 5) tone(hz(BASS[bar]), .7, 'sine', .8, next, mus);
+        if ([0, 3, 4, 6].includes(k) || Math.random() < .2) tone(hz(deg((bar * 2 + [0, 2, 4, 1, 5, 3, 2, 4][k]) % 8)), .32, 'triangle', .5, next, mus);
+      }
+      beat++; next += .24;
+    }
+  }
+  const S = {
+    tap: () => tone(520, .07, 'triangle', .22),
+    lock: n => { noise(.08, 1800, .5); tone(hz(deg(n)), .16, 'triangle', .35); },
+    join: n => tone(hz(deg(n + 1)), .18, 'triangle', .32),
+    bank: n => { for (let i = 0; i < Math.min(8, 2 + n); i++) tone(hz(deg(i + 2)), .26, 'triangle', .3, ac && ac.currentTime + i * .045); tone(120, .2, 'sine', .6, 0, 0, 60); },
+    empty: () => tone(220, .16, 'sine', .3, 0, 0, 150),
+    snap: () => { noise(.22, 900, 1.2); tone(300, .35, 'sawtooth', .22, 0, 0, 60); },
+    charge: () => { tone(98, .28, 'sawtooth', .14, 0, 0, 160); },
+    gold: () => { tone(hz(24), .2, 'sine', .22); tone(hz(31), .3, 'sine', .22, ac && ac.currentTime + .1); },
+    frenzy: () => [0, 1, 2, 3, 5].forEach((d, i) => tone(hz(deg(d + 3)), .16, 'square', .12, ac && ac.currentTime + i * .08)),
+    over: () => [5, 4, 2, 0].forEach((d, i) => tone(hz(deg(d)), .3, 'triangle', .3, ac && ac.currentTime + i * .13)),
+    win: () => [0, 2, 4, 5, 7, 9].forEach((d, i) => tone(hz(deg(d + 2)), .28, 'triangle', .28, ac && ac.currentTime + i * .08)),
+    tick: () => tone(880, .05, 'square', .08)
+  };
+  root.Sfx = { init, set: (k, v) => { on[k] = v; }, play: (n, a) => { if (ac && on.sound && S[n]) S[n](a || 0); }, suspend: () => ac && ac.suspend().catch(() => {}), resume: () => ac && ac.resume().catch(() => {}) };
+})(window);
