@@ -19,12 +19,12 @@
     g.gain.setValueAtTime(0.0001, t); g.gain.exponentialRampToValueAtTime(v || .3, t + .008); g.gain.exponentialRampToValueAtTime(.0001, t + d);
     o.connect(g); g.connect(dest || out); o.start(t); o.stop(t + d + .03);
   }
-  function noise(d, f, v) {
+  function noise(d, f, v, wait) {
     if (!ac) return;
     const n = Math.floor(ac.sampleRate * d), b = ac.createBuffer(1, n, ac.sampleRate), a = b.getChannelData(0);
     for (let i = 0; i < n; i++) a[i] = (Math.random() * 2 - 1) * (1 - i / n) ** 2;
     const s = ac.createBufferSource(), q = ac.createBiquadFilter(), g = ac.createGain();
-    s.buffer = b; q.type = 'bandpass'; q.frequency.value = f; g.gain.value = v; s.connect(q); q.connect(g); g.connect(out); s.start();
+    s.buffer = b; q.type = 'bandpass'; q.frequency.value = f; g.gain.value = v; s.connect(q); q.connect(g); g.connect(out); s.start(ac.currentTime + (wait || 0));
   }
   const BASS = [-15, -15, -20, -17];
   function music() {
@@ -43,7 +43,7 @@
     tap: () => tone(520, .07, 'triangle', .22),
     lock: n => { noise(.08, 1800, .5); tone(hz(deg(n)), .16, 'triangle', .35); },
     join: n => tone(hz(deg(n + 1)), .18, 'triangle', .32),
-    bank: n => { for (let i = 0; i < Math.min(8, 2 + n); i++) tone(hz(deg(i + 2)), .26, 'triangle', .3, ac && ac.currentTime + i * .045); tone(120, .2, 'sine', .6, 0, 0, 60); noise(.4, 620, .55); },
+    bank: n => { for (let i = 0; i < Math.min(8, 2 + n); i++) tone(hz(deg(i + 2)), .26, 'triangle', .3, ac && ac.currentTime + i * .045); tone(120, .2, 'sine', .6, ac && ac.currentTime + .26, 0, 60); noise(.4, 620, .55, .26); },
     beat: () => { tone(62, .13, 'sine', .75, 0, 0, 44); },
     empty: () => tone(220, .16, 'sine', .3, 0, 0, 150),
     snap: () => { noise(.22, 900, 1.2); tone(300, .35, 'sawtooth', .22, 0, 0, 60); },

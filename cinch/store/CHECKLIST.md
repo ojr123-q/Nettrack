@@ -1,7 +1,7 @@
 # Release checklist
 ## Done in this repository
 - [x] iOS and Android projects generated with Capacitor 8 (`ios/`, `android/`; Android target SDK 36)
-- [x] Icons and splash for both platforms, 1024 px icon, portrait lock
+- [x] Icons and splash for both platforms, 1024 px icon, portrait lock, iPhone only
 - [x] Store screenshots from the real game: 1290x2796 iPhone, Android phone (`store/screenshots`). The scenes are staged
 - [x] Apple privacy manifest, export-compliance flag, privacy text in the app, hostable policy (`store/privacy.html`)
 - [x] Production build that fails if test hooks or stand-ins are present (`npm run build`)
@@ -13,7 +13,6 @@
 - [ ] Apple Developer Program and Google Play accounts, signing keys
 - [ ] Add a contact and legal name to `store/privacy.html`, host it, and enter the URL in both stores
 - [ ] Data safety, privacy labels, age rating and content questionnaires
-- [ ] iPad: the iOS project also targets iPad. Set it to iPhone only, or test it and supply iPad screenshots
 - [ ] Google feature graphic, 1024x500
 
 ## Must be tested before submitting (not done here)

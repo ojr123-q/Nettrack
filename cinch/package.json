@@ -5,7 +5,7 @@
   "description": "Cinch: loop the fish, hold your nerve, let go.",
   "scripts": {
     "build": "node tools/build.js",
-    "test": "node test/e2e.js",
+    "test": "node test/e2e.js && npm run build && node test/www.js",
     "balance": "node test/bot.js",
     "art": "node tools/store-art.js",
     "sync": "npm run build && cap sync",
@@ -13,17 +13,17 @@
     "android": "npm run sync && cap open android"
   },
   "dependencies": {
-    "@capacitor/android": "^9.2.1",
-    "@capacitor/app": "^9.0.3",
-    "@capacitor/core": "^9.2.1",
-    "@capacitor/haptics": "^9.0.0",
-    "@capacitor/ios": "^9.2.1",
-    "@capacitor/preferences": "^9.0.3",
-    "@capacitor/share": "^9.0.3",
-    "@capacitor/splash-screen": "^9.0.3"
+    "@capacitor/android": "^8.0.0",
+    "@capacitor/app": "^8.0.0",
+    "@capacitor/core": "^8.0.0",
+    "@capacitor/haptics": "^8.0.0",
+    "@capacitor/ios": "^8.0.0",
+    "@capacitor/preferences": "^8.0.0",
+    "@capacitor/share": "^8.0.0",
+    "@capacitor/splash-screen": "^8.0.0"
   },
   "devDependencies": {
-    "@capacitor/assets": "^4.0.0",
-    "@capacitor/cli": "^8.7.2"
+    "@capacitor/assets": "^3.0.5",
+    "@capacitor/cli": "^8.0.0"
   }
 }

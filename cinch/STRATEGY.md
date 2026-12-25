@@ -16,9 +16,9 @@ Closest relatives are Pokémon Ranger (circle one target) and Qix or Paper.io (c
 ## Monetisation
 Prices are launch hypotheses, not tested. Nothing sold affects score.
 
-| Source | Offer | In the prototype |
+| Source | Offer | In version 1.0 |
 |---|---|---|
-| Rewarded ads | One continue per run (never in the daily), double coins | Yes, with a labelled stand-in ad |
+| Rewarded ads | One continue per run (never in the daily), double coins | No ads ship. The offers stay hidden until a real provider is connected. The continue can be bought with 100 earned coins |
 | Cosmetics | Ropes, ponds, later fish sets. $1.99 single, $4.99 bundle | Coins only |
 | Remove ads | $3.99 one-off. Interstitials at most every 4th run, none in the first 5 | No |
 | Season pass | $4.99 for 30 days, cosmetic, with a free track | No |
@@ -51,7 +51,7 @@ Go or no-go targets for a soft launch: day 1 at least 35%, day 7 at least 10%, 4
 7. **After launch:** Monthly season, weekend events, new predators (eel, heron), friend ghosts.
 
 ## Known gaps
-- Ads and purchases are stand-ins. No accounts, cloud save or global leaderboard
+- Version 1.0 has no ads or purchases, so it earns nothing. No accounts, cloud save or global leaderboard
 - The one-try daily is enforced on the device only, so changing the clock or clearing data gets round it
 - Daily and friend ponds share the opening fish, golden-fish schedule and pond layout. After that, fish respond to how you play
 - Balance was tuned with bots, not people

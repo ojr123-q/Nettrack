@@ -98,3 +98,6 @@ nav button,.pill{box-shadow:0 5px 14px rgba(4,16,34,.28);transition:transform .0
 @media(prefers-reduced-motion:reduce){.logo path{stroke-dashoffset:0}}
 #bar span{color:var(--milk);text-shadow:0 1px 0 var(--ink),1px 0 0 var(--ink),-1px 0 0 var(--ink),0 -1px 0 var(--ink),1px 1px 0 var(--ink),-1px 1px 0 var(--ink)}
 @media(max-height:700px){.sheet .res{grid-template-columns:minmax(0,5fr) minmax(0,9fr)}.sheet h2{font-size:25px}.sheet{gap:6px;padding-top:calc(8px + var(--st));padding-bottom:calc(8px + var(--sb))}#o-new div:nth-child(n+2),#o-new button:nth-child(n+2){display:none}}
+@media(max-width:380px){#b-daily{padding-left:14px;padding-right:14px}#moons{gap:3px;transform:scale(.8);transform-origin:right}}
+.purse{position:sticky;top:44px;z-index:1;background:var(--milk);margin:0 -4px;padding:6px 4px}
+#o-line,#o-near{text-wrap:balance}

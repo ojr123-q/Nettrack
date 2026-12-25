@@ -12,10 +12,10 @@
   const ROPES = [
     { id: 'classic', name: 'Harbour', price: 0, a: '#fff1d6', b: '#f4513f' },
     { id: 'candy', name: 'Candy', price: 250, a: '#ffffff', b: '#ff4f8b' },
-    { id: 'kelp', name: 'Kelp', price: 500, a: '#cdef72', b: '#2f7d46' },
-    { id: 'tiger', name: 'Tiger', price: 900, a: '#ffb02e', b: '#3a2416' },
-    { id: 'gold', name: 'Gilded', price: 1500, a: '#fff0a8', b: '#d08a12' },
-    { id: 'prism', name: 'Prism', price: 2500, a: '#ffffff', b: 'prism' }
+    { id: 'kelp', name: 'Kelp', price: 750, a: '#cdef72', b: '#2f7d46' },
+    { id: 'tiger', name: 'Tiger', price: 1500, a: '#ffb02e', b: '#3a2416' },
+    { id: 'gold', name: 'Gilded', price: 3000, a: '#fff0a8', b: '#d08a12' },
+    { id: 'prism', name: 'Prism', price: 6000, a: '#ffffff', b: 'prism' }
   ];
   // each regular has its own pattern as well as colour, for colour-blind play
   const KINDS = [
@@ -60,7 +60,7 @@
     g.quadraticCurveTo(...at(len * .55, spread * 1.15), ...at(len, spread)); g.quadraticCurveTo(...at(len * .74, spread * .5), ...at(len * .5, 0)); g.quadraticCurveTo(...at(len * .74, -spread * .5), ...at(len, -spread)); g.quadraticCurveTo(...at(len * .55, -spread * 1.15), e.x + d.x * 3 * s, e.y + d.y * 3 * s); g.closePath();
   }
   function fin(g, p, n, side, len, w, sweep) {
-    const dx = n.x, dy = n.y, c = Math.cos(sweep), k = Math.sin(sweep) * side, ox = -dx * c - (-dy) * k, oy = -dx * k + (-dy) * c, r = { x: p.x + dy * -side * w * .55, y: p.y + -dx * -side * w * .55 };
+    const dx = n.x, dy = n.y, c = Math.cos(sweep), k = -Math.sin(sweep) * side, ox = -dx * c - (-dy) * k, oy = -dx * k + (-dy) * c, r = { x: p.x + dy * -side * w * .55, y: p.y + -dx * -side * w * .55 };
     const tx = r.x + ox * len, ty = r.y + oy * len, px = -oy * side, py = ox * side;
     g.moveTo(r.x + dx * w * .4, r.y + dy * w * .4); g.quadraticCurveTo(r.x + ox * len * .5 - px * w * .8, r.y + oy * len * .5 - py * w * .8, tx, ty); g.quadraticCurveTo(r.x + ox * len * .55 + px * w * .75, r.y + oy * len * .55 + py * w * .75, r.x - dx * w * .5, r.y - dy * w * .5); g.closePath();
   }
@@ -103,7 +103,7 @@
   function pike(g, p, wag, mode, bite) {
     const n = normals(p), s = 1.12, hot = mode !== 'roam'; shade(g, p, s, PIKE, 9, 19);
     g.save(); g.lineJoin = g.lineCap = 'round';
-    g.fillStyle = hot ? '#6d2333' : '#31513f'; tail(g, p, n, s, 25, .6, wag); g.fill(); g.beginPath(); for (const d of [1, -1]) { fin(g, p[3], n[3], d, 17 * s, 8 * s, .8 + Math.sin(wag * .5) * .2); fin(g, p[7], n[7], d, 15 * s, 8 * s, .55); } g.fill();
+    g.fillStyle = hot ? '#c8465a' : '#31513f'; tail(g, p, n, s, 25, .6, wag); g.fill(); g.beginPath(); for (const d of [1, -1]) { fin(g, p[3], n[3], d, 17 * s, 8 * s, .8 + Math.sin(wag * .5) * .2); fin(g, p[7], n[7], d, 15 * s, 8 * s, .55); } g.fill();
     if (bite > .05) { // gaping jaw
       const d = n[0], o = p[0], ln = 15 * s; g.fillStyle = '#5a0f1c'; g.beginPath(); g.moveTo(o.x, o.y); for (const k of [1, -1]) { const b = bite * .5 * k; g.lineTo(o.x + (d.x * Math.cos(b) - d.y * Math.sin(b)) * ln, o.y + (d.x * Math.sin(b) + d.y * Math.cos(b)) * ln); } g.closePath(); g.fill();
       g.strokeStyle = '#223a31'; g.lineWidth = 5 * s; for (const k of [1, -1]) { const b = bite * .55 * k; g.beginPath(); g.moveTo(o.x, o.y); g.lineTo(o.x + (d.x * Math.cos(b) - d.y * Math.sin(b)) * ln, o.y + (d.x * Math.sin(b) + d.y * Math.cos(b)) * ln); g.stroke(); }

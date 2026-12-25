@@ -2,18 +2,29 @@
 
 **Loop the fish. Hold your nerve. Let go.** A one-thumb arcade game for iOS and Android.
 
-Draw a rope around koi. The loop locks, and while you hold it lures more fish in. Each extra fish is worth far more than the last (score = fish² × 10 × combo), but pike are coming to bite the rope. Lift your finger to bank the catch.
+Draw a rope around koi. The loop locks, and while you hold it lures more fish in. Each extra fish is worth far more than the last (score = fish² × 10 × combo), but pike are coming to bite the rope. Lift your finger to bank the catch. Your combo only grows if you hold on for at least two more fish.
 
 ## Run it
-Open `index.html`, or serve the folder: `npx serve cinch`. No build step or runtime dependencies, and it works offline.
+Open `index.html`, or serve the folder: `npx serve cinch`. The browser version needs no build step, has no runtime dependencies and works offline.
 
 | File | Job |
 |---|---|
 | `js/sim.js` | All game rules. Pure, seeded, fixed 60 Hz, no DOM. Tuning numbers are in `T` at the top |
-| `js/art.js` | Every fish, rope and pond, drawn in code |
+| `js/water.js` | The living water: a small WebGL shader, with a plain canvas fallback |
+| `js/art.js` | Every fish, pike, rope and pond, drawn in code |
 | `js/audio.js` | Synthesised sound and music |
+| `js/native.js` | Phone features when packaged: haptics, share sheet, back button, backup save |
 | `js/app.js` | Rendering, screens, saving, progression |
-| `test/bot.js` | Balance bots: `node cinch/test/bot.js` |
-| `test/e2e.js` | Touch tests on every button and mechanic (needs Playwright): `node cinch/test/e2e.js` |
+
+## Test it
+| Command | What it does |
+|---|---|
+| `npm test` | Touch tests of every screen and mechanic, then a smoke test of the shipped bundle (needs Playwright) |
+| `npm run balance` | Balance bots. Add `gold`, `hungry`, `long` or `shoal` for a daily twist |
+
+## Ship it
+`npm install`, then `npm run ios` (needs a Mac with Xcode) or `npm run android` (needs Android Studio). Both build `www/` first, and the build stops if test hooks are present. `npm run art` redraws the icon, splash and store screenshots.
+
+**Not store-ready yet.** The phone apps have never been compiled or run on a device. See [store/CHECKLIST.md](store/CHECKLIST.md).
 
 See [STRATEGY.md](STRATEGY.md) for the business case and launch plan. Fonts: Titan One and Nunito, under the SIL Open Font License (`fonts/`).

@@ -269,7 +269,7 @@
     }
     pikeStep(k, L, played) {
       if (k.gone > 0) { if ((k.gone -= DT) <= 0) { k.x = -45; k.st = 'roam'; } return; }
-      if (k.daze > 0) { k.daze -= DT; k.a += .9 * DT; k.v = 6; k.st = 'daze'; if (k.daze <= 0) { k.st = L ? 'aim' : 'roam'; k.tm = k.kind.aim; } return; }
+      if (k.daze > 0) { k.daze -= DT; k.a += .9 * DT; k.v = 6; k.st = 'daze'; if (k.daze <= 0) { this.calm = Math.max(this.calm, this.t + .8); k.st = L ? 'aim' : 'roam'; k.tm = k.kind.aim; } return; }
       const K = k.kind; let vx, vy, sp = K.roam, tr = 1.6;
       if (L) {
         const n = nearPath(L.p, k.x, k.y, true); k.tx = n.x; k.ty = n.y;
@@ -277,7 +277,7 @@
         if (k.st === 'roam') { k.st = 'aim'; k.tm = K.aim; }
         if (k.st === 'aim') { sp = 8; if ((k.tm -= DT) <= 0) { k.st = 'charge'; this.emit('charge', { x: k.x, y: k.y }); } }
         else sp = Math.min(K.cap, Math.max(k.v, K.from + played * .7) + (K.acc + played * .7) * DT);
-        if (n.d < 9) { this.snap(k, 'bite'); return; }
+        if (k.st === 'charge' && n.d < 9) { this.snap(k, 'bite'); return; } // never without the warning first
       } else {
         k.w += DT * .7;
         vx = Math.cos(k.w) + (W / 2 - k.x) / 210; vy = Math.sin(k.w * .8) + (H / 2 - k.y) / 330;
