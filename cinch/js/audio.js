@@ -4,7 +4,7 @@
   let ac = null, out, mus, on = { sound: true, music: true }, next = 0, beat = 0, timer = 0;
   const PENT = [0, 2, 4, 7, 9], hz = n => 262 * Math.pow(2, n / 12), deg = i => PENT[((i % 5) + 5) % 5] + 12 * Math.floor(i / 5);
   function init() {
-    if (ac) { if (ac.state === 'suspended') ac.resume().catch(() => {}); return; }
+    if (ac) { if (ac.state !== 'running') ac.resume().catch(() => {}); return; }
     const C = window.AudioContext || window.webkitAudioContext; if (!C) return;
     try {
       ac = new C(); out = ac.createGain(); out.gain.value = .5; mus = ac.createGain(); mus.gain.value = .16;
@@ -43,7 +43,8 @@
     tap: () => tone(520, .07, 'triangle', .22),
     lock: n => { noise(.08, 1800, .5); tone(hz(deg(n)), .16, 'triangle', .35); },
     join: n => tone(hz(deg(n + 1)), .18, 'triangle', .32),
-    bank: n => { for (let i = 0; i < Math.min(8, 2 + n); i++) tone(hz(deg(i + 2)), .26, 'triangle', .3, ac && ac.currentTime + i * .045); tone(120, .2, 'sine', .6, 0, 0, 60); },
+    bank: n => { for (let i = 0; i < Math.min(8, 2 + n); i++) tone(hz(deg(i + 2)), .26, 'triangle', .3, ac && ac.currentTime + i * .045); tone(120, .2, 'sine', .6, 0, 0, 60); noise(.4, 620, .55); },
+    beat: () => { tone(62, .13, 'sine', .75, 0, 0, 44); },
     empty: () => tone(220, .16, 'sine', .3, 0, 0, 150),
     snap: () => { noise(.22, 900, 1.2); tone(300, .35, 'sawtooth', .22, 0, 0, 60); },
     charge: () => { tone(98, .28, 'sawtooth', .14, 0, 0, 160); },

@@ -9,6 +9,7 @@ const ok = (c, n, x) => { c ? pass++ : fail++; if (!c) console.log('FAIL', n, x 
 let browser;
 async function open(o = {}) {
   const c = await browser.newContext({ viewport: o.vp || { width: 390, height: 844 }, deviceScaleFactor: o.dpr || 1, hasTouch: true, isMobile: true });
+  if (o.ads) await c.addInitScript(v => { window.CinchAds = { ready: () => true, show: () => new Promise(r => setTimeout(() => r(v), 60)) }; }, o.ads === 'ok');
   if (o.save) await c.addInitScript(s => { if (!sessionStorage.x) { sessionStorage.x = 1; localStorage.setItem('cinch.v1', s); } }, typeof o.save === 'string' ? o.save : JSON.stringify(o.save));
   if (o.init) await c.addInitScript(o.init);
   const p = await c.newPage(); p.errs = []; p.on('pageerror', e => p.errs.push(e.message));
@@ -43,9 +44,9 @@ const T = {
     await p.reload(); { const z = await p.g(() => [__cinch.S.taught, __cinch.S.coins]); ok(z[0] && z[1] >= 50, 'progress survives a reload', z); }; await p.end('tutorial');
   },
   async pikeAndPause() {
-    const p = await open({ save: base() }); await p.tap('#b-play'); await p.waitForTimeout(200);
+    const p = await open({ save: base({ coins: 500 }) }); await p.tap('#b-play'); await p.waitForTimeout(200);
     await p.tap('#b-pause'); const a = await p.g(() => __cinch.sim.t); await p.waitForTimeout(500); ok(a === await p.g(() => __cinch.sim.t), 'pause stops time');
-    await p.tap('#p-go'); await p.waitForTimeout(300); ok(a < await p.g(() => __cinch.sim.t), 'resume');
+    await p.tap('#p-go'); await p.waitForTimeout(500); ok(a === await p.g(() => __cinch.sim.t), 'resume counts down first'); await p.waitForTimeout(1700); ok(a < await p.g(() => __cinch.sim.t), 'resume');
     ok(await until(p, () => __cinch.sim.pikes.length > 0 && Math.abs(__cinch.sim.pikes[0].x - 195) < 190, 15000), 'pike arrives');
     let b = await p.best(80); await p.circle(b.x, b.y, 80); ok(await until(p, () => __cinch.sim.ropes === 2, 12000), 'pike bites a rope held too long'); await p.touch('touchEnd', []);
     await p.waitForTimeout(400); ok(await p.g(() => __cinch.sim.score === 0), 'snapped loop pays nothing');
@@ -56,18 +57,18 @@ const T = {
     await p.g(() => { const s = __cinch.sim; s.pikes[0].x = 195; s.pikes[0].y = 320; }); await p.circle(195, 320, 120); await p.waitForTimeout(60); ok(await p.g(() => __cinch.sim.ropes === 1), 'looping a pike snaps the rope'); await p.touch('touchEnd', []);
     // last rope: offer, ad, continue, then final
     await p.g(() => { const s = __cinch.sim; s.score = 1234; s.pikes[0].x = 195; s.pikes[0].y = 320; }); await p.waitForTimeout(300); await p.circle(195, 320, 120); await p.touch('touchEnd', []);
-    ok(await until(p, () => __cinch.mode === 'offer'), 'continue offer appears'); await p.tap('#r-yes'); await p.waitForTimeout(200); await p.shot('ad'); await p.waitForSelector('#ad-ok', { timeout: 6000 }); await p.tap('#ad-ok'); await p.waitForTimeout(200);
+    ok(await until(p, () => __cinch.mode === 'offer'), 'continue offer appears'); const c0 = await p.g(() => __cinch.S.coins); ok(!(await p.$('#r-ad')), 'no ad offer without an ad provider'); await p.tap('#r-yes'); await p.waitForTimeout(200); ok(c0 - await p.g(() => __cinch.S.coins) === 100, 'continue costs 100 earned coins'); 
     ok(await p.g(() => __cinch.mode === 'play' && __cinch.sim.ropes === 1 && __cinch.sim.score === 1234), 'continue keeps score');
     await p.g(() => { const s = __cinch.sim; s.pikes[0].x = 195; s.pikes[0].y = 320; }); await p.circle(195, 320, 120); await p.touch('touchEnd', []);
     ok(await until(p, () => __cinch.mode === 'over'), 'only one continue per run'); await p.end('pike');
   },
   async results() {
-    const p = await open({ save: base({ best: 10 }) }); await p.tap('#b-play'); await p.g(() => { __cinch.sim.left = 6; __cinch.sim.pikeN = 4; }); const b = await p.best(110); await p.circle(b.x, b.y, 110); await p.waitForTimeout(700); await p.touch('touchEnd', []);
+    const p = await open({ save: base({ best: 10 }), ads: 'ok' }); await p.tap('#b-play'); await p.g(() => { __cinch.sim.left = 6; __cinch.sim.pikeN = 4; }); const b = await p.best(110); await p.circle(b.x, b.y, 110); await p.waitForTimeout(700); await p.touch('touchEnd', []);
     ok(await until(p, () => __cinch.mode === 'over', 20000), 'time ends the run'); const s = await p.g(() => ({ s: __cinch.sim.score, c: __cinch.S.coins, r: __cinch.run.coins, b: __cinch.S.best, h: document.getElementById('hud').hidden }));
     ok(s.s > 0 && s.b === s.s && s.h, 'best score saved', s); ok((await txt(p, '#o-title')) === 'New best!', 'title', await txt(p, '#o-title')); ok((await p.getAttribute('#poster', 'src')).length > 3000, 'poster drawn');
-    await p.tap('#b-double'); await p.waitForSelector('#ad-ok', { timeout: 6000 }); await p.tap('#ad-ok'); await p.waitForTimeout(100);
+    await p.tap('#b-double'); await p.waitForTimeout(400);
     ok(await p.g(() => __cinch.S.coins) === s.c + s.r, 'double coins pays once', s); ok(await p.isDisabled('#b-double'), 'double coins then locks');
-    await p.tap('#b-share'); await p.waitForTimeout(200); const seen = (await txt(p, '#b-share')) + ((await p.isVisible('#modal')) ? await txt(p, '#m-b') : ''); ok(/Copied|Friend code/.test(seen), 'share gives feedback', seen);
+    await p.tap('#b-share'); await p.waitForTimeout(200); const seen = (await txt(p, '#toast')) + ((await p.isVisible('#modal')) ? await txt(p, '#m-b') : ''); ok(/Copied|Friend code/.test(seen), 'share gives feedback', seen);
     if (await p.isVisible('#modal')) await p.tap('#m-x'); await p.tap('#b-again'); ok(await p.g(() => __cinch.mode === 'play' && __cinch.sim.score === 0 && __cinch.sim.ropes === 3), 'play again resets');
     await p.tap('#b-pause'); await p.tap('#p-end'); ok(await p.g(() => __cinch.mode === 'over'), 'end run from pause'); await p.tap('#b-home'); ok(await p.isVisible('#home') && await p.g(() => __cinch.mode === 'home'), 'back home');
     await p.end('results');
@@ -81,21 +82,21 @@ const T = {
   async daily() {
     const p = await open({ save: base() }); await p.tap('#b-daily'); ok(await p.g(() => !!__cinch.run.daily && __cinch.mode === 'play'), 'daily starts');
     await p.g(() => { __cinch.sim.left = 6; __cinch.sim.pikeN = 4; }); const b = await p.best(110); await p.circle(b.x, b.y, 110); await p.waitForTimeout(300); await p.touch('touchEnd', []); await until(p, () => __cinch.mode === 'over', 20000);
-    ok(await p.g(() => __cinch.S.daily.days === 1 && __cinch.S.daily.score > 0 && !!__cinch.S.feats.daily), 'daily saved'); ok((await txt(p, '#o-coins')).includes('+40 daily'), 'daily reward');
-    await p.reload(); await p.waitForTimeout(200); ok(await p.isDisabled('#b-daily'), 'one daily try, even after reload', await p.g(() => [localStorage['cinch.v1'], sessionStorage.x])); await p.end('daily');
-    const q = await open({ save: base() }); await q.tap('#b-daily'); await q.reload(); await q.waitForTimeout(200); ok(await q.isDisabled('#b-daily'), 'quitting mid-daily uses the try'); await q.end('daily2');
+    ok(await p.g(() => __cinch.S.daily.days === 1 && __cinch.S.daily.score > 0 && !!__cinch.S.feats.daily), 'daily saved'); ok(/\+\d+ daily/.test(await txt(p, '#o-coins')), 'daily reward');
+    await p.reload(); await p.waitForTimeout(200); await p.tap('#b-daily'); await p.waitForTimeout(150); ok(await p.g(() => __cinch.mode === 'home') && /scored/.test(await txt(p, '#d-s')), 'one daily try, even after reload'); await p.end('daily');
+    const q = await open({ save: base() }); await q.tap('#b-daily'); await q.reload(); await q.waitForTimeout(200); await q.tap('#b-daily'); ok(await q.g(() => __cinch.mode === 'home'), 'quitting mid-daily uses the try'); await q.end('daily2');
   },
   async shop() {
     const p = await open({ save: base({ coins: 300, xp: 100 }) }); await p.tap('#b-shop'); await p.tap('[data-rope=kelp]'); ok((await txt(p, '.err')).includes('200 more'), 'cannot overspend'); ok(await p.g(() => __cinch.S.coins === 300), 'no charge on failure');
-    await p.tap('[data-rope=candy]'); ok(await p.g(() => __cinch.S.coins === 50 && __cinch.S.rope === 'candy'), 'buys and equips'); await p.tap('[data-rope=classic]'); await p.tap('[data-rope=candy]'); ok(await p.g(() => __cinch.S.coins === 50), 'owned ropes are free to swap');
+    await p.tap('[data-rope=candy]'); ok(await p.g(() => __cinch.S.coins === 300) && (await txt(p, '[data-rope=candy]')).includes('Buy for'), 'buying asks first'); await p.tap('[data-rope=candy]'); ok(await p.g(() => __cinch.S.coins === 50 && __cinch.S.rope === 'candy'), 'buys and equips'); await p.tap('[data-rope=classic]'); await p.tap('[data-rope=candy]'); ok(await p.g(() => __cinch.S.coins === 50), 'owned ropes are free to swap');
     await p.tap('[data-pond=sunset]'); ok((await txt(p, '.err')).includes('level 5'), 'locked pond'); await p.tap('#m-x'); ok((await txt(p, '#b-coins')) === '50', 'home coins refresh');
-    await p.tap('#b-coins'); ok(await p.isVisible('#modal'), 'coin pill opens shop'); await p.tap('#m-x'); await p.tap('#b-level'); ok((await txt(p, '#m-t')).startsWith('Album'), 'level pill opens album'); await p.tap('#m-x'); await p.tap('#b-album'); ok(await p.locator('.cell').count() === 12, 'album lists 12 fish'); await p.tap('#m-x');
-    await p.tap('#b-set'); for (const s of ['sound', 'music', 'haptics', 'lift']) { await p.tap(`[data-set=${s}]`); } ok(await p.g(() => Object.values(__cinch.S.set).every(v => v === false)), 'switches toggle'); await p.reload(); ok(await p.g(() => !__cinch.S.set.sound && __cinch.S.rope === 'candy'), 'settings and rope persist', await p.g(() => [localStorage['cinch.v1'], sessionStorage.x]));
+    await p.tap('#b-coins'); ok(await p.isVisible('#modal'), 'coin pill opens shop'); await p.tap('#m-x'); await p.tap('#b-level'); ok((await txt(p, '#m-t')) === 'Your records', 'level pill opens records'); await p.tap('#m-x'); await p.tap('#b-goals'); ok(await p.locator('.goal').count() === 3, 'three daily goals'); await p.tap('#m-x'); await p.tap('#b-album'); ok(await p.locator('.cell').count() === 14, 'album lists 14 fish'); await p.tap('#m-x');
+    await p.tap('#b-set'); await p.tap('#s-priv'); ok((await txt(p, '#m-b')).includes('no personal data'), 'privacy screen'); await p.tap('#m-x'); ok((await txt(p, '#m-t')) === 'Settings', 'privacy returns to settings'); for (const s of ['sound', 'music', 'lift']) { await p.tap(`[data-set=${s}]`); } ok(await p.g(() => ['sound', 'music', 'lift'].every(k => __cinch.S.set[k] === false)), 'switches toggle'); await p.reload(); ok(await p.g(() => !__cinch.S.set.sound && __cinch.S.rope === 'candy'), 'settings and rope persist', await p.g(() => [localStorage['cinch.v1'], sessionStorage.x]));
     await p.tap('#b-set'); await p.tap('#s-reset'); ok(await p.g(() => __cinch.S.coins === 50), 'erase asks first'); await p.tap('#s-reset'); ok(await p.g(() => __cinch.S.coins === 0 && !__cinch.S.taught), 'erase works');
     await p.waitForTimeout(100); await p.tap('#b-set'); await p.tap('#s-how'); ok(await p.g(() => __cinch.run.teach), 'replay lesson'); await p.end('shop');
   },
   async fullRun() { // an untouched 75 s+ run, played through the glass by a bot
-    const p = await open({ save: base({ coins: 640, xp: 900, best: 9000, feats: { first: 1, match: 1, gold: 1, eight: 1, combo: 1 } }), dpr: 2 }); await p.waitForTimeout(1300); await p.shot('A-home'); await p.tap('#b-shop'); await p.waitForTimeout(300); await p.shot('A-shop'); await p.tap('#m-x'); await p.tap('#b-album'); await p.waitForTimeout(300); await p.shot('A-album'); await p.tap('#m-x');
+    const p = await open({ save: base({ coins: 640, xp: 900, best: 9000, feats: { first: 1, match: 1, gold: 1, eight: 1, combo: 1, close: 1 }, top: [{ s: 9000, d: '2026-12-24' }, { s: 6120, d: '2026-12-23' }], life: { fish: 212, gold: 6, close: 3, loop: 9 } }), dpr: 2, init: () => { window.__hq = 1; } }); await p.waitForTimeout(1300); await p.shot('A-home'); await p.tap('#b-shop'); await p.waitForTimeout(300); await p.shot('A-shop'); await p.tap('#m-x'); await p.tap('#b-album'); await p.waitForTimeout(300); await p.shot('A-album'); await p.tap('#m-x');
     await p.g(() => { window.ft = []; let l = performance.now(); (function f(n) { ft.push(n - l); l = n; requestAnimationFrame(f); })(l); });
     await p.tap('#b-play'); const t0 = Date.now(); let big = 0, snap = 0, bank = 0;
     while (await p.g(() => __cinch.mode === 'play') && Date.now() - t0 < 150000) {
@@ -111,6 +112,15 @@ const T = {
     }
     await p.waitForTimeout(1500); if (await p.g(() => __cinch.mode === 'offer')) await p.tap('#r-no'); await p.waitForTimeout(1300); ok(await p.g(() => __cinch.mode === 'over'), 'full run reaches results'); await p.shot('A-over');
     const r = await p.g(() => ({ score: __cinch.sim.score, ...__cinch.sim.stats, secs: __cinch.sim.t | 0, loops: __cinch.sim.banks.length, coins: __cinch.run.coins, p95ms: ft.sort((a, b) => a - b)[ft.length * .95 | 0] })); console.log('full run', JSON.stringify(r)); ok(r.score > 1000, 'full run scores'); await p.end('fullRun');
+  },
+  async safety() {
+    let p = await open({ save: base({ coins: 500 }) }); await p.tap('#b-play'); await p.g(() => { __cinch.sim.score = 4000; }); await p.tap('#b-pause'); await p.reload(); await p.waitForTimeout(250);
+    ok(await p.g(() => __cinch.S.best === 4000 && !__cinch.S.pending.on && __cinch.S.coins >= 510), 'a killed run is paid at next launch'); const c = await p.g(() => __cinch.S.coins); await p.reload(); await p.waitForTimeout(200); ok(await p.g(() => __cinch.S.coins) === c, 'and paid only once'); await p.end('killed');
+    p = await open({ save: base() }); await p.tap('#b-play'); await p.g(() => { __cinch.sim.left = .4; __cinch.sim.pikeN = 4; __cinch.sim.score = 500; }); await until(p, () => __cinch.mode === 'over'); ok(!(await p.isVisible('#b-double')), 'no ad button without a provider'); ok(await p.g(() => !!__cinch.S.feats.whole), 'finishing with 3 ropes counts'); await p.end('noads');
+    p = await open({ save: base() }); await p.tap('#b-play'); await p.g(() => { __cinch.sim.score = 500; }); await p.tap('#b-pause'); await p.tap('#p-end'); ok(await p.g(() => !__cinch.S.feats.whole), 'quitting does not count as finishing'); await p.end('quit');
+    p = await open({ save: base(), ads: 'fail' }); await p.tap('#b-play'); await p.g(() => { __cinch.sim.left = .4; __cinch.sim.pikeN = 4; __cinch.sim.score = 9000; }); await until(p, () => __cinch.mode === 'over'); const k = await p.g(() => __cinch.S.coins); await p.tap('#b-double'); await p.waitForTimeout(300); ok(await p.g(() => __cinch.S.coins) === k, 'an unfinished ad pays nothing'); await p.end('adfail');
+    p = await open(); await p.tap('#b-daily'); ok(await p.isVisible('#l-go') && await p.g(() => __cinch.S.daily.date === ''), 'new players learn before the daily'); await p.tap('#l-go'); ok(await p.g(() => __cinch.run.teach), 'lesson starts'); await p.end('lesson');
+    p = await open({ save: base(), init: () => { const f = HTMLCanvasElement.prototype.getContext; HTMLCanvasElement.prototype.getContext = function (t, o) { return t === 'webgl' ? null : f.call(this, t, o); }; } }); await p.tap('#b-play'); await p.waitForTimeout(400); ok(await p.g(() => !Water.ok && __cinch.sim.t > .1), 'plays without WebGL'); await p.shot('nogl'); await p.end('nogl');
   },
   async badSaves() {
     for (const s of ['{{{', 'null', '{"v":1,"coins":"lots","ropes":{},"feats":null,"rope":"nope","pond":"x","xp":-5}']) { const p = await open({ save: s }); ok(await p.isVisible('#b-play'), 'boots with bad save ' + s); await p.tap('#b-play'); await p.waitForTimeout(200); await p.end('bad ' + s); }
@@ -128,9 +138,10 @@ const T = {
 (async () => {
   // determinism: identical inputs give identical runs
   const go = () => { const s = new Sim({ seed: 42 }); for (let i = 0; i < 5200; i++) { const c = i % 200; if (c === 0) s.down(300, 300); if (c < 90) s.move(195 + Math.cos(c * .08) * 105, 300 + Math.sin(c * .08) * 105); if (c === 150) s.up(); s.step(); } return JSON.stringify([s.score, s.t, s.fish, s.pikes]); };
-  ok(go() === go(), 'simulation is deterministic'); for (let i = 0; i < 500; i++) { const a = i * 3359 % Code.seedMax, b = i * 977, r = Code.read(Code.make(a, b)); if (!r || r.seed !== a || r.score !== b) { ok(false, 'code round trip', [a, b]); break; } } ok(Code.read('') === null, 'empty code');
+  ok(go() === go(), 'simulation is deterministic');
+  { const s = new Sim({ seed: 5 }); s.lock(Array.from({ length: 40 }, (_, i) => ({ x: 195 + Math.cos(i * .157) * 60, y: 320 + Math.sin(i * .157) * 60 }))); s.pikeN = 1; s.spawnPike(); ok(s.pikes[0].st === 'aim', 'a pike arriving mid-hold telegraphs'); } for (let i = 0; i < 500; i++) { const a = i * 3359 % Code.seedMax, b = i * 977, r = Code.read(Code.make(a, b)); if (!r || r.seed !== a || r.score !== b) { ok(false, 'code round trip', [a, b]); break; } } ok(Code.read('') === null, 'empty code');
   await new Promise(r => srv.listen(0, '127.0.0.1', r)); URL = `http://127.0.0.1:${srv.address().port}/`;
-  browser = await chromium.launch(); const only = process.argv[3];
+  browser = await chromium.launch({ args: ['--enable-unsafe-swiftshader'] }); const only = process.argv[3];
   await Promise.all(Object.entries(T).filter(([n]) => !only || n === only).map(([n, f]) => f().catch(e => ok(false, n + ' crashed', e.message.split('\n').slice(0, 3)))));
   await browser.close(); srv.close(); console.log(`${pass} passed, ${fail} failed`); process.exit(fail ? 1 : 0);
 })();

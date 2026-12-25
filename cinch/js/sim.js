@@ -3,11 +3,26 @@
 (function (root) {
   'use strict';
   const W = 390, H = 640, DT = 1 / 60;
-  const T = {
+  const base = {
     time: 75, ropes: 3, maxLen: 900, minArea: 1800, snapDist: 13,
     fish: 18, frenzyFish: 26, frenzyAt: 10, comboTime: 6, comboMax: 5,
-    bonusAt: 6, bonusSec: 3, bonusCap: 45,
-    pikeAt: [7, 26, 46, 64], pikeAim: 0.75, pikeStagger: 0.55, closeCall: 46
+    bonusAt: 6, bonusSec: 3, bonusCap: 24,
+    pikeAt: [9, 27, 45, 62], pikeAim: 0.75, pikeStagger: 0.55, closeCall: 46, closeMul: 1.5, goldEvery: 13, goldMax: 1, lessonCap: 4
+  };
+
+  // every pike has a temper: how long it telegraphs, how it accelerates, how fast it cruises
+  const TEMPER = [
+    { id: 'hunter', aim: .8, from: 78, acc: 70, cap: 290, roam: 42 },
+    { id: 'darter', aim: 1.15, from: 55, acc: 105, cap: 290, roam: 52 },
+    { id: 'lurker', aim: .5, from: 60, acc: 42, cap: 190, roam: 24 },
+    { id: 'hunter', aim: .8, from: 78, acc: 70, cap: 290, roam: 42 }
+  ];
+  // one rule change per daily pond; names are shown to the player
+  const TWISTS = {
+    gold: { name: 'Gold rush', note: 'Golden koi everywhere', goldEvery: 4, goldMax: 3 },
+    hungry: { name: 'Hungry pike', note: 'Pike come early. Close calls pay x2', pikeAt: [3, 14, 28, 44], closeMul: 2 },
+    long: { name: 'Long rope', note: 'Draw much bigger loops', maxLen: 1300 },
+    shoal: { name: 'Big shoal', note: 'The pond is packed', fish: 27, frenzyFish: 34 }
   };
 
   function rng32(a) {
@@ -73,12 +88,13 @@
       this.seed = o.seed >>> 0;
       this.r = rng32(this.seed);
       this.tutorial = !!o.tutorial;
+      const T = this.T = Object.assign({}, base, TWISTS[o.twist] || {});
       this.t = 0; this.left = T.time; this.bonus = 0;
       this.score = 0; this.combo = 1; this.comboT = 0; this.ropes = T.ropes;
       this.fish = []; this.pikes = []; this.rope = []; this.loop = null;
       this.state = 'idle'; this.over = false; this.frenzy = false;
-      this.events = []; this.nextId = 1; this.spawnT = 0; this.goldT = 11 + this.r() * 5; this.pikeN = 0;
-      this.calm = 0; this.banks = []; this.stats = { fish: 0, best: 0, gold: 0, close: 0, match: 0, snaps: 0, maxCombo: 1 };
+      this.events = []; this.nextId = 1; this.spawnT = 0; this.goldT = T.goldEvery * (.85 + this.r() * .38); this.pikeN = 0;
+      this.calm = 0; this.banks = []; this.stats = { fish: 0, best: 0, gold: 0, big: 0, pike: 0, close: 0, match: 0, snaps: 0, maxCombo: 1 };
       this.anch = [0, 1, 2, 3].map(() => ({ a: this.r() * 6.28, b: this.r() * 6.28, u: 0.16 + this.r() * 0.14, v: 0.13 + this.r() * 0.13 }));
       for (let i = 0; i < T.fish; i++) this.spawn(true);
     }
@@ -100,7 +116,8 @@
     }
     spawnPike() {
       const r = this.r, left = r() < .5;
-      this.pikes.push({ x: left ? -50 : W + 50, y: 80 + r() * (H - 160), a: left ? 0 : Math.PI, w: r() * 6.28, st: 'roam', tm: 0, v: 40, tx: 0, ty: 0 });
+      this.pikes.push({ x: left ? -50 : W + 50, y: 80 + r() * (H - 160), a: left ? 0 : Math.PI, w: r() * 6.28, st: 'roam', tm: 0, v: 40, tx: 0, ty: 0, daze: 0, gone: 0, kind: TEMPER[(this.pikeN - 1) % 4] });
+      if (this.state === 'held') { const k = this.pikes[this.pikes.length - 1]; k.st = 'aim'; k.tm = k.kind.aim; } // late arrivals telegraph too
       this.emit('pike', { left });
     }
 
@@ -122,55 +139,61 @@
     add(p) {
       const R = this.rope, last = R[R.length - 1];
       R.push(p);
-      if (R.length * 7 > T.maxLen) R.shift();
+      if (R.length * 7 > this.T.maxLen) R.shift();
       for (let i = 0; i < R.length - 9; i++) {
-        const hit = segHit(last, p, R[i], R[i + 1]) || (R.length - i > 26 && Math.hypot(R[i].x - p.x, R[i].y - p.y) < T.snapDist ? { x: R[i].x, y: R[i].y } : null);
+        const hit = segHit(last, p, R[i], R[i + 1]) || (R.length - i > 26 && Math.hypot(R[i].x - p.x, R[i].y - p.y) < this.T.snapDist ? { x: R[i].x, y: R[i].y } : null);
         if (!hit) continue;
         const poly = [hit].concat(R.slice(i + 1, -1)).map(q => ({ x: q.x, y: q.y }));
-        if (area(poly) < T.minArea) continue;
+        if (area(poly) < this.T.minArea) continue;
         this.lock(poly); return;
       }
     }
     lock(poly) {
       this.loop = { p: poly, c: centroid(poly), t: 0, n: 0 };
       this.state = 'held'; this.rope = [];
-      for (const k of this.pikes) if (inside(poly, k.x, k.y)) { this.snap(k, 'inside'); return; }
+      for (const k of this.pikes) if (inside(poly, k.x, k.y) && !(k.gone > 0) && !(k.daze > 0)) { this.snap(k, 'inside'); return; }
       for (const f of this.fish) if (inside(poly, f.x, f.y)) f.on = true;
-      this.count();
-      this.pikes.forEach((k, i) => { k.st = 'aim'; k.tm = T.pikeAim + i * T.pikeStagger; });
+      this.loop.pk = this.pikes.filter(k => k.daze > 0 && inside(poly, k.x, k.y)); // a dazed pike can be roped
+      this.count(); this.loop.n0 = this.loop.n;
+      this.pikes.forEach((k, i) => { k.st = 'aim'; k.tm = k.kind.aim + i * this.T.pikeStagger; });
       this.emit('lock', { n: this.loop.n });
     }
-    count() { this.loop.n = this.fish.reduce((s, f) => s + (f.on ? (f.gold ? 3 : 1) : 0), 0); }
+    count() { this.loop.n = this.fish.reduce((s, f) => s + (f.on ? (f.gold ? 3 : 1) : 0), 0) + this.loop.pk.length * 3; }
     up() {
-      if (this.state === 'draw') { this.state = 'idle'; this.rope = []; this.emit('drop'); }
+      if (this.state === 'draw') { const p = this.rope; this.state = 'idle'; this.rope = []; this.emit('drop', { p }); }
       else if (this.state === 'held') this.bank();
     }
+    worth(n) { return n * n * 10 * this.combo * (this.frenzy ? 2 : 1); }
+    danger() { const L = this.loop; return L ? Math.min(999, ...this.pikes.filter(k => k.st === 'charge').map(k => nearPath(L.p, k.x, k.y, true).d)) : 999; }
+    preview() { const c = this.fish.filter(f => f.on), m = this.mult(c); return { n: this.loop.n, same: m.same, close: m.close, pts: Math.round(this.worth(this.loop.n) * (m.same ? 2 : 1) * (m.close ? this.T.closeMul : 1)) }; }
     mult(caught) {
-      const same = caught.length >= 3 && caught.every(f => f.k === caught[0].k);
-      const L = this.loop, close = this.pikes.some(k => k.st === 'charge' && nearPath(L.p, k.x, k.y, true).d < T.closeCall);
+      const same = caught.length >= 3 && !this.loop.pk.length && caught.every(f => f.k === caught[0].k);
+      const close = this.danger() < this.T.closeCall;
       return { same, close };
     }
     bank() {
       const L = this.loop, c = this.fish.filter(f => f.on), n = L.n;
-      const { same, close } = this.mult(c);
+      const { same, close } = this.mult(c), nerve = n - L.n0 >= 2, bold = close ? this.pikes.filter(k => k.st === 'charge' && nearPath(L.p, k.x, k.y, true).d < this.T.closeCall) : [];
       this.release();
+      for (const k of bold) k.daze = 2.6; // it overshoots and is stunned: loop it for a bonus
+      for (const k of L.pk) { k.daze = 0; k.gone = 9; k.x = -80; k.y = H / 2; }
       if (!n) { this.combo = 1; this.comboT = 0; this.emit('empty', { c: L.c, p: L.p }); return; }
-      const pts = Math.round(n * n * 10 * this.combo * (same ? 2 : 1) * (close ? 1.5 : 1) * (this.frenzy ? 2 : 1));
+      const pts = Math.round(this.worth(n) * (same ? 2 : 1) * (close ? this.T.closeMul : 1));
       this.score += pts;
       const gold = c.filter(f => f.gold).length, S = this.stats, used = this.combo;
-      S.fish += c.length; S.gold += gold; S.best = Math.max(S.best, n); if (close) S.close++; if (same) S.match++;
-      if (n >= 3) this.combo = Math.min(T.comboMax, this.combo + 1);
+      S.fish += c.length; S.gold += gold; S.pike += L.pk.length; S.best = Math.max(S.best, n); if (n >= 8) S.big++; if (close) S.close++; if (same) S.match++;
+      if (n >= 3 && nerve) this.combo = Math.min(this.T.comboMax, this.combo + 1);
       S.maxCombo = Math.max(S.maxCombo, this.combo);
-      this.comboT = T.comboTime;
+      this.comboT = this.T.comboTime;
       let sec = 0;
-      if (n >= T.bonusAt && !this.frenzy && this.bonus < T.bonusCap) { sec = T.bonusSec; this.left += sec; this.bonus += sec; }
+      if (n >= this.T.bonusAt && !this.frenzy && this.bonus < this.T.bonusCap) { sec = this.T.bonusSec; this.left += sec; this.bonus += sec; }
       this.fish = this.fish.filter(f => !f.on);
-      this.banks.push({ n, p: L.p, k: c[0].k, same });
+      this.banks.push({ n, p: L.p, k: c.length ? c[0].k : 4, ks: c.map(f => f.k), same });
       this.tutorial = false;
-      this.emit('bank', { n, pts, same, close, sec, gold, combo: used, next: this.combo, c: L.c, p: L.p, fish: c });
+      this.emit('bank', { nerve, pike: L.pk.length, dazed: bold.length, n, pts, same, close, sec, gold, combo: used, next: this.combo, c: L.c, p: L.p, fish: c });
     }
     snap(k, why) {
-      const L = this.loop, lost = L ? L.n * L.n * 10 * this.combo : 0, p = L ? L.p : this.rope.slice();
+      const L = this.loop, lost = L ? this.worth(L.n) : 0, p = L ? L.p : this.rope.slice();
       this.ropes--; this.stats.snaps++; this.calm = this.t + 1.4; // no chain bites: pikes back off for a moment
     k.w = Math.atan2(k.y - H / 2, k.x - W / 2); this.combo = 1; this.comboT = 0;
       this.banks.push({ n: 0, p, k: -1 });
@@ -181,10 +204,10 @@
     }
     release() {
       this.loop = null; this.rope = []; this.state = 'idle';
-      for (const k of this.pikes) { k.st = 'roam'; k.tm = 0; }
+      for (const k of this.pikes) { if (!(k.daze > 0)) k.st = 'roam'; k.tm = 0; }
     }
     revive() {
-      this.ropes = 1; this.over = false; this.left = Math.max(this.left, 15);
+      this.ropes = 1; this.over = false; this.left = Math.max(this.left, this.frenzy ? 10 : 15);
       this.state = 'idle'; this.pikes.forEach((k, i) => { k.x = i % 2 ? -40 : W + 40; });
     }
 
@@ -196,18 +219,19 @@
         this.left -= DT;
         if (this.state !== 'held' && this.comboT > 0 && (this.comboT -= DT) <= 0) { this.combo = 1; this.emit('comboEnd'); }
       }
-      if (!this.frenzy && this.left <= T.frenzyAt) { this.frenzy = true; this.emit('frenzy'); }
-      const played = T.time + this.bonus - this.left;
-      if (this.pikeN < T.pikeAt.length && played >= T.pikeAt[this.pikeN]) { this.pikeN++; this.spawnPike(); }
+      if (!this.frenzy && this.left <= this.T.frenzyAt) { this.frenzy = true; this.emit('frenzy'); }
+      const played = this.T.time + this.bonus - this.left;
+      if (this.pikeN < this.T.pikeAt.length && played >= this.T.pikeAt[this.pikeN]) { this.pikeN++; this.spawnPike(); }
 
-      const want = this.frenzy ? T.frenzyFish : T.fish, free = this.fish.length;
+      const want = this.frenzy ? this.T.frenzyFish : this.T.fish, free = this.fish.length;
       if (free < want && (this.spawnT -= DT) <= 0) { this.spawn(); this.spawnT = this.frenzy ? .12 : .24; }
-      if (!this.tutorial && (this.goldT -= DT) <= 0) { this.goldT = 13 + this.r() * 6; if (!this.fish.some(f => f.gold)) { this.spawn(false, true); this.emit('gold'); } }
+      if (!this.tutorial && (this.goldT -= DT) <= 0) { this.goldT = this.T.goldEvery * (1 + this.r() * .46); if (this.fish.filter(f => f.gold).length < this.T.goldMax) { this.spawn(false, true); this.emit('gold'); } }
 
       const L = this.state === 'held' ? this.loop : null;
       if (L) L.t += DT;
-      const reach = L ? 120 + Math.min(L.t, 4) * 32 : 0;
-      for (const f of this.fish) this.fishStep(f, L, reach);
+      const full = L && this.tutorial && L.n >= L.n0 + this.T.lessonCap; // the lesson has no pike, so it caps the haul
+      const reach = L && !full ? 120 + Math.min(L.t, 4) * 32 : 0;
+      for (const f of this.fish) this.fishStep(f, L, reach, full);
       for (const k of this.pikes) { this.pikeStep(k, L, played); if (this.over || (L && this.state !== 'held')) break; }
 
       if (this.left <= 0 && !this.over) {
@@ -216,16 +240,21 @@
         this.left = 0; this.over = true; this.rope = []; this.state = 'idle'; this.emit('over', { why: 'time' });
       }
     }
-    fishStep(f, L, reach) {
+    fishStep(f, L, reach, full) {
       const an = this.anchor(f.home);
       let dx = an.x - f.x, dy = an.y - f.y, d = Math.hypot(dx, dy) || 1, sp = f.sp, tr = 2.4;
+      const pull = f.home === 1 ? 1.5 : f.home === 2 ? .6 : 1; // suns shoal tightly, whites roam
       const wa = f.w + this.t * f.ws;
-      let vx = dx / d * Math.min(1, d / 120) + Math.cos(wa) * .8, vy = dy / d * Math.min(1, d / 120) + Math.sin(wa * 1.3) * .8;
+      let vx = dx / d * Math.min(1, d / 120) * pull + Math.cos(wa) * .8, vy = dy / d * Math.min(1, d / 120) * pull + Math.sin(wa * 1.3) * .8;
+      if (f.home === 3 && this.state === 'draw' && this.rope.length > 6) { // pinks are skittish: they dart from the moving rope end
+        const q = this.rope[this.rope.length - 1], ex = f.x - q.x, ey = f.y - q.y, e = Math.hypot(ex, ey) || 1;
+        if (e < 58) { vx += ex / e * 2.4; vy += ey / e * 2.4; sp = 88; tr = 6; }
+      }
       if (f.x < 26) vx += 1.6; if (f.x > W - 26) vx -= 1.6; if (f.y < 26) vy += 1.6; if (f.y > H - 26) vy -= 1.6;
       if (L) {
         const cx = L.c.x - f.x, cy = L.c.y - f.y, cd = Math.hypot(cx, cy) || 1;
         if (f.on) { if (cd > 22) { vx += cx / cd * 1.1; vy += cy / cd * 1.1; } sp *= .9; tr = 4; }
-        else if (cd < reach && !f.gold) { vx = cx / cd; vy = cy / cd; sp = 74; tr = 5; }
+        else if (cd < reach * (f.home === 2 ? 1.25 : 1) && !f.gold) { vx = cx / cd; vy = cy / cd; sp = 74; tr = 5; }
       }
       f.a += clamp(angDiff(f.a, Math.atan2(vy, vx)), -tr * DT, tr * DT);
       f.v += (sp - f.v) * .08;
@@ -234,16 +263,20 @@
         const isIn = inside(L.p, nx, ny);
         if (f.on && !isIn) { f.a += .22; return; }         // the rope holds them in
         f.x = nx; f.y = ny;
+        if (!f.on && isIn && full) { f.a += .3; return; }
         if (!f.on && isIn) { f.on = true; this.count(); this.emit('join', { n: L.n, x: f.x, y: f.y }); }
       } else { f.x = nx; f.y = ny; }
     }
     pikeStep(k, L, played) {
-      let vx, vy, sp = 42, tr = 1.6;
+      if (k.gone > 0) { if ((k.gone -= DT) <= 0) { k.x = -45; k.st = 'roam'; } return; }
+      if (k.daze > 0) { k.daze -= DT; k.a += .9 * DT; k.v = 6; k.st = 'daze'; if (k.daze <= 0) { k.st = L ? 'aim' : 'roam'; k.tm = k.kind.aim; } return; }
+      const K = k.kind; let vx, vy, sp = K.roam, tr = 1.6;
       if (L) {
         const n = nearPath(L.p, k.x, k.y, true); k.tx = n.x; k.ty = n.y;
         vx = n.x - k.x; vy = n.y - k.y; tr = 7;
+        if (k.st === 'roam') { k.st = 'aim'; k.tm = K.aim; }
         if (k.st === 'aim') { sp = 8; if ((k.tm -= DT) <= 0) { k.st = 'charge'; this.emit('charge', { x: k.x, y: k.y }); } }
-        else sp = Math.min(290, Math.max(k.v, 78 + played * .7) + (70 + played * .7) * DT);
+        else sp = Math.min(K.cap, Math.max(k.v, K.from + played * .7) + (K.acc + played * .7) * DT);
         if (n.d < 9) { this.snap(k, 'bite'); return; }
       } else {
         k.w += DT * .7;
@@ -270,6 +303,6 @@
       return { seed: parseInt(c.slice(0, 4), 36), score: parseInt(c.slice(4, -1), 36) };
     }
   };
-  root.Cinch = { Sim, T, W, H, DT, rng32, hash, Code, inside, nearPath, area };
+  root.Cinch = { Sim, T: base, TWISTS, W, H, DT, rng32, hash, Code, inside, nearPath, area };
   if (typeof module !== 'undefined') module.exports = root.Cinch;
 })(typeof window !== 'undefined' ? window : globalThis);
