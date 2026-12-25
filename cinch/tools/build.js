@@ -1,0 +1,11 @@
+// Production web bundle: copies only shipped files into www/ and refuses to build if test hooks or stand-ins leak in.
+const fs = require('fs'), path = require('path'), root = path.resolve(__dirname, '..'), out = path.join(root, 'www');
+fs.rmSync(out, { recursive: true, force: true }); fs.mkdirSync(out);
+for (const f of ['index.html', 'css', 'js', 'fonts']) fs.cpSync(path.join(root, f), path.join(out, f), { recursive: true });
+const app = path.join(out, 'js/app.js'), src = fs.readFileSync(app, 'utf8'), clean = src.split('\n').filter(l => !l.includes('window.__cinch')).join('\n').replace('!window.__hq && ', '');
+fs.writeFileSync(app, clean);
+const all = ['index.html', 'js/app.js', 'js/native.js', 'js/sim.js', 'js/art.js', 'js/water.js', 'js/audio.js'].map(f => fs.readFileSync(path.join(out, f), 'utf8')).join('\n');
+for (const bad of ['__cinch', '__hq', 'test ad', 'Test ad', 'prototype.', 'https://', 'http://']) if (all.replace(/HTMLCanvasElement\.prototype\./g, '').includes(bad)) { console.error('Build stopped: found "' + bad + '"'); process.exit(1); }
+for (const f of fs.readdirSync(path.join(out, 'js'))) new (require('vm').Script)(fs.readFileSync(path.join(out, 'js', f), 'utf8'), { filename: f });
+const size = d => fs.readdirSync(d, { withFileTypes: true }).reduce((s, e) => s + (e.isDirectory() ? size(path.join(d, e.name)) : fs.statSync(path.join(d, e.name)).size), 0);
+console.log(`Built www/ (${Math.round(size(out) / 1024)} KB)`);

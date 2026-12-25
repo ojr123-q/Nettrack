@@ -1,0 +1,29 @@
+{
+  "name": "cinch-game",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Cinch: loop the fish, hold your nerve, let go.",
+  "scripts": {
+    "build": "node tools/build.js",
+    "test": "node test/e2e.js",
+    "balance": "node test/bot.js",
+    "art": "node tools/store-art.js",
+    "sync": "npm run build && cap sync",
+    "ios": "npm run sync && cap open ios",
+    "android": "npm run sync && cap open android"
+  },
+  "dependencies": {
+    "@capacitor/android": "^9.2.1",
+    "@capacitor/app": "^9.0.3",
+    "@capacitor/core": "^9.2.1",
+    "@capacitor/haptics": "^9.0.0",
+    "@capacitor/ios": "^9.2.1",
+    "@capacitor/preferences": "^9.0.3",
+    "@capacitor/share": "^9.0.3",
+    "@capacitor/splash-screen": "^9.0.3"
+  },
+  "devDependencies": {
+    "@capacitor/assets": "^4.0.0",
+    "@capacitor/cli": "^8.7.2"
+  }
+}

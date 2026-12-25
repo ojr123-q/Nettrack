@@ -195,7 +195,7 @@
       return { f, s, k: pet ? pet.k : A.KINDS[f.k], p: A.chain(f.id, x, y, f.a, A.koiLen(s), f.ph, (3.4 + f.v * .035) * s) };
     });
     for (const q of at) A.shadow(g, q.p, q.s);
-    for (const q of at) { if (q.f.gold) { g.fillStyle = 'rgba(255,230,120,.22)'; A.ell(g, q.f.x, q.f.y, 27 + Math.sin(clock * 6) * 3, 27 + Math.sin(clock * 6) * 3); } A.koi(g, q.p, q.s, q.k, q.f.ph, ink); }
+    for (const q of at) { if (q.f.gold) { g.fillStyle = 'rgba(255,226,120,.055)'; for (let i = 1; i < 8; i++) A.ell(g, q.f.x, q.f.y, i * 5.5, i * 5.5); for (let i = 0; i < 4; i++) { const a = clock * 1.3 + i * 1.7, l = Math.max(0, Math.sin(clock * 5 + i * 2)); g.fillStyle = `rgba(255,250,210,${l})`; A.ell(g, q.f.x + Math.cos(a) * 22, q.f.y + Math.sin(a * 1.3) * 18, 1.9 * l, 1.9 * l); } } A.koi(g, q.p, q.s, q.k, q.f.ph, ink); }
   }
   function text(s, x, y, z, c, a) {
     g.save(); g.globalAlpha = a; g.font = `${z}px Titan, Nunito, sans-serif`; g.textAlign = 'center'; g.textBaseline = 'middle'; g.lineJoin = 'round';
@@ -250,7 +250,7 @@
       let a = 1e9, b = -1e9; for (const o of L.p) { a = Math.min(a, o.y); b = Math.max(b, o.y); }
       const y = a > 78 ? a - 52 : b < H - 80 ? b + 44 : L.c.y, x = clamp(L.c.x, 80, W - 80), z = (44 + Math.min(22, L.n * 2)) * (1 + bump * .28);
       text(String(L.n), x, y, z, heat > .5 ? '#ff8a72' : A.MILK, 1); text('+' + fmt(V.pts), x, y + 33, 20, A.SUN, 1);
-      if (V.close || V.same) text(V.close ? `Nerve x${sim.T.closeMul}` : 'One colour x2', L.c.x, L.c.y, 25 + Math.sin(clock * 18) * 2, V.close ? A.CORAL : A.MILK, 1);
+      if (V.close || V.same) text(V.close ? `Nerve x${sim.T.closeMul}` : 'One colour x2', clamp(L.c.x, 110, W - 110), a > 78 && b < H - 30 ? b + 24 : L.c.y, 25 + Math.sin(clock * 18) * 2, V.close ? A.CORAL : A.MILK, 1);
     }
     if (mode === 'play' && run.teach && sim.state === 'idle') ghost();
     for (const t of texts) if (t.t > 0) { const q = t.t / t.d, pop = q < .12 ? .5 + q / .12 * .6 : 1.1 - Math.min(.1, q - .12); text(t.s, t.x, t.y - q * 34, t.z * pop, t.c, q > .7 ? (1 - q) / .3 : 1); }

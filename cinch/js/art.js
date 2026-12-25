@@ -109,6 +109,7 @@
       g.strokeStyle = '#223a31'; g.lineWidth = 5 * s; for (const k of [1, -1]) { const b = bite * .55 * k; g.beginPath(); g.moveTo(o.x, o.y); g.lineTo(o.x + (d.x * Math.cos(b) - d.y * Math.sin(b)) * ln, o.y + (d.x * Math.sin(b) + d.y * Math.cos(b)) * ln); g.stroke(); }
       g.strokeStyle = '#fff'; g.lineWidth = 1.6; for (const k of [1, -1]) for (let i = 1; i < 4; i++) { const b = bite * .5 * k, x = o.x + (d.x * Math.cos(b) - d.y * Math.sin(b)) * ln * i / 3.4, y = o.y + (d.x * Math.sin(b) + d.y * Math.cos(b)) * ln * i / 3.4; g.beginPath(); g.moveTo(x, y); g.lineTo(x + d.y * 4 * k, y - d.x * 4 * k); g.stroke(); }
     }
+    hull(g, p, n, PIKE, s, 2.2); g.fillStyle = hot ? 'rgba(255,190,150,.9)' : 'rgba(200,222,235,.62)'; g.fill(); // pale rim: readable on every pond
     hull(g, p, n, PIKE, s); g.fillStyle = '#2c4a3c'; g.fill(); g.save(); g.clip();
     g.fillStyle = hot ? '#f0735a' : '#8fb27a'; for (let i = 2; i < N; i++) for (const d of [1, -1]) { const m = p[i], z = n[i]; ell(g, m.x - z.y * 7.5 * d * s, m.y + z.x * 7.5 * d * s, 2.2 * s, 4.6 * s, Math.atan2(z.y, z.x)); }
     const along = (ox, oy) => { g.beginPath(); g.moveTo(p[0].x + ox, p[0].y + oy); for (let i = 1; i < N; i++) g.lineTo(p[i].x + ox, p[i].y + oy); g.stroke(); };

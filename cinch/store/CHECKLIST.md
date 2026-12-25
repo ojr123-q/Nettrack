@@ -1,0 +1,29 @@
+# Release checklist
+## Done in this repository
+- [x] iOS and Android projects generated with Capacitor 8 (`ios/`, `android/`; Android target SDK 36)
+- [x] Icons and splash for both platforms, 1024 px icon, portrait lock
+- [x] Store screenshots from the real game: 1290x2796 iPhone, Android phone (`store/screenshots`). The scenes are staged
+- [x] Apple privacy manifest, export-compliance flag, privacy text in the app, hostable policy (`store/privacy.html`)
+- [x] Production build that fails if test hooks or stand-ins are present (`npm run build`)
+- [x] No adverts or purchases in version 1.0. Offers stay hidden unless a real provider is plugged in
+
+## Only the owner can do
+- [ ] Choose the real app ID. `com.example.cinch` is a placeholder and Google rejects it. Change `capacitor.config.json`, the Android `applicationId`, `namespace` and package folder, and the iOS bundle ID
+- [ ] Check "Cinch" for trademarks and existing store names
+- [ ] Apple Developer Program and Google Play accounts, signing keys
+- [ ] Add a contact and legal name to `store/privacy.html`, host it, and enter the URL in both stores
+- [ ] Data safety, privacy labels, age rating and content questionnaires
+- [ ] iPad: the iOS project also targets iPad. Set it to iPhone only, or test it and supply iPad screenshots
+- [ ] Google feature graphic, 1024x500
+
+## Must be tested before submitting (not done here)
+- [ ] Compile on a Mac with Xcode, and in Android Studio
+- [ ] Real phones: one older iPhone, one recent iPhone, one cheap Android. Check frame rate, heat, sound, haptics, notch, calls, app switching, back button
+- [ ] Google closed testing. New personal accounts need 12 testers for 14 days: check the current rule
+- [ ] TestFlight with people who have never seen the game
+
+## Adding adverts or purchases later
+- Register a provider as `window.CinchAds = { ready(), show(placement) }`, where `show` resolves `true` only after a completed view. Placements: `continue`, `double`
+- Adverts then need: ad SDK plugin, UK/EU consent, Apple tracking prompt if tracking, new privacy labels, new policy
+- Purchases need StoreKit and Play Billing, a Restore button, and entitlements kept outside the erasable save
+- Never sell coins while coins can buy a continue

@@ -1,0 +1,9 @@
+{
+  "appId": "com.example.cinch",
+  "appName": "Cinch",
+  "webDir": "www",
+  "backgroundColor": "#0c5f76",
+  "ios": { "contentInset": "never", "scrollEnabled": false },
+  "android": { "allowMixedContent": false },
+  "plugins": { "SplashScreen": { "launchShowDuration": 600, "backgroundColor": "#0c5f76" } }
+}
