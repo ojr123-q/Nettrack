@@ -15,7 +15,7 @@ async function open(o = {}) {
   await p.goto(URL); await p.waitForTimeout(300); p.cdp = await c.newCDPSession(p);
   p.touch = (type, pts) => p.cdp.send('Input.dispatchTouchEvent', { type, touchPoints: pts });
   p.g = f => p.evaluate(f);
-  p.pt = (x, y) => p.evaluate(([x, y]) => { const v = __cinch.view(), c = document.querySelector('canvas').getBoundingClientRect(); const t = y * v.k + v.oy; let cy = t; for (let i = 0; i < 40; i++) cy = t + (__cinch.S.set.lift ? 46 * Math.max(0, Math.min(1, (c.height - cy) / 110)) : 0); return { x: Math.max(2, Math.min(innerWidth - 3, x * v.k + v.ox + c.left)), y: cy }; // a finger cannot start off the glass }, [x, y]);
+  p.pt = (x, y) => p.evaluate(([x, y]) => { const v = __cinch.view(), c = document.querySelector('canvas').getBoundingClientRect(); const t = y * v.k + v.oy; let cy = t; for (let i = 0; i < 40; i++) cy = t + (__cinch.S.set.lift ? 46 * Math.max(0, Math.min(1, (c.height - cy) / 110)) : 0); return { x: Math.max(2, Math.min(innerWidth - 3, x * v.k + v.ox + c.left)), y: cy }; }, [x, y]);
   p.circle = async (x, y, r) => { // finger draws until the loop locks; finger stays down
     await p.touch('touchStart', [await p.pt(x + r, y)]);
     for (let a = .3; a < 7.2; a += .3) { await p.touch('touchMove', [await p.pt(x + Math.cos(a) * r, y + Math.sin(a) * r)]); if (await p.g(() => __cinch.sim.state !== 'draw')) break; }
