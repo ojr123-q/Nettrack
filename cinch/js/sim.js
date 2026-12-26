@@ -136,7 +136,8 @@
     }
     /* choose a species for a fish whose colour family is already set */
     breed(f, start) {
-      const q = this.q; let roll = q(), pickv = q(), tier = 0;
+      // golden and shoal fish arrive on a timer, so they must not use up a roll: everyone on a code meets the same rare fish in the same order
+      const q = this.q; let roll = f.gold ? 0 : q(), pickv = f.gold ? 0 : q(), tier = 0;
       while (tier < 5 && (roll -= TIERS[tier].odds) >= 0) tier++;
       if (this.tutorial) tier = 0; else if (start) tier = Math.min(tier, 2); // the great ones always arrive, so you see them come
       if (tier > 3 && this.fish.some(o => o !== f && o.life != null)) tier = 3; // one legend at a time
@@ -195,7 +196,7 @@
       if (this.state === 'draw') { const p = this.rope; this.state = 'idle'; this.rope = []; this.emit('drop', { p }); }
       else if (this.state === 'held') this.bank();
     }
-    worth(n, c) { return (n * n * 8 + (c || this.fish.filter(f => f.on)).reduce((s, f) => s + f.val, 0)) * this.combo * (this.frenzy ? 2 : 1); }
+    worth(n, c) { return (n * n * 10 + (c || this.fish.filter(f => f.on)).reduce((s, f) => s + f.val, 0)) * this.combo * (this.frenzy ? 2 : 1); }
     danger() { const L = this.loop; return L ? Math.min(999, ...this.pikes.filter(k => k.st === 'charge').map(k => nearPath(L.p, k.x, k.y, true).d)) : 999; }
     preview() { const c = this.fish.filter(f => f.on), m = this.mult(c); return { n: this.loop.n, same: m.same, close: m.close, pts: Math.round(this.worth(this.loop.n, c) * (m.same ? 2 : 1) * (m.close ? this.T.closeMul : 1)) }; }
     mult(caught) {

@@ -2,7 +2,7 @@
 
 **Loop the fish. Hold your nerve. Let go.** A one-thumb arcade game for iOS and Android.
 
-Draw a rope around koi. The loop locks, and while you hold it lures more fish in. Each extra fish is worth far more than the last (score = fish² × 10 × combo), but pike are coming to bite the rope. Lift your finger to bank the catch. Your combo only grows if you hold on for at least two more fish. Bigger loops call fish from further away, but give the pike more rope to bite.
+Draw a rope around koi. The loop locks, and while you hold it lures more fish in. Each extra fish is worth far more than the last (score = (fish² × 10 + the value of each fish) × combo), but pike are coming to bite the rope. Lift your finger to bank the catch. Your combo only grows if you hold on for at least two more fish. Bigger loops call fish from further away, but give the pike more rope to bite.
 
 ## Run it
 Open `index.html`, or serve the folder: `npx serve cinch`. The browser version needs no build step, has no runtime dependencies and works offline.
@@ -20,7 +20,11 @@ Open `index.html`, or serve the folder: `npx serve cinch`. The browser version n
 | Command | What it does |
 |---|---|
 | `npm test` | Touch tests of every screen and mechanic, then a smoke test of the shipped bundle (needs Playwright) |
+| `npm run economy` | Simulates casual, average and skilled players: coins a run, time to each rope, how often each rarity is caught |
 | `npm run balance` | Balance bots. Add `gold`, `hungry`, `long` or `shoal` for a daily twist |
+
+## Fish and ropes
+26 species in six rarities (`TIERS` and `SPECIES` in `js/sim.js`, looks in `LOOKS` in `js/art.js`). Each pond holds only some of them. Species come from their own seeded dice, so everyone on a friend code or daily meets the same rare fish in the same order. Nine ropes (`ROPES` in `js/art.js`) cost coins only. A better rope earns more coins, never more score.
 
 ## Ship it
 `npm install`, then `npm run ios` (needs a Mac with Xcode) or `npm run android` (needs Android Studio). Both build `www/` first, and the build stops if test hooks are present. `npm run art` redraws the icon, splash, store screenshots and Google feature graphic. `npm run set-id -- com.yourname.cinch` changes the app ID everywhere.

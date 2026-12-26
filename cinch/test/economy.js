@@ -1,4 +1,4 @@
-// How long do ropes and the collection take? Simulated people, not measured ones.  node test/economy.js
+// How long do ropes and the collection take? Simulated people, not measured ones.  node test/economy.js [casual|average|skilled]
 const { Sim, SPECIES, TIERS, nearPath } = require('../js/sim.js');
 const src = require('fs').readFileSync(__dirname + '/../js/app.js', 'utf8'), list = n => JSON.parse(src.match(new RegExp(n + ' = (\\[[\\d, ]+\\])'))[1]), FIND = list('FIND'), CATCH = list('CATCH'), SETS = list('SETS');
 global.window = global; global.Cinch = require('../js/sim.js'); global.document = { createElement: () => ({}) }; require('../js/art.js'); const ROPES = global.Art.ROPES;
@@ -18,7 +18,7 @@ function run(seed, w) {
   return { score: s.score, gold: s.stats.gold, secs: s.t, got };
 }
 const f = n => Math.round(n).toLocaleString('en-GB');
-for (const [name, w] of Object.entries(WHO)) {
+for (const [name, w] of Object.entries(WHO).filter(([n]) => !process.argv[2] || n === process.argv[2])) {
   const N = 200, R = Array.from({ length: N }, (_, i) => run(i * 7919 + 11, w)), avg = q => R.reduce((a, r) => a + q(r), 0) / N, tiers = TIERS.map((_, t) => avg(r => r.got.filter(i => SPECIES[i].tier === t).length)), all = tiers.reduce((a, b) => a + b);
   const mins = (avg(r => r.secs) + 25) / 60, day = 60 * 40 / 60 + 60; // a third of the daily goals, dares and dailies on a normal day
   console.log(`\n${name}: score ${f(avg(r => r.score))}, ${f(all)} fish a run, ${mins.toFixed(1)} min a run with menus`);
@@ -30,7 +30,7 @@ for (const [name, w] of Object.entries(WHO)) {
     const r = R[(runs * 7 + Math.floor(runs / N) * 13) % N]; runs++; coins += base(r) * (1 + perk / 100) + (runs % w.daily === 0 ? day : 0) + (runs - start < 26 ? 45 : 8);
     const pond = new Sim({ seed: Math.floor(Math.random() * 1e9) }).local;
     // each later pass through the same runs re-rolls species with the measured odds, so rare fish are not repeated by the sample
-    for (const t of tiers.keys()) { let n = tiers[t]; n = Math.floor(n) + (Math.random() < n % 1 ? 1 : 0); for (; n--;) { const l = SPECIES.filter(q => q.tier === t), here = pond[t], q = t === 3 && Math.random() < .5 ? l[l.length - 1] : here[Math.floor(Math.random() * here.length)]; coins += CATCH[t]; if (!dex.has(q.id)) { dex.add(q.id); coins += FIND[t]; if (l.every(z => dex.has(z.id)) && !sets[t]) { sets[t] = 1; coins += SETS[t]; } } } }
+    for (const t of tiers.keys()) { let n = tiers[t]; n = Math.floor(n) + (Math.random() < n % 1 ? 1 : 0); for (; n--;) { const l = SPECIES.filter(q => q.tier === t), here = pond[t], q = t === 3 && Math.random() < .5 ? l[l.length - 1] : here[Math.floor(Math.random() * here.length)]; coins += CATCH[t] * .9; if (!dex.has(q.id)) { dex.add(q.id); coins += FIND[t]; if (l.every(z => dex.has(z.id)) && !sets[t]) { sets[t] = 1; coins += SETS[t]; } } } }
     if (!half && dex.size >= 20) half = runs - start; if (!full && dex.size === SPECIES.length) full = runs - start;
     while (own < ROPES.length - 1 && coins >= ROPES[own + 1].price) { own++; coins -= ROPES[own].price; perk = ROPES[own].perk; marks.push(runs - start); }
   }

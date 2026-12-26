@@ -14,12 +14,12 @@
     { id: 'classic', name: 'Basic', price: 0, perk: 0, a: '#fff1d6', b: '#f4513f' },
     { id: 'candy', name: 'Twisted', price: 250, perk: 2, a: '#ffffff', b: '#ff4f8b' },
     { id: 'kelp', charm: 'leaf', name: 'Forest', price: 750, perk: 4, a: '#cdef72', b: '#2f7d46' },
-    { id: 'tiger', charm: 'clamp', name: 'Reinforced', price: 1500, perk: 6, a: '#e3eaf0', b: '#6d7b8a' },
-    { id: 'gold', style: 'chain', name: 'Golden', price: 4000, perk: 8, a: '#fff0a8', b: '#d08a12' },
-    { id: 'prism', style: 'crystal', name: 'Diamond', price: 10000, perk: 10, a: '#d9fbff', b: '#4bb8f2' },
-    { id: 'royal', charm: 'jewel', name: 'Royal', price: 25000, perk: 12, a: '#ffd45e', b: '#6a2ba8' },
-    { id: 'celestial', style: 'cosmic', live: true, name: 'Celestial', price: 75000, perk: 15, a: '#b9a5ff', b: '#241a63' },
-    { id: 'infinity', style: 'infinity', live: true, name: 'Infinity', price: 150000, perk: 20, a: '#ffffff', b: '#ff6ad5' }
+    { id: 'tiger', charm: 'clamp', name: 'Reinforced', price: 1500, perk: 6, fat: 1.18, a: '#dbe7ee', b: '#5d7182' },
+    { id: 'gold', style: 'chain', name: 'Golden', price: 4000, perk: 10, a: '#fff0a8', b: '#d08a12' },
+    { id: 'prism', style: 'crystal', name: 'Diamond', price: 10000, perk: 14, a: '#d9fbff', b: '#4bb8f2' },
+    { id: 'royal', style: 'royal', name: 'Royal', price: 25000, perk: 18, a: '#ffd45e', b: '#6a2ba8' },
+    { id: 'celestial', style: 'cosmic', live: true, name: 'Celestial', price: 75000, perk: 24, a: '#b9a5ff', b: '#241a63' },
+    { id: 'infinity', style: 'infinity', live: true, name: 'Infinity', price: 150000, perk: 30, a: '#ffffff', b: '#ff6ad5' }
   ];
   const RARITY = ['#dfe9ee', '#86e58f', '#6accff', '#cf9bff', '#ffc93f', '#ff7ddb'];
   /* ---- one look per species. body: half-widths from nose to tail ---- */
@@ -44,7 +44,7 @@
     lion: { c: '#e8573d', p: '#fff2dd', pat: 'stripe', fin: '#ffb59c', spines: '#fff2dd', len: .95 },
     eel: { c: '#f7cf1d', p: '#3f3310', pat: 'zap', fin: '#ffe66a', body: EEL, len: 1.5, fins: .5, tail: .6, arcs: '#fffbd0' },
     sword: { c: '#7fb0e2', p: '#eaf5ff', pat: 'half', fin: '#4d7db5', body: SLIM, len: 1.12, sword: 1, tail: 1.2 },
-    mandarin: { c: '#b45be0', p: '#37d6e0', pat: 'maze', fin: '#ff8a3c', len: .95, fins: 1.25 },
+    mandarin: { c: '#b45be0', p: '#f2a2f0', pat: 'maze', fin: '#d98cff', len: .95, fins: 1.25 },
     goldkoi: { c: '#ffd24a', p: '#fffbe0', pat: 'gold', fin: '#fff0a0', scales: 1 },
     arowana: { c: '#ffc21f', p: '#fff6c0', pat: 'mail', fin: '#ff9f1c', body: [3.6, 6.4, 7.6, 7.8, 7.6, 7, 5.8, 4.2, 2.6], len: 1.25, tail: 1.1, barbel: 1.6 },
     oarfish: { c: '#eef4fb', p: '#6f8fc0', pat: 'dots', fin: '#ff4560', body: EEL, len: 1.95, fins: .7, tail: .6, crest: '#ff4560' },
@@ -131,7 +131,7 @@
     else if (k.pat === 'back') { g.lineWidth = 7 * s; g.beginPath(); g.moveTo(p[2].x, p[2].y); for (let i = 3; i < N; i++) g.lineTo(p[i].x, p[i].y); g.stroke(); }
     else if (k.pat === 'splash') { splot(2, 4, 3.4, 1); splot(4, -3.4, 3.2, 3); splot(5, 2.6, 2.4, 2); splot(3, -4.6, 2.2, 5); }
     else if (k.pat === 'zap') { g.lineWidth = 1.9 * s; g.beginPath(); for (let i = 1; i < N; i++) for (const h of [0, 1]) { const m = p[i], q = p[Math.min(N - 1, i + 1)], d = n[i], o = h ? 3 : -3, x = m.x + (q.x - m.x) * h * .5 - d.y * o * s, y = m.y + (q.y - m.y) * h * .5 + d.x * o * s; i === 1 && !h ? g.moveTo(x, y) : g.lineTo(x, y); } g.stroke(); }
-    else if (k.pat === 'maze') { g.lineWidth = 1.7 * s; for (const o of [-4, 0, 4]) { g.beginPath(); for (let i = 1; i < N; i++) { const m = p[i], d = n[i], v = o + Math.sin(i * 1.9 + o) * 1.9; i === 1 ? g.moveTo(m.x - d.y * v * s, m.y + d.x * v * s) : g.lineTo(m.x - d.y * v * s, m.y + d.x * v * s); } g.stroke(); } g.fillStyle = '#ff8a3c'; blob(1, 0, 3, 3); }
+    else if (k.pat === 'maze') { g.lineWidth = 1.7 * s; for (const o of [-4, 0, 4]) { g.beginPath(); for (let i = 1; i < N; i++) { const m = p[i], d = n[i], v = o + Math.sin(i * 1.9 + o) * 1.9; i === 1 ? g.moveTo(m.x - d.y * v * s, m.y + d.x * v * s) : g.lineTo(m.x - d.y * v * s, m.y + d.x * v * s); } g.stroke(); } g.fillStyle = '#37d6e0'; blob(1, 0, 2.2, 2.2); }
     else if (k.pat === 'mail') { g.lineWidth = 1.1 * s; for (let i = 2; i < N; i++) for (const o of [-5, -1.7, 1.7, 5]) { const m = p[i], d = n[i], b = Math.atan2(d.y, d.x); g.beginPath(); g.arc(m.x - d.y * o * s, m.y + d.x * o * s, 2.5 * s, b + 1.2, b + 5.08); g.stroke(); } }
     else if (k.pat === 'stars') { for (let i = 0; i < 9; i++) blob(i, 0, 5, 2.4); g.fillStyle = '#6b4fd0'; for (let i = 1; i < 7; i++) blob(i, Math.sin(i * 2) * 3, 5, 3.4); g.fillStyle = k.p; for (let i = 1; i < 8; i++) for (const o of [-4, 1, 4.6]) { const z = .7 + .7 * Math.max(0, Math.sin(now * 3 + i * 2.1 + o)); blob(i, o + Math.sin(i * 3 + o), z, z); } }
     else if (k.pat === 'ghost') { g.globalAlpha = ga * (.65 + .3 * Math.sin(now * 2.4)); g.lineWidth = 1.5 * s; g.beginPath(); g.moveTo(p[1].x, p[1].y); for (let i = 2; i < N; i++) g.lineTo(p[i].x, p[i].y); for (let i = 2; i < 7; i++) for (const o of [1, -1]) { const m = p[i], d = n[i]; g.moveTo(m.x, m.y); g.lineTo(m.x - d.x * 4 * s - d.y * 6 * o * s, m.y - d.y * 4 * s + d.x * 6 * o * s); } g.stroke(); g.globalAlpha = ga; }
@@ -215,7 +215,7 @@
     g.strokeStyle = INK; g.lineWidth = 1.4;
     if (c === 'leaf') for (const m of [-1, 1]) { g.fillStyle = m < 0 ? '#7fc04a' : '#3f9a4c'; g.beginPath(); g.ellipse(3 * m, 8 * m, 3.6, 7.5, -.5, 0, TAU); g.fill(); g.stroke(); }
     if (c === 'bell') { g.fillStyle = '#ffd24a'; g.beginPath(); g.arc(0, 9, 5.5, 0, TAU); g.fill(); g.stroke(); g.fillStyle = '#fff6cf'; ell(g, -1.6, 7.4, 1.5, 1.5); }
-    if (c === 'clamp') { g.fillStyle = '#495665'; g.beginPath(); g.rect(-3.5, -6.6, 7, 13.2); g.fill(); g.stroke(); g.fillStyle = '#ff8b2b'; g.fillRect(-1.3, -5.6, 2.6, 11.2); }
+    if (c === 'clamp') { g.fillStyle = '#495665'; g.beginPath(); g.rect(-4.4, -6.8, 8.8, 13.6); g.fill(); g.stroke(); g.fillStyle = '#ffb02e'; g.fillRect(-2.2, -5.8, 4.4, 11.6); g.fillStyle = '#fff0c4'; g.fillRect(-1.6, -5, 1.2, 9); }
     if (c === 'jewel') { g.fillStyle = '#ffd45e'; g.beginPath(); g.arc(0, 0, 7, 0, TAU); g.fill(); g.stroke(); g.fillStyle = '#d6304f'; g.beginPath(); g.moveTo(0, -4.4); g.lineTo(4.2, 0); g.lineTo(0, 4.4); g.lineTo(-4.2, 0); g.fill(); g.fillStyle = 'rgba(255,255,255,.75)'; ell(g, -1.2, -1.4, 1, 1); }
     if (c === 'gem') { g.fillStyle = '#d9fbff'; g.beginPath(); g.moveTo(0, -8); g.lineTo(6, 0); g.lineTo(0, 8); g.lineTo(-6, 0); g.closePath(); g.fill(); g.stroke(); g.fillStyle = '#7fe0ff'; g.beginPath(); g.moveTo(0, -8); g.lineTo(6, 0); g.lineTo(0, 0); g.fill(); }
   }
@@ -227,6 +227,10 @@
       path(g, p, closed); line('#5b3a08', w * .3);
       each(7.4, i => { if (i % 2) return; g.beginPath(); g.ellipse(0, 0, 7.2, 5, 0, 0, TAU); line(INK, 6); line('#c57f10', 3.6); g.beginPath(); g.ellipse(0, 0, 7.2, 5, 0, 3.5, 5.6); line('#fff3b8', 2.4); g.beginPath(); g.ellipse(0, 0, 7.2, 5, 0, .5, 2.4); line('#f2b52c', 2); });
       each(7.4, i => { if (!(i % 2)) return; g.beginPath(); g.moveTo(-5, 0); g.lineTo(5, 0); line(INK, 6.4); line('#e6a11d', 4); g.beginPath(); g.moveTo(-4, -1); g.lineTo(3, -1); line('#fff6cf', 1.4); });
+    } else if (y === 'royal') { // purple velvet between two gold cords, with jewelled clasps
+      path(g, p, closed); line(INK, w + 5.4 * z); line('#ffcc33', w + 2.4 * z); line('#8a5a08', w - .4 * z); line('#5b1e9e', w - 1.6 * z); g.save(); g.translate(-w * .1, -w * .13); path(g, p, closed); line('#8d4bd8', w * .26); g.restore();
+      each(9, i => { g.beginPath(); g.moveTo(-1.6, -4); g.quadraticCurveTo(1.6, 0, -1.6, 4); line('#ffd968', 1.5); });
+      each(54, () => { g.save(); g.scale(1.25, 1.25); g.strokeStyle = INK; g.lineWidth = 1.4; charm(g, 'jewel'); g.restore(); });
     } else if (y === 'crystal') {
       path(g, p, closed); line('rgba(140,225,255,.28)', w * 2.1); line(INK, w * .55); line('#8fe3ff', w * .25);
       each(10, i => { const h = i % 3 ? 5.4 : 7.6; g.beginPath(); g.moveTo(-6.4, 0); g.lineTo(-2.4, -h); g.lineTo(3, -h); g.lineTo(6.4, 0); g.lineTo(3, h); g.lineTo(-2.4, h); g.closePath(); g.fillStyle = '#6fd0fb'; g.fill(); line(INK, 1.6); g.fillStyle = '#e9fdff'; g.beginPath(); g.moveTo(-6, 0); g.lineTo(-2.4, -h + .8); g.lineTo(.4, 0); g.fill(); g.fillStyle = '#2f93dd'; g.beginPath(); g.moveTo(.4, 0); g.lineTo(6, 0); g.lineTo(3, h - .8); g.fill(); const q = Math.sin(now * 3 + i * 1.7); if (q > .8) star(g, -2, -3, 5 * (q - .8) * 5, '#fff'); });
@@ -246,7 +250,7 @@
     g.restore();
   }
   function rope(g, p, closed, skin, t, w, heat) {
-    if (p.length < 2) return; w = w || 8; if (skin.style) return fancy(g, p, closed, skin, w, heat); g.save(); g.lineCap = g.lineJoin = 'round';
+    if (p.length < 2) return; w = (w || 8) * (skin.fat || 1); if (skin.style) return fancy(g, p, closed, skin, w, heat); g.save(); g.lineCap = g.lineJoin = 'round';
     g.save(); g.translate(5, 10); path(g, p, closed); g.strokeStyle = 'rgba(4,22,40,.24)'; g.lineWidth = w + 1; g.stroke(); g.restore();
     path(g, p, closed); g.strokeStyle = INK; g.lineWidth = w + 3; g.stroke(); g.strokeStyle = skin.a; g.lineWidth = w * .8; g.stroke();
     let st = w * .62; if (closed) { let l = 0; for (let i = 0; i < p.length; i++) { const b = p[(i + 1) % p.length]; l += Math.hypot(b.x - p[i].x, b.y - p[i].y); } st = l / (Math.max(4, Math.round(l / st / 2)) * 2) + .0005; }

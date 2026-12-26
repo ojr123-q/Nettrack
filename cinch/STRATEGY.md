@@ -19,8 +19,8 @@ Prices are launch hypotheses, not tested. Nothing sold affects score.
 | Source | Offer | In version 1.0 |
 |---|---|---|
 | Rewarded ads | One continue per run (never in the daily), double coins | No ads ship. The offers stay hidden until a real provider is connected. The continue can be bought with 100 earned coins |
-| Cosmetics | Ropes, ponds, later fish sets. $1.99 single, $4.99 bundle | Coins only |
-| Supporter pack | $3.99 one-off: every rope, and double coins for good. No forced adverts at any point | No. Needs a store billing plugin that registers as `window.CinchStore` |
+| Cosmetics | Ponds and home decorations, never ropes or fish. $1.99 single, $4.99 bundle | Coins only |
+| Supporter pack | $3.99 one-off: double coins for good, and a thank-you pond. Never ropes: those are only for coins earned in play. No forced adverts at any point | No. Needs a store billing plugin that registers as `window.CinchStore` |
 | Season pass | $4.99 for 30 days, cosmetic, with a free track | No |
 | Subscription | $2.99 a month: no ads, monthly rope, daily archive. Only once retention is proven | No |
 | Events | Weekend ponds with one rule change (all gold, night pond) | No |

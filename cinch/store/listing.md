@@ -14,7 +14,8 @@ Circle the koi with your rope and keep holding: more fish swim in, and every ext
 - Three kinds of pike. Fool one, and you can rope it
 - A new daily pond with its own twist, the same for everyone
 - Friend codes: play the very same pond and beat their score
-- Fourteen koi to win, ropes to unlock, three goals a day
+- 26 fish to collect, from common to mythical
+- Nine ropes to earn, three goals a day
 - Plays offline. No adverts, no accounts, no tracking
 
 **Category:** Games > Arcade (second: Casual). **Expected age rating:** 4+ / PEGI 3. Answer the questionnaires yourself: mild cartoon peril, no violence, chat, gambling or purchases.
