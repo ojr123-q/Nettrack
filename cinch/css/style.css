@@ -128,3 +128,4 @@ nav button,.pill{box-shadow:0 5px 14px rgba(4,16,34,.28);transition:transform .0
 #over.best #o-title{align-self:center;background:var(--sun);border:3px solid var(--ink);border-radius:14px;padding:6px 18px 8px;transform:rotate(-2deg);animation:ribbon .4s .75s cubic-bezier(.2,1.5,.4,1) both}@keyframes ribbon{from{opacity:0;transform:scale(1.9) rotate(-10deg)}}
 #over .xp,#o-goals,#o-new{animation:rise .36s both}#over .xp{animation-delay:.5s}#o-goals{animation-delay:.62s}#o-new{animation-delay:.8s}@keyframes rise{from{opacity:0;transform:translateY(22px)}}
 @media(max-height:700px){#over #o-score{font-size:40px;margin:-4px 0 0}#over .res{grid-template-columns:minmax(0,5fr) minmax(0,9fr)}#o-line{gap:2px}#o-line b{font-size:19px}}
+@media(max-height:600px){#over{gap:5px}#over .btn{padding-top:8px;padding-bottom:8px;min-height:0}#over .btn small{font-size:12px;line-height:1.15}}
