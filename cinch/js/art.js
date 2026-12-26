@@ -5,7 +5,7 @@
   const PONDS = [
     { id: 'lagoon', name: 'Morning', level: 1, water: '#1f9aa3', deep: '#0c5f76', light: '#d8fff0', bed: '#b9a67c', pad: '#3f9a5c', glow: 1, bloom: '#ffd9e6', air: '' },
     { id: 'blossom', name: 'Blossom', level: 3, water: '#5aa58f', deep: '#23685f', light: '#fff3e8', bed: '#c3b59a', pad: '#5d9e58', glow: .85, bloom: '#ffb3cd', air: 'petal' },
-    { id: 'sunset', name: 'Sunset', level: 5, water: '#c86f4f', deep: '#7c3450', light: '#ffe0a0', bed: '#d39a66', pad: '#6d7a3c', glow: .9, bloom: '#ffe3b0', air: '' },
+    { id: 'sunset', name: 'Sunset', level: 4, water: '#c86f4f', deep: '#7c3450', light: '#ffe0a0', bed: '#d39a66', pad: '#6d7a3c', glow: .9, bloom: '#ffe3b0', air: '' },
     { id: 'moonlit', name: 'Moonlit', level: 8, water: '#27508a', deep: '#0f2350', light: '#b9dcff', bed: '#5a6f94', pad: '#2c6b68', glow: .75, bloom: '#e6ecff', air: 'fly' },
     { id: 'print', name: 'Woodblock', level: 12, water: '#3f7f9f', deep: '#1f4a73', light: '#f3e6c8', bed: '#c9b78f', pad: '#7a9a5a', glow: 0, bloom: '#f3a08c', air: 'petal', print: true }
   ];

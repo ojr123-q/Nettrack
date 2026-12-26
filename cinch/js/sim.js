@@ -223,8 +223,8 @@
       const played = this.T.time + this.bonus - this.left;
       if (this.pikeN < this.T.pikeAt.length && played >= this.T.pikeAt[this.pikeN]) { this.pikeN++; this.spawnPike(); }
 
-      if (!this.shoaled && !this.tutorial && played >= 50) { // one colour streams through: a chance worth waiting for
-        this.shoaled = true; const h = Math.floor(this.r() * 4);
+      if (!this.tutorial && !this.frenzy && played >= [50, 72, 1e9][this.shoals | 0]) { // one colour streams through: a chance worth waiting for
+        this.shoals = (this.shoals | 0) + 1; const h = Math.floor(this.r() * 4);
         for (let i = 0; i < 9; i++) { this.spawn(); const f = this.fish[this.fish.length - 1]; f.k = f.home = h; f.x = -20 - i * 9; f.y = 320 + (i % 3 - 1) * 26; f.a = 0; }
         this.emit('shoal');
       }

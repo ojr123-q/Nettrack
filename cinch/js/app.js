@@ -19,7 +19,7 @@
         d[k] = typeof d[k] === 'object' && !Array.isArray(d[k]) ? Object.assign(d[k], s[k]) : s[k];
       }
     } catch (e) { /* corrupt or blocked storage: play on with defaults */ }
-    for (const k of ['coins', 'best', 'xp', 'runs', 'dare']) if (!Number.isFinite(d[k]) || d[k] < 0) d[k] = 0; else d[k] = Math.min(d[k], 1e9);
+    for (const k of ['coins', 'best', 'xp', 'runs', 'dare']) if (!Number.isFinite(d[k]) || d[k] < 0) d[k] = 0; else d[k] = Math.min(Math.floor(d[k]), 1e9);
     for (const o of [d.life, d.goals, d.week]) for (const k in o) if (k !== 'date' && (!Number.isFinite(o[k]) || o[k] < 0)) o[k] = 0;
     d.top = d.top.filter(x => x && Number.isFinite(x.s)).slice(0, 5);
     if (!d.ropes.includes('classic')) d.ropes.push('classic');
@@ -105,8 +105,8 @@
 
   /* dares: one small promise for every run, a little harder each time. It waits until you manage it */
   const DARES = [
-    [[6, 9, 12, 15, 17], n => `Catch ${n} in one loop`, () => sim.stats.best], [[2, 3, 4, 5, 6], n => `Reach a x${n} combo`, () => sim.stats.maxCombo],
-    [[3000, 8000, 20000, 45000, 80000], n => `Score ${fmt(n)}`, () => sim.score], [[1, 2, 3, 5, 7], n => n > 1 ? `Make ${n} close calls in one run` : 'Make a close call', () => sim.stats.close],
+    [[6, 9, 12, 15, 17], n => `Catch ${n} in one loop`, () => sim.stats.best], [[2, 3, 4, 5, 5], n => `Reach a x${n} combo`, () => sim.stats.maxCombo],
+    [[3000, 8000, 12000, 25000, 50000], n => `Score ${fmt(n)}`, () => sim.score], [[1, 2, 3, 5, 7], n => n > 1 ? `Make ${n} close calls` : 'Make a close call', () => sim.stats.close],
     [[1, 2, 3, 4, 5], n => n > 1 ? `Bank ${n} one-colour loops in one run` : 'Bank a one-colour loop', () => sim.stats.match]];
   function dare() { const d = DARES[S.dare % 5], tier = Math.min(4, Math.floor(S.dare / 5)); return { text: d[1](d[0][tier]), need: d[0][tier], have: d[2]() || 0, pay: 30 + tier * 15 }; }
   function dareStep() {
@@ -145,6 +145,7 @@
         const x = clamp(e.c.x, 90, W - 90), y = clamp(e.c.y, 90, H - 60);
         texts.push({ s: '+' + fmt(e.pts), c: A.SUN, x, y: y - 54, z: clamp(26 + e.n * 2, 28, 52), t: -.32, d: 1.15 }); if (!e.fish.length) popScore();
         const tag = e.pike ? 'Pike caught! +3' : e.close ? `Cinched it! x${sim.T.closeMul}` : e.same ? 'All one colour! x2' : e.n >= 12 ? 'Colossal!' : e.n >= 8 ? 'Big haul!' : e.sec ? '+3 seconds' : '';
+        if (e.next > e.combo) texts.push({ s: `Combo x${e.next}!`, c: A.SUN, x: clamp(x, 110, W - 110), y: y > 150 ? y - 98 : y + 80, z: 20 + e.next * 2, t: -.32, d: 1.2 });
         if (tag) texts.push({ s: tag, c: e.close ? A.CORAL : A.MILK, x: clamp(x, 152, W - 152), y: clamp(y + 46, 0, H - 24), z: e.close ? 31 : 22, t: -.32, d: 1.2 });
         if (e.dazed && !S.feats.pike) toast('The pike is dazed. Loop it!');
         if (!e.nerve && e.n >= 3 && S.runs < 4 && !run.nudge) { run.nudge = 1; toast('Lure 2 more fish in to grow your combo'); }
@@ -160,8 +161,8 @@
       case 'snap': { const b = sim.pikes.reduce((m, o) => !m || Math.hypot(o.x - e.x, o.y - e.y) < Math.hypot(m.x - e.x, m.y - e.y) ? o : m, null); if (b) b.ch = .42; } Sfx.play('snap'); buzz([60, 40, 90]); freeze = .14; shake = 14; wave(e.x, e.y, 1.3); run.lost = Math.max(run.lost, e.lost);
         if (e.p.length > 3) { let bi = 0, bd = 1e9; e.p.forEach((o, i) => { const q = Math.hypot(o.x - e.x, o.y - e.y); if (q < bd) { bd = q; bi = i; } }); if (e.closed) e.p = e.p.slice(bi).concat(e.p.slice(0, bi)); else e.cut = clamp(bi, 1, e.p.length - 1); } // it parts where it was bitten
         fx.push({ t: 0, d: .7, p: e.p, snap: true, cut: e.cut, x: e.x, y: e.y }); burst(e.x, e.y, 18, [rope().a, A.CORAL], 210);
-        texts.push({ s: e.why === 'inside' ? 'Pike in the loop!' : 'Snapped!', c: A.CORAL, x: clamp(e.x, 130, W - 130), y: clamp(e.y, 80, H - 60), z: 32, t: 0, d: 1.2 }); break;
-      case 'pike': toast(sim.pikes[sim.pikes.length - 1].kind.id === 'darter' ? 'A darter! Watch for its charge' : sim.pikes[sim.pikes.length - 1].kind.id === 'lurker' ? 'A lurker. Slow, but sneaky' : 'Pike in the pond!'); break;
+        texts.push({ s: e.why === 'inside' ? 'Pike in the loop!' : 'Snapped!', c: A.CORAL, x: clamp(e.x, 130, W - 130), y: clamp(e.y, 80, H - 60), z: 32, t: 0, d: 1.2 }); if (S.runs < 3) toast(e.why === 'inside' ? 'Draw your loop clear of the pike' : e.closed ? 'Let go sooner, before it hits the rope' : 'Pike bite the rope while you draw too'); break;
+      case 'pike': toast(sim.pikes[sim.pikes.length - 1].kind.id === 'darter' ? 'A darter! Watch for its charge' : sim.pikes[sim.pikes.length - 1].kind.id === 'lurker' ? 'A lurker. Slow, but sneaky' : S.runs < 3 ? 'Pike! Let go before it hits your rope' : 'Pike in the pond!'); break;
       case 'charge': Sfx.play('charge'); buzz(18); break;
       case 'gold': Sfx.play('gold'); break;
       case 'frenzy': { Sfx.play('frenzy'); say('Frenzy! x2', A.SUN); const gap = (run.target || S.best) - sim.score; if (gap > 0 && gap < sim.score * .5) toast(`${fmt(gap)} to beat ${run.target ? 'your friend' : 'your best'}`); break; }
@@ -343,7 +344,7 @@
     else {
       let slow = 1; // a breath of slow motion as the bite lands; wall-clock only, so the simulation stays deterministic
       const dg = sim.danger(); if (dg < 55) slow = .6;
-      if (dg < 150 && (beatT -= dt) <= 0) { Sfx.play('beat'); buzz(8); beatT = .16 + dg / 420; }
+      if (dg < 150 && (beatT -= dt) <= 0) { const c = clamp(1 - Math.max(0, dg) / 150, 0, 1); Sfx.play('beat', c); buzz(Math.round(8 + 10 * c)); beatT = .16 + dg / 420; }
       acc += dt * slow;
       while (acc >= DT) { acc -= DT; sim.step(); if (mode === 'play') { const ev = sim.events; sim.events = []; ev.forEach(onEvent); if (freeze > 0 || mode !== 'play') { acc = 0; break; } } else sim.events.length = 0; }
     }
