@@ -26,6 +26,8 @@ Open `index.html`, or serve the folder: `npx serve cinch`. The browser version n
 ## Fish and ropes
 26 species in six rarities (`TIERS` and `SPECIES` in `js/sim.js`, looks in `LOOKS` in `js/art.js`). Each pond holds only some of them. Species come from their own seeded dice, so everyone on a friend code or daily meets the same rare fish in the same order. Nine ropes (`ROPES` in `js/art.js`) cost coins only. A better rope earns more coins, never more score.
 
+Six fish change how to play a loop (`TRAITS` in `js/sim.js`): piranhas eat a neighbour, trout leap out, eels break the rope unless you let go in time (and then stun nearby pikes), lionfish slow the pikes, mandarinfish call others from further away, and swordfish dart and rest.
+
 ## Ship it
 `npm install`, then `npm run ios` (needs a Mac with Xcode) or `npm run android` (needs Android Studio). Both build `www/` first, and the build stops if test hooks are present. `npm run art` redraws the icon, splash, store screenshots and Google feature graphic. `npm run set-id -- com.yourname.cinch` changes the app ID everywhere.
 

@@ -17,7 +17,7 @@ function play(seed, nerve, radius, think, twist) {
     if (s.state === 'draw') { plan.a += 650 / radius / 60; s.move(plan.x + Math.cos(plan.a) * radius, plan.y + Math.sin(plan.a) * radius); }
     if (s.state === 'held') {
       const d = Math.min(999, ...s.pikes.filter(k => !(k.daze > 0) && !(k.gone > 0)).map(k => nearPath(s.loop.p, k.x, k.y, true).d));
-      if (d < nerve || s.loop.t > (nerve > 500 ? .05 : 6)) react++;
+      if (d < nerve || s.fuse() < 1.2 || s.loop.t > (nerve > 500 ? .05 : 6)) react++;
       if (react > (nerve > 500 ? 1 : 13)) { s.up(); wait = think; react = 0; } // 13 ticks = ~220 ms human reaction
     }
     s.step();

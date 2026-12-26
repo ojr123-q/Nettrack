@@ -29,8 +29,8 @@
      fam is the colour family used for one-colour loops: 0 red, 1 yellow, 2 white and blue, 3 pink. Tiers 4 and 5 match any colour. */
   // local: how many of a tier's species live in any one pond, so no single run can show you everything
   const TIERS = [
-    { name: 'Common', odds: .4824 }, { name: 'Uncommon', odds: .36, local: 2 }, { name: 'Rare', odds: .12, local: 2 },
-    { name: 'Epic', odds: .035, local: 2 }, { name: 'Legendary', odds: .0022, local: 1 }, { name: 'Mythical', odds: .0004, local: 1 }
+    { name: 'Common', odds: .2474 }, { name: 'Uncommon', odds: .5, local: 1 }, { name: 'Rare', odds: .16, local: 1 },
+    { name: 'Epic', odds: .09, local: 1 }, { name: 'Legendary', odds: .0022, local: 1 }, { name: 'Mythical', odds: .0004, local: 1 }
   ];
   const SPECIES = [
     ['goldfish', 'Goldfish', 0, 0, 12, 1], ['shiner', 'Red Shiner', 0, 0, 10, .88], ['lemon', 'Lemon Tetra', 0, 1, 10, .84], ['sunfish', 'Sunfish', 0, 1, 16, 1],
@@ -99,14 +99,17 @@
     return best;
   }
 
+  /* six fish change how a loop should be played. Times are seconds inside a held loop */
+  const TRAITS = { piranha: 'eats', trout: 'leaps', lion: 'guards', eel: 'shocks', sword: 'darts', mandarin: 'calls' }, EAT = 2.2, LEAP = 2.8, FUSE = 4.5;
   class Sim {
     constructor(o) {
       o = o || {};
       this.seed = o.seed >>> 0;
-      this.r = rng32(this.seed); this.q = rng32(this.seed ^ 0x51F15); // species have their own dice, so the pond itself is unchanged
+      this.r = rng32(this.seed); this.q = rng32(this.seed ^ 0x51F15); this.hue = rng32(this.seed ^ 0xC0105); // species and colours have their own dice, so how you play never changes who arrives next
       this.tutorial = !!o.tutorial;
       const deal = (l, n) => { l = l.slice(); const o = []; while (o.length < n && l.length) o.push(l.splice(Math.floor(this.q() * l.length), 1)[0]); return o; };
       this.local = TIERS.map((t, i) => { const l = SPECIES.filter(s => s.tier === i && s.fam < 4); return i ? deal(l, t.local) : [0, 1, 2, 3].flatMap(f => deal(l.filter(s => s.fam === f), 1)); });
+      this.local[this.q() < .6 ? 3 : 2] = []; // a pond is home to one rare species or one epic one, never both, so ponds differ
       const T = this.T = Object.assign({}, base, TWISTS[o.twist] || {});
       this.t = 0; this.left = T.time; this.bonus = 0;
       this.score = 0; this.combo = 1; this.comboT = 0; this.ropes = T.ropes;
@@ -122,8 +125,8 @@
       const a = this.anch[k];
       return { x: W / 2 + Math.cos(a.a + this.t * a.u) * 125, y: H / 2 + Math.sin(a.b + this.t * a.v) * 225 };
     }
-    spawn(start, gold) {
-      const r = this.r, k = Math.floor(r() * 4), an = this.anchor(k);
+    spawn(start, gold, shoal) {
+      const r = this.r, k = Math.floor((gold || shoal ? r : this.hue)() * 4), an = this.anchor(k);
       let x, y;
       if (start) { x = clamp(an.x + (r() - .5) * 170, 25, W - 25); y = clamp(an.y + (r() - .5) * 170, 25, H - 25); }
       else if (r() < .7) { x = r() < .5 ? -24 : W + 24; y = 60 + r() * (H - 120); }
@@ -132,19 +135,19 @@
         id: this.nextId++, k: gold ? 4 : k, home: k, gold: !!gold, x, y, a: Math.atan2(H / 2 - y, W / 2 - x),
         v: 0, sp: (gold ? 66 : 36) + r() * 16, w: r() * 6.28, ws: .5 + r() * .9, s: .88 + r() * .28, on: false
       };
-      f.z = f.s; this.fish.push(f); this.breed(f, start);
+      f.z = f.s; this.fish.push(f); this.breed(f, start, shoal);
     }
     /* choose a species for a fish whose colour family is already set */
-    breed(f, start) {
+    breed(f, start, shoal) {
       // golden and shoal fish arrive on a timer, so they must not use up a roll: everyone on a code meets the same rare fish in the same order
-      const q = this.q; let roll = f.gold ? 0 : q(), pickv = f.gold ? 0 : q(), tier = 0;
+      const q = this.q; const set0 = f.gold || shoal; let roll = set0 ? 0 : q(), pickv = set0 ? 0 : q(), tier = 0;
       while (tier < 5 && (roll -= TIERS[tier].odds) >= 0) tier++;
       if (this.tutorial) tier = 0; else if (start) tier = Math.min(tier, 2); // the great ones always arrive, so you see them come
       if (tier > 3 && this.fish.some(o => o !== f && o.life != null)) tier = 3; // one legend at a time
       if (f.gold) tier = 3;
       const from = t => f.gold ? SPECIES.filter(s => s.fam === 4) : this.local[t].filter(s => s.wild || s.fam === f.k); let set = from(tier); if (!set.length) set = from(tier = 0); // that colour has none of the tier here
       const S = set[Math.min(set.length - 1, Math.floor(pickv * set.length))];
-      f.sid = S.i; f.val = S.val; f.wild = S.wild; f.s = f.gold ? 1 : f.z * S.s; delete f.life;
+      f.sid = S.i; f.val = S.val; f.wild = S.wild; f.trait = TRAITS[S.id]; f.s = f.gold ? 1 : f.z * S.s; delete f.life;
       if (tier > 3) { f.life = 20; f.sp = 60; this.emit('rare', { sid: S.i }); }
     }
     spawnPike() {
@@ -185,11 +188,25 @@
       this.loop = { p: poly, c: centroid(poly), r: Math.sqrt(area(poly) / Math.PI), t: 0, n: 0 };
       this.state = 'held'; this.rope = [];
       for (const k of this.pikes) if (inside(poly, k.x, k.y) && !(k.gone > 0) && !(k.daze > 0)) { this.snap(k, 'inside'); return; }
-      for (const f of this.fish) if (inside(poly, f.x, f.y)) f.on = true;
+      for (const f of this.fish) if (inside(poly, f.x, f.y)) this.seat(f);
       this.loop.pk = this.pikes.filter(k => k.daze > 0 && inside(poly, k.x, k.y)); // a dazed pike can be roped
       this.count(); this.loop.n0 = this.loop.n;
       this.pikes.forEach((k, i) => { k.st = 'aim'; k.tm = k.kind.aim + i * this.T.pikeStagger; });
       this.emit('lock', { n: this.loop.n });
+    }
+    seat(f) { f.on = true; f.in = 0; if (f.trait) this.emit('trait', { sid: f.sid }); }
+    has(trait) { return this.fish.some(f => f.on && f.trait === trait); }
+    fuse() { return this.fish.reduce((m, f) => f.on && f.trait === 'shocks' ? Math.min(m, FUSE - f.in) : m, 99); } // seconds until an eel breaks the rope
+    traitStep(f, L) {
+      const was = f.in; f.in += DT;
+      if (f.trait === 'eats' && Math.floor(f.in / EAT) > Math.floor(was / EAT)) {
+        const prey = this.fish.filter(o => o.on && o !== f && !o.gold && !o.wild && !o.trait).sort((a, b) => Math.hypot(a.x - f.x, a.y - f.y) - Math.hypot(b.x - f.x, b.y - f.y))[0];
+        if (prey) { prey.on = false; prey.eaten = true; this.count(); this.emit('eaten', { x: prey.x, y: prey.y }); }
+      } else if (f.trait === 'leaps' && f.in >= LEAP) {
+        const a = Math.atan2(f.y - L.c.y, f.x - L.c.x); let d = L.r; while (d < 700 && inside(L.p, L.c.x + Math.cos(a) * d, L.c.y + Math.sin(a) * d)) d += 8;
+        const at = b => [clamp(L.c.x + Math.cos(b) * (d + 26), 12, W - 12), clamp(L.c.y + Math.sin(b) * (d + 26), 12, H - 12)]; let to = at(a); for (let i = 1; i < 12 && inside(L.p, ...to); i++) to = at(a + i * .55);
+        this.emit('leap', { x: f.x, y: f.y, tx: to[0], ty: to[1] }); f.on = false; f.shy = 3; [f.x, f.y] = to; f.a = Math.atan2(f.y - L.c.y, f.x - L.c.x); this.count();
+      } else if (f.trait === 'shocks') { if (was < FUSE - 1.4 && f.in >= FUSE - 1.4) this.emit('spark'); if (f.in >= FUSE) { this.snap({ x: f.x, y: f.y }, 'shock'); return true; } }
     }
     count() { this.loop.n = this.fish.reduce((s, f) => s + (f.on ? (f.gold ? 3 : 1) : 0), 0) + this.loop.pk.length * 3; }
     up() {
@@ -207,6 +224,7 @@
     bank() {
       const L = this.loop, c = this.fish.filter(f => f.on), n = L.n;
       const { same, close } = this.mult(c), nerve = n - L.n0 >= 2, bold = close ? this.pikes.filter(k => k.st === 'charge' && nearPath(L.p, k.x, k.y, true).d < this.T.closeCall) : [];
+      if (this.has('shocks')) for (const k of this.pikes) if (!(k.gone > 0) && !(k.daze > 0) && nearPath(L.p, k.x, k.y, true).d < 110) { k.zap = true; bold.push(...(bold.includes(k) ? [] : [k])); } // let go in time and the eel stuns the pikes instead
       this.release();
       for (const k of bold) k.daze = 2.6; // it overshoots and is stunned: loop it for a bonus
       for (const k of L.pk) { k.daze = 0; k.gone = 9; k.x = -80; k.y = H / 2; }
@@ -258,7 +276,7 @@
 
       if (!this.tutorial && !this.frenzy && played >= [50, 72, 1e9][this.shoals | 0]) { // one colour streams through: a chance worth waiting for
         this.shoals = (this.shoals | 0) + 1; const h = Math.floor(this.r() * 4);
-        for (let i = 0; i < 9; i++) { this.spawn(); const f = this.fish[this.fish.length - 1]; f.k = f.home = h; f.x = -20 - i * 9; f.y = 320 + (i % 3 - 1) * 26; f.a = 0; if (!f.wild) { const s = this.local[0][h]; f.sid = s.i; f.val = s.val; f.s = f.z * s.s; } }
+        for (let i = 0; i < 9; i++) { this.spawn(false, false, true); const f = this.fish[this.fish.length - 1]; f.k = f.home = h; f.x = -20 - i * 9; f.y = 320 + (i % 3 - 1) * 26; f.a = 0; const s = this.local[0][h]; f.sid = s.i; f.val = s.val; f.s = f.z * s.s; }
         this.emit('shoal');
       }
       const want = this.frenzy ? this.T.frenzyFish : this.T.fish, free = this.fish.length;
@@ -268,10 +286,11 @@
       const L = this.state === 'held' ? this.loop : null;
       if (L) L.t += DT;
       const full = L && this.tutorial && L.n >= L.n0 + this.T.lessonCap; // the lesson has no pike, so it caps the haul
-      const reach = L && !full ? L.r * this.T.lure + Math.min(L.t, 4) * 32 : 0; // a wider loop calls fish from further away
-      for (const f of this.fish) this.fishStep(f, L, reach, full);
+      const reach = L && !full ? L.r * this.T.lure + Math.min(L.t, 4) * 32 + (this.has('calls') ? 85 : 0) : 0; // a wider loop calls fish from further away
+      for (const f of this.fish) { if (f.eaten) continue; if (L && f.on && f.trait && this.traitStep(f, L)) break; this.fishStep(f, L, reach, full); }
+      if (this.fish.some(f => f.eaten)) this.fish = this.fish.filter(f => !f.eaten);
       if (this.fish.some(f => f.life < -8)) { this.fish = this.fish.filter(f => !(f.life < -8)); }
-      for (const k of this.pikes) { this.pikeStep(k, L, played); if (this.over || (L && this.state !== 'held')) break; }
+      for (const k of this.pikes) { this.pikeStep(k, this.state === 'held' ? L : null, played); if (this.over) break; if (this.over || (L && this.state !== 'held')) break; }
 
       if (this.left <= 0 && !this.over) {
         this.left = 0;
@@ -289,13 +308,17 @@
         const q = this.rope[this.rope.length - 1], ex = f.x - q.x, ey = f.y - q.y, e = Math.hypot(ex, ey) || 1;
         if (e < 58) { vx += ex / e * 2.4; vy += ey / e * 2.4; sp = 88; tr = 6; }
       }
+      if (f.shy > 0) f.shy -= DT;
+      if (f.trait === 'darts' && !f.on) { // quick bursts, then a rest: the rest is the moment to circle it
+        const b = (this.t + f.id * .7) % 3.4; if (b < .75) { sp = 175; tr = 1.2; } else sp = 20;
+      }
       const off = f.life != null && !f.on && (f.life -= DT) < 0; // a legend only visits
       if (off) { if (f.life + DT >= 0) this.emit('gone', { sid: f.sid }); vx = f.x < W / 2 ? -1 : 1; vy = 0; sp = 84; tr = 3; }
       else { if (f.x < 26) vx += 1.6; if (f.x > W - 26) vx -= 1.6; if (f.y < 26) vy += 1.6; if (f.y > H - 26) vy -= 1.6; }
       if (L) {
         const cx = L.c.x - f.x, cy = L.c.y - f.y, cd = Math.hypot(cx, cy) || 1;
         if (f.on) { if (cd > 22) { vx += cx / cd * 1.1; vy += cy / cd * 1.1; } sp *= .9; tr = 4; }
-        else if (cd < reach * (f.home === 2 ? 1.25 : 1) && !f.gold && !f.wild && !off) { vx = cx / cd; vy = cy / cd; sp = 74; tr = 5; }
+        else if (cd < reach * (f.home === 2 ? 1.25 : 1) && !f.gold && !f.wild && !off && !(f.shy > 0)) { vx = cx / cd; vy = cy / cd; sp = 74; tr = 5; }
       }
       f.a += clamp(angDiff(f.a, Math.atan2(vy, vx)), -tr * DT, tr * DT);
       f.v += (sp - f.v) * .08;
@@ -305,7 +328,8 @@
         if (f.on && !isIn) { f.a += .22; return; }         // the rope holds them in
         f.x = nx; f.y = ny;
         if (!f.on && isIn && full) { f.a += .3; return; }
-        if (!f.on && isIn) { f.on = true; this.count(); this.emit('join', { n: L.n, x: f.x, y: f.y }); }
+        if (!f.on && isIn && f.shy > 0) return;
+        if (!f.on && isIn) { this.seat(f); this.count(); this.emit('join', { n: L.n, x: f.x, y: f.y }); }
       } else { f.x = nx; f.y = ny; }
     }
     pikeStep(k, L, played) {
@@ -317,7 +341,7 @@
         vx = n.x - k.x; vy = n.y - k.y; tr = 7;
         if (k.st === 'roam') { k.st = 'aim'; k.tm = K.aim; }
         if (k.st === 'aim') { sp = 8; if ((k.tm -= DT) <= 0) { k.st = 'charge'; this.emit('charge', { x: k.x, y: k.y }); } }
-        else sp = Math.min(K.cap, Math.max(k.v, K.from + played * .7) + (K.acc + played * .7) * DT);
+        else sp = Math.min(K.cap, Math.max(k.v, K.from + played * .7) + (K.acc + played * .7) * DT) * (this.has('guards') ? .975 : 1);
         if (k.st === 'charge' && n.d < 9) { this.snap(k, 'bite'); return; } // never without the warning first
       } else {
         k.w += DT * .7;
@@ -344,6 +368,6 @@
       return { seed: parseInt(c.slice(0, 4), 36), score: parseInt(c.slice(4, -1), 36) };
     }
   };
-  root.Cinch = { Sim, TIERS, SPECIES, T: base, TWISTS, W, H, DT, rng32, hash, Code, inside, nearPath, area };
+  root.Cinch = { Sim, TRAITS, FUSE, TIERS, SPECIES, T: base, TWISTS, W, H, DT, rng32, hash, Code, inside, nearPath, area };
   if (typeof module !== 'undefined') module.exports = root.Cinch;
 })(typeof window !== 'undefined' ? window : globalThis);

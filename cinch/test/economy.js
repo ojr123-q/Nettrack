@@ -12,7 +12,7 @@ function run(seed, w) {
       if (b) { plan = { ...b, a: 0 }; max = rnd() < w.slip ? 99 : w.hold * (.6 + rnd() * .8); s.down(b.x + w.r, b.y); } else wait = 20;
     }
     if (s.state === 'draw') { plan.a += 430 / w.r / 60; s.move(plan.x + Math.cos(plan.a) * w.r, plan.y + Math.sin(plan.a) * w.r); }
-    if (s.state === 'held') { const d = Math.min(999, ...s.pikes.filter(k => !(k.daze > 0) && !(k.gone > 0)).map(k => nearPath(s.loop.p, k.x, k.y, true).d)); if (s.loop.t > max || (max < 90 && d < w.nerve)) { s.up(); wait = w.think * (.6 + rnd() * .8); } }
+    if (s.state === 'held') { const d = Math.min(999, ...s.pikes.filter(k => !(k.daze > 0) && !(k.gone > 0)).map(k => nearPath(s.loop.p, k.x, k.y, true).d)); if (s.loop.t > max || (max < 90 && (d < w.nerve || s.fuse() < 1.2))) { s.up(); wait = w.think * (.6 + rnd() * .8); } }
     s.step(); for (const e of s.events) { if (e.e === 'bank') got.push(...e.fish.map(f => f.sid)); if (e.e === 'snap') wait = w.think; } s.events.length = 0;
   }
   return { score: s.score, gold: s.stats.gold, secs: s.t, got };
@@ -25,16 +25,17 @@ for (const [name, w] of Object.entries(WHO).filter(([n]) => !process.argv[2] || 
   console.log('  caught: ' + TIERS.map((t, i) => `${t.name} ${(tiers[i] / all * 100).toFixed(2)}%`).join(', ') + `\n  runs for each: Legendary 1 in ${(1 / tiers[4]).toFixed(1)}, Mythical 1 in ${(1 / tiers[5]).toFixed(0)}`);
   const base = r => Math.min(300, Math.sqrt(r.score) * .55) + r.gold * 10;
   const lives = Array.from({ length: 41 }, () => {
-  let coins = 0, runs = Math.floor(Math.random() * 1000), start = runs, perk = 0, own = 0, dex = new Set(), sets = {}, marks = [], half = 0, full = 0; 
-  while ((own < ROPES.length - 1 || !full) && runs - start < 30000) {
-    const r = R[(runs * 7 + Math.floor(runs / N) * 13) % N]; runs++; coins += base(r) * (1 + perk / 100) + (runs % w.daily === 0 ? day : 0) + (runs - start < 26 ? 45 : 8);
-    const pond = new Sim({ seed: Math.floor(Math.random() * 1e9) }).local;
-    // each later pass through the same runs re-rolls species with the measured odds, so rare fish are not repeated by the sample
-    for (const t of tiers.keys()) { let n = tiers[t]; n = Math.floor(n) + (Math.random() < n % 1 ? 1 : 0); for (; n--;) { const l = SPECIES.filter(q => q.tier === t), here = pond[t], q = t === 3 && Math.random() < .5 ? l[l.length - 1] : here[Math.floor(Math.random() * here.length)]; coins += CATCH[t] * .9; if (!dex.has(q.id)) { dex.add(q.id); coins += FIND[t]; if (l.every(z => dex.has(z.id)) && !sets[t]) { sets[t] = 1; coins += SETS[t]; } } } }
+  let coins = 0, runs = Math.floor(Math.random() * 1000), start = runs, perk = 0, own = 0, dex = new Set(), sets = {}, marks = [], half = 0, full = 0, one = 0, five = 0; 
+  while ((own < ROPES.length - 1 || !full || !half) && runs - start < 30000) {
+    const r = R[(runs * 7 + Math.floor(runs / N) * 13) % N]; runs++; coins += base(r) * (1 + perk / 100) + (runs % w.daily === 0 ? day : 0) + (runs - start < 26 ? 38 : 8);
+    // everything up to epic comes from the runs themselves; the sample is too small for the top two, so those are rolled at the measured rate
+    const got = r.got.filter(q => SPECIES[q].tier < 4); for (const t of [4, 5]) { const l = SPECIES.filter(q => q.tier === t); let n = tiers[t]; for (n = Math.floor(n) + (Math.random() < n % 1 ? 1 : 0); n--;) got.push(l[Math.floor(Math.random() * l.length)].i); }
+    for (const x of got) { const q = SPECIES[x], t = q.tier; coins += CATCH[t] * .9; if (!dex.has(q.id)) { dex.add(q.id); coins += FIND[t]; if (!sets[t] && SPECIES.every(z => z.tier !== t || dex.has(z.id))) { sets[t] = 1; coins += SETS[t]; } } }
+    if (runs - start === 1) one = dex.size; if (runs - start === 5) five = dex.size;
     if (!half && dex.size >= 20) half = runs - start; if (!full && dex.size === SPECIES.length) full = runs - start;
     while (own < ROPES.length - 1 && coins >= ROPES[own + 1].price) { own++; coins -= ROPES[own].price; perk = ROPES[own].perk; marks.push(runs - start); }
   }
-  return [...marks, half, full]; });
+  return [...marks, half, full, one, five]; });
   const mid = i => lives.map(l => l[i]).sort((a, b) => a - b)[20], hrs = n => `${f(n)} runs, ${(n * mins / 60).toFixed(1)} h`, K = ROPES.length - 1;
-  console.log('  coins a run: ' + f(avg(base)) + ' before extras\n  ropes, buying in order (middle of 41 lives): ' + ROPES.slice(1).map((r, i) => `${r.name} ${hrs(mid(i))}`).join(' | ') + `\n  collection: 20 fish after ${mid(K)} runs, all ${SPECIES.length} after ${hrs(mid(K + 1))}`);
+  console.log('  coins a run: ' + f(avg(base)) + ' before extras\n  ropes, buying in order (middle of 41 lives): ' + ROPES.slice(1).map((r, i) => `${r.name} ${hrs(mid(i))}`).join(' | ') + `\n  collection: ${mid(K + 2)} fish after 1 run, ${mid(K + 3)} after 5, 20 after ${mid(K)} runs, all ${SPECIES.length} after ${hrs(mid(K + 1))}`);
 }

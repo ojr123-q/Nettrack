@@ -51,8 +51,11 @@
     { id: 's100', n: 'Regent', d: 'Score 100,000', k: { c: '#c22d1f', p: '#ffd84d', pat: 'gold', crown: true }, s: 1.25 },
     { id: 'dex', n: 'Aurora', d: 'Find every fish', k: { c: '#fff6e6', p: '#ff7ddb', pat: 'stars', fin: '#6accff', tail: 1.8, fins: 1.5, orbit: '#ffc93f', crown: true }, s: 1.3 }
   ];
+  const HABIT = { // what to say when it first swims into a loop, and in the album
+    piranha: ['Piranha! It eats the fish beside it', 'Eats its neighbours'], trout: ['Rainbow Trout! It will leap out soon', 'Leaps out if you wait'], lion: ['Lionfish! Its spines slow the pikes', 'Slows the pikes'],
+    eel: ['Electric Eel! Let go before it sparks', 'Shocks the rope, stuns pikes'], sword: ['Swordfish! Well caught', 'Darts, then rests'], mandarin: ['Mandarinfish! It calls fish from afar', 'Calls fish from afar'] };
   /* ---- the collection: every species caught, how often, and its best catch ---- */
-  const FIND = [5, 10, 25, 75, 300, 1500], CATCH = [0, 0, 0, 3, 30, 300], SETS = [50, 100, 250, 1000, 3000, 10000]; // coins for a first find, for any catch, and for finishing a tier
+  const FIND = [3, 6, 15, 50, 300, 1500], CATCH = [0, 0, 0, 3, 30, 300], SETS = [40, 80, 200, 600, 3000, 10000]; // coins for a first find, for any catch, and for finishing a tier
   function collect(e) { // returns the star of this loop
     let star = null, fresh = 0;
     for (const f of e.fish) {
@@ -69,8 +72,8 @@
   let won = [];
   function feat(id) {
     if (S.feats[id]) return;
-    S.feats[id] = 1; S.coins += 50; const f = FEATS.find(x => x.id === id); won.push(f); save();
-    if (mode === 'play') toast(`${f.n} joined your pond! +50 coins`);
+    S.feats[id] = 1; S.coins += 20; const f = FEATS.find(x => x.id === id); won.push(f); save();
+    if (mode === 'play') toast(`${f.n} joined your pond! +20 coins`);
   }
 
   /* ---- daily: one UTC day boundary for everyone ---- */
@@ -138,7 +141,7 @@
     }
     const teach = !S.taught;
     const seed = o.seed != null ? o.seed : o.daily ? dailySeed(today()) : Math.floor(Math.random() * Code.seedMax);
-    run = { seed, daily: o.daily ? today() : '', target: o.target || 0, revived: false, coins: 0, done: false, lost: 0, extra: 0, found: [], star: null, teach, lesson: teach, fair: 0, hold: 0 };
+    run = { seed, daily: o.daily ? today() : '', target: o.target || 0, revived: false, coins: 0, done: false, lost: 0, extra: 0, told: {}, found: [], star: null, teach, lesson: teach, fair: 0, hold: 0 };
     if (run.daily) { S.daily.date = run.daily; S.daily.score = 0; S.daily.share = ''; save(); } // locked before the first touch
     sim = new Sim({ seed, tutorial: teach, twist: run.daily ? twistOf(run.daily) : '' }); fx = []; parts = []; texts = []; fly = []; won = []; shake = shown = flash = bump = count = gasp = pull = 0; tip = reveal = null; A.forget(); $('home').classList.remove('go'); freeze = acc = 0; paused = false; finger = null;
     mode = 'play'; show(null); $('hud').hidden = false; layout(); hudState = {}; hud();
@@ -149,7 +152,9 @@
   const say = (s, c) => { texts.push({ s, c, x: W / 2, y: sim && sim.loop ? (sim.loop.c.y > H / 2 ? 60 : H - 60) : H * .36, z: 40, t: 0, d: 1.25 }); };
   const hint = s => { $('hint').hidden = !s; if (s) $('hint').textContent = s; };
   let toasts = [], toastT = 0; // two messages at once take turns, so neither is lost
-  function toast(s) { if (toastT) { if (toasts.length < 3) toasts.push(s); return; } const d = document.createElement('div'); d.textContent = s; $('toast').replaceChildren(d); setTimeout(() => d.remove(), 2400); toastT = setTimeout(() => { toastT = 0; if (toasts.length) toast(toasts.shift()); }, 1300); }
+  function toast(s, now) { // now: advice that is only useful this second goes first, and the message it displaces comes back after it
+    if (now && toastT) { clearTimeout(toastT); toastT = 0; const d = $('toast').firstChild; if (d) toasts.unshift(d.textContent); }
+    if (toastT) { if (toasts.length < 3) toasts.push(s); return; } const d = document.createElement('div'); d.textContent = s; $('toast').replaceChildren(d); setTimeout(() => d.remove(), 2400); toastT = setTimeout(() => { toastT = 0; if (toasts.length) toast(toasts.shift()); }, 1300); }
   const burst = (x, y, n, cs, v) => { for (let i = 0; i < n && parts.length < 160; i++) { const a = Math.random() * 6.28, s = (v || 120) * (.3 + Math.random()); parts.push({ x, y, vx: Math.cos(a) * s, vy: Math.sin(a) * s, r: 2 + Math.random() * 5, c: cs[i % cs.length], t: 0, d: .4 + Math.random() * .5 }); } };
 
   function onEvent(e) {
@@ -180,11 +185,15 @@
         if (!run.target && !run.passed && S.best && sim.score > S.best) { run.passed = true; Sfx.play('win'); say('New best!', A.SUN); }
         break;
       }
-      case 'snap': { const b = sim.pikes.reduce((m, o) => !m || Math.hypot(o.x - e.x, o.y - e.y) < Math.hypot(m.x - e.x, m.y - e.y) ? o : m, null); if (b) b.ch = .42; } Sfx.play('snap'); buzz([60, 40, 90]); freeze = .14; shake = 14; wave(e.x, e.y, 1.3); run.lost = Math.max(run.lost, e.lost);
+      case 'snap': { const b = e.why === 'shock' ? null : sim.pikes.reduce((m, o) => !m || Math.hypot(o.x - e.x, o.y - e.y) < Math.hypot(m.x - e.x, m.y - e.y) ? o : m, null); if (b) b.ch = .42; } Sfx.play('snap'); buzz([60, 40, 90]); freeze = .14; shake = 14; wave(e.x, e.y, 1.3); run.lost = Math.max(run.lost, e.lost);
         if (e.p.length > 3) { let bi = 0, bd = 1e9; e.p.forEach((o, i) => { const q = Math.hypot(o.x - e.x, o.y - e.y); if (q < bd) { bd = q; bi = i; } }); if (e.closed) e.p = e.p.slice(bi).concat(e.p.slice(0, bi)); else e.cut = clamp(bi, 1, e.p.length - 1); } // it parts where it was bitten
         fx.push({ t: 0, d: .7, p: e.p, snap: true, cut: e.cut, x: e.x, y: e.y }); burst(e.x, e.y, 18, [rope().a, A.CORAL], 210);
-        texts.push({ s: e.why === 'inside' ? 'Pike in the loop!' : 'Snapped!', c: A.CORAL, x: clamp(e.x, 130, W - 130), y: clamp(e.y, 80, H - 60), z: 32, t: 0, d: 1.2 }); if (S.runs < 3) toast(e.why === 'inside' ? 'Draw your loop clear of the pike' : e.closed ? 'Let go sooner, before it hits the rope' : 'Pike bite the rope while you draw too'); break;
+        texts.push({ s: e.why === 'inside' ? 'Pike in the loop!' : e.why === 'shock' ? 'Zapped!' : 'Snapped!', c: A.CORAL, x: clamp(e.x, 130, W - 130), y: clamp(e.y, 80, H - 60), z: 32, t: 0, d: 1.2 }); if (e.why === 'shock') toast('Let go before the eel sparks'); else if (S.runs < 3) toast(e.why === 'inside' ? 'Draw your loop clear of the pike' : e.closed ? 'Let go sooner, before it hits the rope' : 'Pike bite the rope while you draw too'); break;
       case 'pike': toast(sim.pikes[sim.pikes.length - 1].kind.id === 'darter' ? 'A darter! Watch for its charge' : sim.pikes[sim.pikes.length - 1].kind.id === 'lurker' ? 'A lurker. Slow, but sneaky' : S.runs < 3 ? 'Pike! Let go before it hits your rope' : 'Pike in the pond!'); break;
+      case 'trait': { const id = SP[e.sid].id; if (run.told[id] || (S.dex[id] || [0])[0] > 4) break; run.told[id] = 1; toast(HABIT[id][0], true); break; }
+      case 'eaten': Sfx.play('empty'); wave(e.x, e.y, .6); burst(e.x, e.y, 9, ['#ff6a5a', A.MILK], 90); texts.push({ s: 'Chomp!', c: '#ff8a7a', x: clamp(e.x, 60, W - 60), y: e.y, z: 20, t: 0, d: .8 }); break;
+      case 'leap': Sfx.play('join', 6); wave(e.x, e.y, .8); wave(e.tx, e.ty, .9); burst(e.tx, e.ty, 9, [A.MILK, '#bfeee8'], 100); texts.push({ s: 'It leapt out!', c: A.MILK, x: clamp(e.tx, 90, W - 90), y: clamp(e.ty - 20, 60, H - 40), z: 20, t: 0, d: 1 }); break;
+      case 'spark': Sfx.play('charge'); buzz([20, 40, 20]); texts.push({ s: 'Let go!', c: '#fff36b', x: clamp(sim.loop.c.x, 90, W - 90), y: sim.loop.c.y, z: 30, t: 0, d: .9 }); break;
       case 'charge': Sfx.play('charge'); buzz(18); break;
       case 'gold': Sfx.play('gold'); break;
       case 'frenzy': { Sfx.play('frenzy'); say('Frenzy! x2', A.SUN); const gap = (run.target || S.best) - sim.score; if (gap > 0 && gap < sim.score * .5) toast(`${fmt(gap)} to beat ${run.target ? 'your friend' : 'your best'}`); break; }
@@ -237,6 +246,11 @@
   const looks = () => FEATS.filter(f => S.feats[f.id]);
   const AIR = Array.from({ length: 12 }, (_, i) => ({ a: (i * 137) % 390, b: (i * 211) % 700, s: .7 + (i % 4) * .22, v: 9 + (i % 5) * 4 }));
   let dtv = 0;
+  function habit(f) { // a ring that runs down for the fish on a timer
+    if (f.trait === 'calls') { if (!calm) { const q = clock * .8 % 1; g.save(); g.strokeStyle = '#f2a2f0'; g.globalAlpha = .7 * (1 - q); g.lineWidth = 3; g.beginPath(); g.arc(f.x, f.y, 14 + q * 120, 0, 6.29); g.stroke(); g.restore(); } return; }
+    const left = f.trait === 'shocks' ? 1 - f.in / Cinch.FUSE : f.trait === 'leaps' ? 1 - f.in / 2.8 : f.trait === 'eats' ? 1 - f.in % 2.2 / 2.2 : 0; if (left <= 0) return;
+    g.save(); g.lineCap = 'round'; g.lineWidth = 7; g.strokeStyle = A.INK; g.beginPath(); g.arc(f.x, f.y, 27, 0, 6.29); g.stroke(); g.lineWidth = 4; g.strokeStyle = left < .32 ? A.CORAL : f.trait === 'shocks' ? '#fff36b' : A.MILK; g.beginPath(); g.arc(f.x, f.y, 27, -1.571, -1.571 + 6.283 * left); g.stroke(); g.restore();
+  }
   function halo(f, tier) { // rarity shows before the catch: a soft ring for rare, a glow and sparks above that
     const c = A.RARITY[tier], z = f.s * 20, big = tier > 3, ck = calm ? 1 : clock; g.save();
     if (big && f.life != null) { g.strokeStyle = c; g.globalAlpha = f.life < 5 && !calm ? .55 + .45 * Math.sin(clock * 14) : .95; g.lineWidth = 3; g.lineCap = 'round'; g.beginPath(); g.arc(f.x, f.y, z * 2.1, -1.571, -1.571 + 6.283 * clamp(f.life / 20, 0, 1)); g.stroke(); } // how long it will stay
@@ -301,7 +315,9 @@
     if (L) { // taut rope: springs on lock, trembles as a pike closes in
       const sp = flash > 0 && !calm ? 1 + Math.sin(flash * 9) * .05 * flash : 1, tr = calm ? 0 : heat * 2.2;
       const q = L.p.map((o, i) => ({ x: L.c.x + (o.x - L.c.x) * sp + Math.sin(clock * 41 + i * .55) * tr, y: L.c.y + (o.y - L.c.y) * sp + Math.cos(clock * 37 + i * .62) * tr }));
+      if (sim.has('guards')) { g.save(); g.strokeStyle = 'rgba(255,214,190,.42)'; g.lineWidth = 27; g.lineJoin = 'round'; g.beginPath(); q.forEach(o => g.lineTo(o.x, o.y)); g.closePath(); g.stroke(); g.restore(); }
       A.rope(g, q, true, skin, clock * 2, 8.5 + flash * 5, heat * (calm ? 1 : .6 + .4 * Math.sin(clock * 24)));
+      for (const f of sim.fish) if (f.on && f.trait) habit(f); // on top of everything, so a countdown is never hidden
       if (flash > .5) { A.path(g, q, true); g.strokeStyle = `rgba(255,255,255,${(flash - .5) * 1.6})`; g.lineWidth = 15; g.stroke(); }
     }
     for (const p of sim.pikes) {
@@ -534,7 +550,7 @@
     if (tab === 'friends') modal('Album', tabs + `<p>Each feat brings a new fish to your pond. Some grow as you keep playing.</p><div class="grid">${FEATS.map(f => `<div class="cell ${S.feats[f.id] ? '' : 'no'}"><canvas data-a="fish:${f.id}"></canvas>${S.feats[f.id] ? f.n : '???'}<span>${!S.feats[f.id] || !GROW[f.id] ? f.d : grown(f.id) > 1 ? 'Fully grown' : `${fmt(S.life[GROW[f.id][0]])}/${fmt(GROW[f.id][1 + grown(f.id)])} to grow`}</span></div>`).join('')}</div>`);
     else modal('Album', tabs + `<div class="dexbar"><i><b style="width:${n / SP.length * 100}%"></b></i><span>${n === SP.length ? 'Collection complete!' : `${SP.length - n} still to find`}</span></div>`
       + (S.catches.length ? `<h3>Best catches</h3><ol class="top5">${S.catches.map(q => { const f = SP.find(x => x.id === q.id); return `<li><b><u style="--r:${A.RARITY[f.tier]}"></u>${f.name}</b><span>+${fmt(q.v)}</span></li>`; }).join('')}</ol>` : '')
-      + TIERS.map((t, i) => { const l = SP.filter(f => f.tier === i), got = l.filter(f => S.dex[f.id]).length; return `<h3 class="tier" style="--r:${A.RARITY[i]}"><u></u>${t.name}<span>${got}/${l.length}. ${S.sets[i] ? 'Set bonus won' : `Find all for ${fmt(SETS[i])} coins`}</span></h3><div class="grid">${l.map(f => { const d = S.dex[f.id]; return `<div class="cell sp ${d ? '' : 'un'}" style="--r:${A.RARITY[i]}"><canvas data-a="sp:${f.id}" ${d ? '' : 'data-dark="1"'}></canvas>${d ? f.name : '???'}<span>${d ? `${fmt(f.val)} points<br>Caught ${fmt(d[0])}<br>Best +${fmt(d[1])}` : `${fmt(f.val)} points`}</span></div>`; }).join('')}</div>`; }).join('')
+      + TIERS.map((t, i) => { const l = SP.filter(f => f.tier === i), got = l.filter(f => S.dex[f.id]).length; return `<h3 class="tier" style="--r:${A.RARITY[i]}"><u></u>${t.name}<span>${got}/${l.length}. ${S.sets[i] ? 'Set bonus won' : `Find all for ${fmt(SETS[i])} coins`}</span></h3><div class="grid">${l.map(f => { const d = S.dex[f.id]; return `<div class="cell sp ${d ? '' : 'un'}" style="--r:${A.RARITY[i]}"><canvas data-a="sp:${f.id}" ${d ? '' : 'data-dark="1"'}></canvas>${d ? f.name : '???'}<span>${d ? `${fmt(f.val)} points<br>Caught ${fmt(d[0])}<br>Best +${fmt(d[1])}${HABIT[f.id] ? `<i>${HABIT[f.id][1]}</i>` : ''}` : `${fmt(f.val)} points`}</span></div>`; }).join('')}</div>`; }).join('')
       + '<p class="note">Points are added to your loop, then multiplied by your combo. Legendary and mythical fish only visit for a while, ignore the lure, and match any colour. Each pond holds only some species, so try another.</p>');
     cellArt($('m-b'));
   }
