@@ -538,7 +538,7 @@
       + '<p class="note">Points are added to your loop, then multiplied by your combo. Legendary and mythical fish only visit for a while, ignore the lure, and match any colour. Each pond holds only some species, so try another.</p>');
     cellArt($('m-b'));
   }
-  const has = q => S.ropes.includes(q.id) || Native.owns('rope.' + q.id);
+  const has = q => S.ropes.includes(q.id); // ropes are earned with coins, never sold
   let buying = '', buyAt = 0;
   function shop(msg) {
     const at = document.activeElement && (document.activeElement.dataset.rope || document.activeElement.dataset.pond), l = level(S.xp).l, top = $('modal').hidden ? 0 : $('modal').firstElementChild.scrollTop, was = buying;
