@@ -6,8 +6,8 @@
   const calm = matchMedia('(prefers-reduced-motion:reduce)').matches;
 
   /* ---- save: one versioned key, merged over defaults, never throws ---- */
-  const KEY = 'cinch.v1';
-  const fresh = () => ({ v: 1, coins: 0, best: 0, xp: 0, runs: 0, dare: 0, taught: false, rope: 'classic', ropes: ['classic'], pond: 'lagoon', feats: {}, seen: 0, top: [], life: { fish: 0, gold: 0, close: 0, match: 0, big: 0, pike: 0, loop: 0 }, week: { id: 0, mask: 0, sum: 0, last: 0, paid: 0 }, goals: { date: '', a: 0, b: 0, c: 0, paid: 0 }, pending: { on: false }, daily: { date: '', score: 0, days: 0, share: '' }, set: { sound: true, music: true, haptics: true, lift: true } });
+  const KEY = 'cinch.v1', SP = Cinch.SPECIES, TIERS = Cinch.TIERS;
+  const fresh = () => ({ v: 1, coins: 0, best: 0, xp: 0, runs: 0, dare: 0, dex: {}, sets: {}, catches: [], dexSeen: 0, taught: false, rope: 'classic', ropes: ['classic'], pond: 'lagoon', feats: {}, seen: 0, top: [], life: { fish: 0, gold: 0, close: 0, match: 0, big: 0, pike: 0, loop: 0 }, week: { id: 0, mask: 0, sum: 0, last: 0, paid: 0 }, goals: { date: '', a: 0, b: 0, c: 0, paid: 0 }, pending: { on: false }, daily: { date: '', score: 0, days: 0, share: '' }, set: { sound: true, music: true, haptics: true, lift: true } });
   const parse = r => { try { const s = JSON.parse(r); return s && typeof s === 'object' && s.v === 1 ? s : null; } catch (e) { return null; } };
   const kept = k => { try { return localStorage.getItem(k); } catch (e) { return null; } };
   function load(raw) { // the live save, or last launch's good copy if it is damaged
@@ -19,9 +19,11 @@
         d[k] = typeof d[k] === 'object' && !Array.isArray(d[k]) ? Object.assign(d[k], s[k]) : s[k];
       }
     } catch (e) { /* corrupt or blocked storage: play on with defaults */ }
-    for (const k of ['coins', 'best', 'xp', 'runs', 'dare']) if (!Number.isFinite(d[k]) || d[k] < 0) d[k] = 0; else d[k] = Math.min(Math.floor(d[k]), 1e9);
+    for (const k of ['coins', 'best', 'xp', 'runs', 'dare', 'dexSeen']) if (!Number.isFinite(d[k]) || d[k] < 0) d[k] = 0; else d[k] = Math.min(Math.floor(d[k]), 1e9);
     for (const o of [d.life, d.goals, d.week]) for (const k in o) if (k !== 'date' && (!Number.isFinite(o[k]) || o[k] < 0)) o[k] = 0;
     d.top = d.top.filter(x => x && Number.isFinite(x.s)).slice(0, 5);
+    for (const id in d.dex) { const q = d.dex[id]; if (!SP.some(f => f.id === id) || !Array.isArray(q) || !(q[0] > 0) || !(q[1] >= 0)) delete d.dex[id]; }
+    d.catches = d.catches.filter(x => x && SP.some(f => f.id === x.id) && Number.isFinite(x.v)).slice(0, 3);
     if (!d.ropes.includes('classic')) d.ropes.push('classic');
     return d;
   }
@@ -46,8 +48,24 @@
     { id: 'goals', n: 'Clover', d: 'Finish all 3 daily goals', k: { c: '#9be07a', p: '#ffffff', pat: 'spot' } },
     { id: 'big', n: 'Goliath', d: '14 in one loop', k: { c: '#56657f', p: '#fff4e0', pat: 'patch' }, s: 1.4 },
     { id: 'week', n: 'Luna', d: 'Finish 7 daily ponds', k: { c: '#c8d6f5', p: '#3d5a94', pat: 'spot' } },
-    { id: 's100', n: 'Regent', d: 'Score 100,000', k: { c: '#c22d1f', p: '#ffd84d', pat: 'gold', crown: true }, s: 1.25 }
+    { id: 's100', n: 'Regent', d: 'Score 100,000', k: { c: '#c22d1f', p: '#ffd84d', pat: 'gold', crown: true }, s: 1.25 },
+    { id: 'dex', n: 'Aurora', d: 'Find every fish', k: { c: '#fff6e6', p: '#ff7ddb', pat: 'stars', fin: '#6accff', tail: 1.8, fins: 1.5, orbit: '#ffc93f', crown: true }, s: 1.3 }
   ];
+  /* ---- the collection: every species caught, how often, and its best catch ---- */
+  const FIND = [5, 10, 25, 75, 300, 1500], CATCH = [0, 0, 0, 3, 30, 300], SETS = [50, 100, 250, 1000, 3000, 10000]; // coins for a first find, for any catch, and for finishing a tier
+  function collect(e) { // returns the star of this loop
+    let star = null, fresh = 0;
+    for (const f of e.fish) {
+      const q = SP[f.sid], v = Math.round(q.val * e.mul), had = S.dex[q.id], d = had || (S.dex[q.id] = [0, 0]); d[0]++; d[1] = Math.max(d[1], v); S.coins += CATCH[q.tier]; run.extra += CATCH[q.tier];
+      if (!had) { fresh++; S.coins += FIND[q.tier]; run.extra += FIND[q.tier]; run.found.push(q.i); }
+      if (q.tier > 1) S.catches = S.catches.concat({ id: q.id, v }).sort((a, b) => b.v - a.v).slice(0, 3);
+      if (!star || (q.tier - star.q.tier || !had - !star.had || v - star.v) > 0) star = { q, v, had: !!had };
+    }
+    if (fresh) TIERS.forEach((t, i) => { if (!S.sets[i] && SP.every(q => q.tier !== i || S.dex[q.id])) { S.sets[i] = 1; S.coins += SETS[i]; run.extra += SETS[i]; toast(`Every ${t.name} fish found! +${fmt(SETS[i])} coins`); Sfx.play('win'); } });
+    if (fresh && SP.every(q => S.dex[q.id])) feat('dex');
+    if (star) { star.fresh = fresh; if (!run.star || star.v > run.star.v) run.star = star; }
+    return star;
+  }
   let won = [];
   function feat(id) {
     if (S.feats[id]) return;
@@ -98,7 +116,7 @@
 
   /* ---- run state ---- */
   let sim = new Sim({ seed: (Math.random() * 2 ** 32) >>> 0, tutorial: true }), mode = 'home', run = null, paused = false;
-  let fx = [], parts = [], texts = [], freeze = 0, shake = 0, clock = 0, acc = 0, last = 0, banner = 0, shown = 0, fly = [], flash = 0, bump = 0, beatT = 0, count = 0, gasp = 0, pull = 0, tip = null, due = null;
+  let fx = [], parts = [], texts = [], freeze = 0, shake = 0, clock = 0, acc = 0, last = 0, banner = 0, shown = 0, fly = [], flash = 0, bump = 0, beatT = 0, count = 0, gasp = 0, pull = 0, tip = null, due = null, reveal = null;
   const rope = () => A.ROPES.find(r => r.id === S.rope) || A.ROPES[0], pond = () => A.PONDS.find(p => p.id === S.pond) || A.PONDS[0];
   const buzz = p => { if (S.set.haptics) Native.buzz(p); };
   const wave = (x, y, p) => Water.ripple(x * k + ox, y * k + oy, p);
@@ -120,9 +138,9 @@
     }
     const teach = !S.taught;
     const seed = o.seed != null ? o.seed : o.daily ? dailySeed(today()) : Math.floor(Math.random() * Code.seedMax);
-    run = { seed, daily: o.daily ? today() : '', target: o.target || 0, revived: false, coins: 0, done: false, lost: 0, teach, lesson: teach, fair: 0, hold: 0 };
+    run = { seed, daily: o.daily ? today() : '', target: o.target || 0, revived: false, coins: 0, done: false, lost: 0, extra: 0, found: [], star: null, teach, lesson: teach, fair: 0, hold: 0 };
     if (run.daily) { S.daily.date = run.daily; S.daily.score = 0; S.daily.share = ''; save(); } // locked before the first touch
-    sim = new Sim({ seed, tutorial: teach, twist: run.daily ? twistOf(run.daily) : '' }); fx = []; parts = []; texts = []; fly = []; won = []; shake = shown = flash = bump = count = gasp = pull = 0; tip = null; A.forget(); $('home').classList.remove('go'); freeze = acc = 0; paused = false; finger = null;
+    sim = new Sim({ seed, tutorial: teach, twist: run.daily ? twistOf(run.daily) : '' }); fx = []; parts = []; texts = []; fly = []; won = []; shake = shown = flash = bump = count = gasp = pull = 0; tip = reveal = null; A.forget(); $('home').classList.remove('go'); freeze = acc = 0; paused = false; finger = null;
     mode = 'play'; show(null); $('hud').hidden = false; layout(); hudState = {}; hud();
     hint(teach ? 'Draw a loop around some fish' : '');
     if (!teach) say(run.daily ? TWISTS[twistOf(run.daily)].name : run.target ? `Beat ${fmt(run.target)}` : 'Go fish!', A.SUN);
@@ -147,6 +165,9 @@
         const tag = e.pike ? 'Pike caught! +3' : e.close ? `Cinched it! x${sim.T.closeMul}` : e.same ? 'All one colour! x2' : e.n >= 12 ? 'Colossal!' : e.n >= 8 ? 'Big haul!' : e.sec ? '+3 seconds' : '';
         if (e.next > e.combo) texts.push({ s: `Combo x${e.next}!`, c: A.SUN, x: clamp(x, 110, W - 110), y: y > 150 ? y - 98 : y + 80, z: 20 + e.next * 2, t: -.32, d: 1.2 });
         if (tag) texts.push({ s: tag, c: e.close ? A.CORAL : A.MILK, x: clamp(x, 152, W - 152), y: clamp(y + 46, 0, H - 24), z: e.close ? 31 : 22, t: -.32, d: 1.2 });
+        const star = collect(e);
+        if (star && star.q.tier < 4) { texts.push({ s: `${star.had ? '' : 'New! '}${star.q.name} +${fmt(star.v)}`, c: A.RARITY[star.q.tier], x: clamp(x, 130, W - 130), y: clamp(y + 46, 0, H - 24) + (tag ? 27 : 0) - (y > H - 100 ? 54 : 0), z: star.q.tier > 1 ? 23 : 18, t: -.32, d: star.q.tier > 1 ? 1.7 : 1.2 }); if (star.q.tier === 3) Sfx.play('epic'); }
+        else if (star) { const m = star.q.tier > 4; reveal = { t: 0, d: m ? 3 : 1.7, ...star }; freeze = reveal.d; finger = null; Sfx.play(m ? 'myth' : 'legend'); buzz(m ? [40, 80, 40, 80, 40, 200, 160] : [30, 60, 90]); }
         if (e.dazed && !S.feats.pike) toast('The pike is dazed. Loop it!');
         if (!e.nerve && e.n >= 3 && S.runs < 4 && !run.nudge) { run.nudge = 1; toast('Lure 2 more fish in to grow your combo'); }
         if (e.pike) feat('pike');
@@ -166,6 +187,8 @@
       case 'charge': Sfx.play('charge'); buzz(18); break;
       case 'gold': Sfx.play('gold'); break;
       case 'frenzy': { Sfx.play('frenzy'); say('Frenzy! x2', A.SUN); const gap = (run.target || S.best) - sim.score; if (gap > 0 && gap < sim.score * .5) toast(`${fmt(gap)} to beat ${run.target ? 'your friend' : 'your best'}`); break; }
+      case 'rare': { const q = SP[e.sid]; Sfx.play('omen', q.tier); buzz(24); toast(q.tier > 4 ? 'Something mythical is here!' : 'A legendary fish swims in!'); break; }
+      case 'gone': toast('It got away...'); break;
       case 'shoal': toast('A shoal is passing!'); Sfx.play('gold'); break;
       case 'over': run.why = e.why; Sfx.play('over'); banner = 1.15; mode = 'ending'; hint(''); shown = sim.score; hud(); stash(); say(e.why === 'time' ? 'Time!' : 'Out of rope!', A.MILK); break;
     }
@@ -194,6 +217,7 @@
   }
   cv.addEventListener('pointerdown', e => {
     Sfx.init(); if (paused && count > 0 && finger === null) { finger = e.pointerId; try { cv.setPointerCapture(finger); } catch (x) { /* synthetic pointer */ } tip = world(e); return; } // ready during the countdown
+    if (reveal) { if (reveal.t > .7) { reveal = null; freeze = 0; } return; }
     if (mode !== 'play' || paused || (finger !== null && !e.isPrimary)) return;
     finger = e.pointerId; try { cv.setPointerCapture(finger); } catch (x) { /* synthetic pointer */ }
     if (sim.state === 'held') sim.up(); // recover from a lift the system never reported
@@ -212,17 +236,43 @@
   const looks = () => FEATS.filter(f => S.feats[f.id]);
   const AIR = Array.from({ length: 12 }, (_, i) => ({ a: (i * 137) % 390, b: (i * 211) % 700, s: .7 + (i % 4) * .22, v: 9 + (i % 5) * 4 }));
   let dtv = 0;
+  function halo(f, tier) { // rarity shows before the catch: a soft ring for rare, a glow and sparks above that
+    const c = A.RARITY[tier], z = f.s * 20, big = tier > 3; g.save();
+    if (tier === 2) { g.globalAlpha = .5; g.strokeStyle = c; g.lineWidth = 1.5; g.setLineDash([5, 6]); g.lineDashOffset = -clock * 9; g.beginPath(); g.arc(f.x, f.y, z + 4, 0, 6.29); g.stroke(); }
+    else {
+      g.fillStyle = c; for (let i = 1; i < 7; i++) { g.globalAlpha = big ? .085 : .05; A.ell(g, f.x, f.y, i * z * (big ? .42 : .26), i * z * (big ? .42 : .26)); }
+      if (tier === 5) { g.strokeStyle = '#fff'; for (let i = 0; i < 2; i++) { const q = (clock * .6 + i * .5) % 1; g.globalAlpha = .6 * (1 - q); g.lineWidth = 2.5; g.beginPath(); g.arc(f.x, f.y, z * (.8 + q * 2), 0, 6.29); g.stroke(); } }
+      for (let i = 0; i < (big ? 6 : 3); i++) { const a = clock * 1.5 + i * 6.283 / (big ? 6 : 3), l = Math.max(0, Math.sin(clock * 5 + i * 2)); g.globalAlpha = l; A.star(g, f.x + Math.cos(a) * z * 1.5, f.y + Math.sin(a * 1.3) * z * 1.2, 4.5, '#fff'); }
+    } g.restore();
+  }
+  /* a legend gets its own moment. The pond stands still, so it never costs the player time */
+  function drawReveal() {
+    const R = reveal, m = R.q.tier > 4, c = A.RARITY[R.q.tier], t = R.t, k0 = m ? .75 : .18, on = clamp((t - k0) / .28, 0, 1), out = clamp((R.d - t) / .25, 0, 1), cx = W / 2, cy = H * .42, k = A.LOOKS[R.q.id];
+    g.save(); g.globalAlpha = out; g.fillStyle = `rgba(6,9,30,${.86 * clamp(t / .16, 0, 1)})`; g.fillRect(-900, -900, W + 1800, H + 1800);
+    if (m && on < 1) { const q = clamp(t / k0, 0, 1); g.strokeStyle = c; for (let i = 0; i < 5; i++) { const z = (1 - (q + i * .2) % 1); g.globalAlpha = out * q * (1 - z) * .9; g.lineWidth = 5; g.beginPath(); g.arc(cx, cy, 20 + z * 300, 0, 6.29); g.stroke(); } } // the water draws in before it shows itself
+    if (on > 0) {
+      g.save(); g.translate(cx, cy); g.rotate(calm ? 0 : t * .35); for (let i = 0; i < 14; i++) { const a = i * 6.2832 / 14; g.globalAlpha = out * on * (i % 2 ? .13 : .26); g.fillStyle = m && i % 2 ? '#8f7bff' : c; g.beginPath(); g.moveTo(0, 0); g.lineTo(Math.cos(a) * 900, Math.sin(a) * 900); g.lineTo(Math.cos(a + .24) * 900, Math.sin(a + .24) * 900); g.fill(); } g.restore();
+      g.globalAlpha = out; g.fillStyle = c; for (let i = 1; i < 8; i++) { g.globalAlpha = out * .055; A.ell(g, cx, cy, i * 25 * on, i * 25 * on); } g.globalAlpha = out;
+      const e = 1 - (1 - on) ** 3, z = Math.min(m ? 3.6 : 3.1, 268 / A.longOf(1, k)) * (.55 + .45 * e), x = calm ? cx : cx - (1 - e) * 260 + 10, body = A.straight(x, cy, -.1 + (calm ? 0 : Math.sin(t * 1.6) * .05), A.longOf(z, k), t * 7, 5 * z); A.koi(g, body, z, k, t * 7, false, true);
+      for (let i = 0; i < (m ? 16 : 9); i++) { const a = i * 2.4 + t * .4, q = (t * .5 + i * .13) % 1; g.globalAlpha = out * on * (1 - q); A.star(g, cx + Math.cos(a) * (70 + q * 150), cy + Math.sin(a) * (60 + q * 130), m ? 9 : 7, i % 2 ? '#fff' : c); }
+      g.globalAlpha = 1; const pop = on < 1 ? .6 + on * .5 : 1.1 - Math.min(.1, (t - k0 - .28) * .5);
+      text(TIERS[R.q.tier].name + (R.had ? '' : ' - new!'), cx, cy - 146, (m ? 34 : 29) * pop, c, out * on); text(R.q.name, cx, cy + 128, Math.min(42, 560 / R.q.name.length) * pop, A.MILK, out * on); text('+' + fmt(R.v), cx, cy + 176, 38 * pop, A.SUN, out * on);
+    }
+    if (!calm && on > 0 && t - k0 < .3) { g.globalAlpha = (1 - (t - k0) / .3) * (m ? .9 : .55); g.fillStyle = '#fff'; g.fillRect(-900, -900, W + 1800, H + 1800); }
+    g.restore();
+  }
   function drawFish(list, alpha) {
     const pets = mode === 'home' ? looks() : [], ink = pond().print;
     const at = list.map((f, i) => {
       const pet = pets[i], s = pet ? (pet.s || 1) * 1.3 * (1 + .16 * grown(pet.id)) : (f.gold ? 1.3 : f.s) * 1.06;
+      const K = pet ? pet.k : A.look(f.sid);
       f.ph = (f.ph == null ? f.id * 1.7 : f.ph) + dtv * (4.5 + f.v * .085);
       const x = f.x + Math.cos(f.a) * f.v * DT * alpha, y = f.y + Math.sin(f.a) * f.v * DT * alpha;
       if (f.ra == null) f.ra = f.a; f.ra += Math.atan2(Math.sin(f.a - f.ra), Math.cos(f.a - f.ra)) * (1 - Math.exp(-10 * dtv)); // steady heads against a tight rope
-      return { f, s, k: pet ? pet.k : A.KINDS[f.k], p: A.chain(f.id, x, y, f.ra, A.koiLen(s), f.ph, (3.4 + f.v * .035) * s) };
+      return { f, s, k: K, p: A.chain(f.id, x, y, f.ra, A.longOf(s, K), f.ph, (3.4 + f.v * .035) * s) };
     });
-    for (const q of at) A.shadow(g, q.p, q.s);
-    for (const q of at) { if (q.f.gold) { g.fillStyle = 'rgba(255,226,120,.055)'; for (let i = 1; i < 8; i++) A.ell(g, q.f.x, q.f.y, i * 5.5, i * 5.5); for (let i = 0; i < 4; i++) { const a = clock * 1.3 + i * 1.7, l = Math.max(0, Math.sin(clock * 5 + i * 2)); g.fillStyle = `rgba(255,250,210,${l})`; A.ell(g, q.f.x + Math.cos(a) * 22, q.f.y + Math.sin(a * 1.3) * 18, 1.9 * l, 1.9 * l); } } A.koi(g, q.p, q.s, q.k, q.f.ph, ink); }
+    for (const q of at) A.shadow(g, q.p, q.s, q.k);
+    for (const q of at) { const tier = mode === 'home' ? 0 : SP[q.f.sid].tier; if (tier > 1 && !q.f.gold) halo(q.f, tier); if (q.f.gold) { g.fillStyle = 'rgba(255,226,120,.055)'; for (let i = 1; i < 8; i++) A.ell(g, q.f.x, q.f.y, i * 5.5, i * 5.5); for (let i = 0; i < 4; i++) { const a = clock * 1.3 + i * 1.7, l = Math.max(0, Math.sin(clock * 5 + i * 2)); g.fillStyle = `rgba(255,250,210,${l})`; A.ell(g, q.f.x + Math.cos(a) * 22, q.f.y + Math.sin(a * 1.3) * 18, 1.9 * l, 1.9 * l); } } A.koi(g, q.p, q.s, q.k, q.f.ph, ink); }
   }
   function text(s, x, y, z, c, a) {
     g.save(); g.globalAlpha = a; g.font = `${z}px Titan, Nunito, sans-serif`; g.textAlign = 'center'; g.textBaseline = 'middle'; g.lineJoin = 'round';
@@ -269,11 +319,11 @@
       if (f.snap) { g.save(); g.globalAlpha = 1 - q; if (f.p.length > 3) { const h = f.cut || f.p.length >> 1; [f.p.slice(0, h), f.p.slice(h)].forEach((z, i) => { g.save(); g.translate((i ? -1 : 1) * q * 26, q * q * 40); A.rope(g, z.map((o, j) => ({ x: o.x + Math.sin(j * .9 + t * 22) * 9 * (1 - q) * q * 3, y: o.y })), false, skin, 0); g.restore(); }); } g.restore(); continue; }
       const e = t < .06 ? 1 + t : t < .26 ? 1.06 - .95 * Math.pow((t - .06) / .2, 3) : .11 + .16 * Math.sin((t - .26) / .18 * 2.4), sp = clamp((t - .06) / .2, 0, 1) * 2.4, c = Math.cos(sp), z = Math.sin(sp);
       const T = o => { const x = (o.x - f.c.x) * e, y = (o.y - f.c.y) * e; return { x: f.c.x + x * c - y * z, y: f.c.y + x * z + y * c }; };
-      if (t < .27) for (const b of f.fish) { const o = T(b); A.fish(g, o.x, o.y, b.a + sp, b.s * (.5 + e * .5), A.KINDS[b.k], clock * 30); }
+      if (t < .27) for (const b of f.fish) { const o = T(b); A.fish(g, o.x, o.y, b.a + sp, b.s * (.5 + e * .5), A.look(b.sid), clock * 30); }
       g.save(); g.globalAlpha = t < .3 ? 1 : 1 - (t - .3) / .14; A.rope(g, f.p.map(T).filter((_, i) => t < .2 || i % 3 === 0), true, skin, clock * 8, 8.5 + Math.min(1, t / .26) * 3); g.restore();
       if (t > .26) { g.strokeStyle = `rgba(255,250,230,${1 - q})`; g.lineWidth = 7 * (1 - q) + 1; g.beginPath(); g.arc(f.c.x, f.c.y, 14 + (t - .26) * 420, 0, 6.29); g.stroke(); }
     }
-    for (const b of fly) { if (b.t < 0) continue; const q = b.t / b.d, e = q * q * (3 - 2 * q), x = b.x + (W / 2 - b.x) * e + Math.sin(q * 3.1) * b.o, y = b.y + (-oy / k + 30 - b.y) * e; A.fish(g, x, y, -1.57 + Math.sin(q * 9) * .4, .95 - q * .4, A.KINDS[b.k], clock * 26); }
+    for (const b of fly) { if (b.t < 0) continue; const q = b.t / b.d, e = q * q * (3 - 2 * q), x = b.x + (W / 2 - b.x) * e + Math.sin(q * 3.1) * b.o, y = b.y + (-oy / k + 30 - b.y) * e; A.fish(g, x, y, -1.57 + Math.sin(q * 9) * .4, .95 - q * .4, A.look(b.k), clock * 26); }
     for (const p of parts) { g.globalAlpha = 1 - p.t / p.d; g.fillStyle = p.c; g.beginPath(); g.arc(p.x, p.y, p.r, 0, 6.29); g.fill(); } g.globalAlpha = 1;
     if (L && L.n) { // the count sits beside the loop, never over the catch
       let a = 1e9, b = -1e9; for (const o of L.p) { a = Math.min(a, o.y); b = Math.max(b, o.y); }
@@ -291,6 +341,7 @@
       else { g.fillStyle = 'rgba(4,22,40,.18)'; A.ell(g, x + 4, y + 8, 5 * o.s, 3 * o.s, clock * .4 + o.a); g.fillStyle = P.bloom; A.ell(g, x, y, 5.4 * o.s, 3.2 * o.s, clock * .4 + o.a); g.fillStyle = 'rgba(255,255,255,.5)'; A.ell(g, x - 1, y - 1, 2 * o.s, 1.1 * o.s, clock * .4 + o.a); }
     }
     g.globalAlpha = 1; if (mode === 'home') title();
+    if (reveal) { g.save(); g.translate(ox, oy); g.scale(k, k); drawReveal(); g.restore(); }
     if (count > 0) { g.save(); g.translate(vw / 2 - W / 2, vh * .42 - H * .4); text(String(Math.ceil(count / .5)), W / 2, H * .4, 96, A.SUN, 1); g.restore(); }
   }
   /* the title is your own rope, and Play cinches it shut */
@@ -330,16 +381,16 @@
     if (paused) { const was = Math.ceil(count / .5); if ((count -= dt) <= 0) resumeNow(); else { if (Math.ceil(count / .5) < was) Sfx.play('tick'); dtv = 0; draw(0); } return; }
     slowT = slowT * .95 + dt * .05; if (!window.__hq && Water.ok && slowT > .023 && wq > .4 && clock > 2 && !capped && clock - dropAt > 3) { capped = wq < 1 && Math.abs(slowT - 1 / 30) < .0025; wq = capped ? 1 : wq * .7; dropAt = clock; slowT = .016; Water.size(vw, vh, wq); } // a steady 30 is a battery saver, not a slow phone
     // softer water before slower play
-    dtv = freeze > 0 ? 0 : dt; clock += dt; Water.step(dt); shake *= Math.pow(.002, dt); flash = Math.max(0, flash - dt / .22); bump = Math.max(0, bump - dt / .16); gasp = Math.max(0, gasp - dt / .26);
+    dtv = freeze > 0 ? 0 : dt; clock += dt; if (!calm) A.tick(clock); Water.step(dt); if (live.length && !$('modal').hidden) live.forEach(paint); shake *= Math.pow(.002, dt); flash = Math.max(0, flash - dt / .22); bump = Math.max(0, bump - dt / .16); gasp = Math.max(0, gasp - dt / .26);
     if (pull > 0 && (pull -= dt) <= 0) { pull = 0; start(); }
     for (const f of fx) if (f.cinch && !f.hit && f.t >= .26) { // everything lands on the crunch
       f.hit = true; if (f.close && !calm && (!run.gasp || clock - run.gasp > 12)) { gasp = 1; run.gasp = clock; } // rare enough to stay special
           if (f.n >= 6) shake = Math.min(9, f.n * .7); wave(f.c.x, f.c.y, 1.4); burst(f.c.x, f.c.y, 10 + Math.min(20, f.n * 2), [A.MILK, A.SUN, '#bfeee8', '#ffffff'], 200);
-      f.fish.slice(0, 9).forEach((b, i) => fly.push({ t: -i * .045, d: .5, x: f.c.x, y: f.c.y, o: (i % 2 ? 1 : -1) * (16 + i * 5), k: b.k, i, v: f.pts / Math.min(9, f.fish.length) }));
+      f.fish.slice(0, 9).forEach((b, i) => fly.push({ t: -i * .045, d: .5, x: f.c.x, y: f.c.y, o: (i % 2 ? 1 : -1) * (16 + i * 5), k: b.sid, i, v: f.pts / Math.min(9, f.fish.length) }));
     }
     for (let i = fly.length; i--;) if ((fly[i].t += dt) >= fly[i].d) { const b = fly.splice(i, 1)[0]; shown = Math.min(sim.score, shown + b.v); if (mode === 'play') { Sfx.play('pay', b.i); popScore(); } } // every fish pays as it lands
     for (const l of [fx, parts, texts]) { for (const p of l) { p.t += dt; if (p.vx) { p.x += p.vx * dt; p.y += p.vy * dt; const m = Math.pow(.046, dt); p.vx *= m; p.vy *= m; } } for (let i = l.length; i--;) if (l[i].t >= l[i].d) l.splice(i, 1); }
-    if (mode === 'ending') { if ((banner -= dt) <= 0) ended(); }
+    if (mode === 'ending') { if (!reveal && (banner -= dt) <= 0) ended(); }
     else if (freeze > 0) freeze -= dt;
     else {
       let slow = 1; // a breath of slow motion as the bite lands; wall-clock only, so the simulation stays deterministic
@@ -348,6 +399,7 @@
       acc += dt * slow;
       while (acc >= DT) { acc -= DT; sim.step(); if (mode === 'play') { const ev = sim.events; sim.events = []; ev.forEach(onEvent); if (freeze > 0 || mode !== 'play') { acc = 0; break; } } else sim.events.length = 0; }
     }
+    if (reveal && (reveal.t += dt) >= reveal.d) reveal = null;
     if (mode === 'play') hud();
     draw(freeze > 0 ? 0 : acc / DT);
   }
@@ -381,7 +433,7 @@
     const l0 = level(S.xp).l, was = S.best, g0 = Object.keys(GROW).map(grown), c0 = S.coins; let bonus = 0, prize = 0;
     if (s >= 25000) feat('s25'); if (s >= 100000) feat('s100'); if (whole && s > 0) feat('whole');
     if (daily) { S.daily.score = s; if (s > 0) { S.daily.days++; bonus = 60; feat('daily'); if (S.daily.days >= 7) feat('week'); prize = weekStep(daily, s); bonus += prize; } }
-    const coins = Math.min(300, Math.round(s / 400)) + (st.gold || 0) * 10, goal = goalStep(s, st);
+    const coins = Math.round((Math.min(300, Math.sqrt(s) * .55) + (st.gold || 0) * 10) * (1 + rope().perk / 100)), goal = goalStep(s, st);
     S.coins += coins + bonus + goal; S.xp += Math.round(s / 100); S.runs++; S.best = Math.max(S.best, s);
     for (const [a, b] of ['fish', 'gold', 'close', 'match', 'big', 'pike'].map(q => [q, q])) S.life[a] += st[b] || 0; S.life.loop = Math.max(S.life.loop, st.best || 0);
     if (s > 0) S.top = S.top.concat({ s, d: today() }).sort((a, b) => b.s - a.s).slice(0, 5);
@@ -396,14 +448,16 @@
     if (!calm && s) { const t0 = performance.now(), me = run; (function up(n) { if (run !== me || mode !== 'over') return; const q = clamp((n - t0) / 700, 0, 1); sc.textContent = fmt(s * (1 - Math.pow(1 - q, 3))); if (q < 1) requestAnimationFrame(up); })(t0); }
     $('o-line').textContent = run.daily && S.week.last ? `This week ${fmt(S.week.sum)}. Last week ${fmt(S.week.last)}` : run.daily ? `This week ${fmt(S.week.sum)}` : ''; if (!run.daily) $('o-line').innerHTML = `<span>Fish<b>${st.fish}</b></span><span>Biggest loop<b>${st.best}</b></span>`; $('over').classList.toggle('best', !!(beat && wasBest || run.beat));
     $('o-near').textContent = run.target ? (s > run.target ? `Ahead by ${fmt(s - run.target)}` : `Short by ${fmt(run.target - s + 1)}`) : run.lost > Math.max(300, wasBest * .04) ? `Your snapped loop was worth ${fmt(run.lost)}` : !beat && s >= wasBest * .75 && s > 0 ? `So close! ${fmt(wasBest - s + 1)} off a new best` : beat ? (wasBest ? `Old best: ${fmt(wasBest)}` : 'Your first score to beat') : `Best: ${fmt(S.best)}`;
-    const extra = R.bonus + R.goal; $('o-coins').innerHTML = `<span class="cn"></span>+${R.coins}${extra ? `<small>+${extra} ${R.bonus && R.goal ? 'daily and goals' : R.bonus ? 'daily' : 'goals'}</small>` : ''}`;
+    const extra = R.bonus + R.goal + run.extra, why = [R.bonus && 'daily', R.goal && 'goals', run.extra && 'fish'].filter(Boolean).join(', ').replace(/, ([^,]*)$/, ' and $1'); $('o-coins').innerHTML = `<span class="cn"></span>+${R.coins}${extra ? `<small>+${fmt(extra)} ${why}</small>` : ''}`;
     $('x-l').textContent = `Level ${L1.l}`; $('x-r').textContent = `${fmt(L1.xp)}/${fmt(L1.need)}`; $('x-b').style.width = '0'; requestAnimationFrame(() => requestAnimationFrame(() => { $('x-b').style.width = L1.xp / L1.need * 100 + '%'; }));
+    if (run.star && !run.daily) $('o-line').innerHTML += `<span class="star">Best catch<b style="--r:${A.RARITY[run.star.q.tier]}">${run.star.q.name}</b></span>`;
     const nw = won.map(f => `<button data-go="album">${f.n} joined your pond<span>Album</span></button>`);
     if (ups) { nw.unshift(`<button data-go="records">Level ${L1.l}! +${ups * 50} coins<span>Records</span></button>`); A.PONDS.filter(p => p.level > R.l0 && p.level <= R.l1).forEach(p => nw.unshift(`<button data-go="shop">New pond: ${p.name}<span>Shop</span></button>`)); }
     R.grew.forEach(id => nw.push(`<button data-go="album">${FEATS.find(f => f.id === id).n} has grown<span>Album</span></button>`));
     if (R.prize) nw.unshift('<button data-go="goals">Five dailies this week: +200 coins<span>Week</span></button>');
     const nx = A.ROPES.find(q => !has(q)); if (nx && !nw.length && s && (S.coins < nx.price || R.c0 < nx.price)) nw.push(`<button data-go="shop" class="soft">${nx.name} rope: ${S.coins >= nx.price ? 'ready to buy' : fmt(nx.price - S.coins) + ' coins to go'}<span>Shop</span></button>`);
     $('o-new').innerHTML = nw.slice(0, 2).join(''); $('o-goals').innerHTML = goalRows();
+    if (run.found.length) nw.unshift(`<button data-go="album">${run.found.length > 1 ? run.found.length + ' new fish found' : 'New fish: ' + SP[run.found[0]].name}<span>${Object.keys(S.dex).length}/${SP.length}</span></button>`), $('o-new').innerHTML = nw.slice(0, 2).join('');
     if (run.dared) nw.unshift(`<button data-go="shop">Dare done: ${run.dared.text}<span>+${run.dared.pay}</span></button>`), $('o-new').innerHTML = nw.slice(0, 2).join('');
     $('b-again').textContent = run.lesson && due ? (due.daily ? "Play today's daily" : "Fish your friend's pond") : run.daily ? 'Free play' : run.target && !run.beat ? 'Try again' : 'Play again';
     if (!(run.lesson && due)) { const d = dare(), e = document.createElement('small'); e.textContent = `Dare: ${d.text}. +${d.pay} coins`; $('b-again').append(e); }
@@ -421,7 +475,7 @@
     top.forEach((b, j) => {
       const [x, y, r] = slot[j], m = b.p.reduce((q, v) => [q[0] + v.x / b.p.length, q[1] + v.y / b.p.length], [0, 0]), far = Math.max(...b.p.map(v => Math.hypot(v.x - m[0], v.y - m[1]))), z = r / far, poly = b.p.map(v => ({ x: x + (v.x - m[0]) * z, y: y + (v.y - m[1]) * z }));
       A.path(p, poly, true); p.fillStyle = P.water; p.fill(); p.save(); p.clip(); const ks = b.ks.slice(0, 16), fs = clamp(r / 62 / Math.pow(ks.length / 5, .3), .5, 1.25);
-      ks.forEach((q, i) => { const a = i * 2.4, d = r * .72 * Math.sqrt((i + .3) / ks.length); A.fish(p, x + Math.cos(a) * d, y + Math.sin(a) * d, a + 1.9, fs, A.KINDS[q], i); }); p.restore();
+      ks.forEach((q, i) => { const a = i * 2.4, d = r * .72 * Math.sqrt((i + .3) / ks.length); A.fish(p, x + Math.cos(a) * d, y + Math.sin(a) * d, a + 1.9, fs, A.look(q), i); }); p.restore();
       A.rope(p, poly, true, rope(), .5, j ? 5 : 7); p.fillStyle = A.INK; A.ell(p, x + r * .72, y - r * .66, j ? 17 : 24, j ? 17 : 24); p.fillStyle = A.SUN; p.textAlign = 'center'; p.textBaseline = 'middle'; p.font = `${j ? 18 : 27}px Titan, sans-serif`; p.fillText(b.n, x + r * .72, y - r * .66 + 1);
     });
     if (!top.length) { p.fillStyle = A.MILK; p.textAlign = 'center'; p.font = '24px Titan, sans-serif'; p.fillText('An empty net', 180, 215); }
@@ -454,27 +508,39 @@
     const tw = TWISTS[twistOf(today())]; $('d-t').textContent = d ? `Daily: ${fmt(S.daily.score)}` : `Daily: ${tw.name}`; $('d-s').textContent = d ? `Tap to share. Tomorrow: ${TWISTS[twistOf(new Date(Date.now() + 864e5).toISOString().slice(0, 10))].name}` : `${tw.note}. One try`; $('b-daily').classList.toggle('done', d);
     const gs = goals(), gd = gs.filter(q => q.got >= q.need).length; $('b-goals').textContent = gd === 3 ? 'Goals done' : `Goals ${gd}/3`;
     $('moons').innerHTML = Array.from({ length: 7 }, (_, i) => `<i class="${S.week.mask >> i & 1 ? 'on' : ''}${i === wd ? ' now' : ''}"></i>`).join('');
-    const n = Object.keys(S.feats).length - S.seen; $('n-album').textContent = n > 0 ? n : '';
+    const n = Object.keys(S.feats).length - S.seen + Math.max(0, Object.keys(S.dex).length - S.dexSeen); $('n-album').textContent = n > 0 ? n : '';
+  }
+  let live = [];
+  function paint(c) {
+    const w = 100, h = 58, p = c.getContext('2d'), [t, id] = c.dataset.a.split(':'); p.setTransform(2, 0, 0, 2, 0, 0);
+    if (t === 'pond') { const q = A.PONDS.find(x => x.id === id); p.fillStyle = q.water; p.fillRect(0, 0, w, h); p.fillStyle = q.deep; A.ell(p, 30, 40, 44, 17, .2); A.pad(p, 80, 40, 21, .5, q, true); A.fish(p, 36, 27, -.3, .95, A.KINDS[2], 1); return; }
+    const dark = c.dataset.dark, rich = t === 'rope' && A.ROPES.find(x => x.id === id).price >= 10000;
+    p.fillStyle = dark ? '#cfd8d6' : rich ? '#1c2c55' : A.PONDS[0].water; p.fillRect(0, 0, w, h);
+    if (t === 'rope') { const pts = []; for (let i = 0; i <= 24; i++) pts.push({ x: 10 + i * 3.4, y: 29 + Math.sin(i * .55) * 13 }); A.rope(p, pts, false, A.ROPES.find(x => x.id === id), .8, 9); return; }
+    const f = t === 'fish' ? FEATS.find(x => x.id === id) : SP.find(x => x.id === id), k = t === 'fish' ? f.k : A.LOOKS[id], s = Math.min(1.45 * Math.min(1.2, f.s || 1), 74 / A.longOf(1, k)), z = A.straight(54, 28, .06, A.longOf(s, k), 1.4, 5 * s);
+    if (t !== 'fish' && !dark) { p.globalAlpha = .1; p.fillStyle = A.RARITY[f.tier]; for (let i = 1; i < 6; i++) A.ell(p, 50, 29, i * 13, i * 8); p.globalAlpha = 1; }
+    if (!dark) A.shadow(p, z, s, k); A.koi(p, z, s, k, 1.4, false, true);
+    if (dark) { p.globalCompositeOperation = 'source-atop'; const o = document.createElement('canvas'); o.width = w * 2; o.height = h * 2; const q = o.getContext('2d'); q.scale(2, 2); A.koi(q, z, s, k, 1.4, false, false); q.globalCompositeOperation = 'source-in'; q.fillStyle = '#41556b'; q.fillRect(0, 0, w, h); p.globalCompositeOperation = 'source-over'; p.fillStyle = '#cfd8d6'; p.fillRect(0, 0, w, h); p.drawImage(o, 0, 0, w, h); }
   }
   function cellArt(root) {
-    root.querySelectorAll('canvas').forEach(c => {
-      const w = 100, h = 58; c.width = w * 2; c.height = h * 2; const p = c.getContext('2d'); p.scale(2, 2);
-      const [t, id] = c.dataset.a.split(':');
-      if (t === 'pond') { const q = A.PONDS.find(x => x.id === id); p.fillStyle = q.water; p.fillRect(0, 0, w, h); p.fillStyle = q.deep; A.ell(p, 30, 40, 44, 17, .2); A.pad(p, 80, 40, 21, .5, q, true); A.fish(p, 36, 27, -.3, .95, A.KINDS[2], 1); }
-      else { p.fillStyle = A.PONDS[0].water; p.fillRect(0, 0, w, h);
-        if (t === 'fish') { const f = FEATS.find(x => x.id === id), s = 1.45 * Math.min(1.2, f.s || 1), z = A.straight(54, 27, .06, A.koiLen(s), 1.4, 5 * s); A.shadow(p, z, s); A.koi(p, z, s, f.k, 1.4, false, true); }
-        else { const pts = []; for (let i = 0; i <= 24; i++) pts.push({ x: 10 + i * 3.4, y: 29 + Math.sin(i * .55) * 13 }); A.rope(p, pts, false, A.ROPES.find(x => x.id === id), .8, 9); } }
-    });
+    const all = [...root.querySelectorAll('canvas')]; all.forEach(c => { c.width = 200; c.height = 116; paint(c); });
+    live = calm ? [] : all.filter(c => /^rope:/.test(c.dataset.a) && A.ROPES.find(x => x.id === c.dataset.a.slice(5)).live);
   }
-  function album() {
-    S.seen = Object.keys(S.feats).length; save();
-    modal(`Album ${S.seen}/${FEATS.length}`, `<p>Each feat brings a new fish to your pond. Some grow as you keep playing.</p><div class="grid">${FEATS.map(f => `<div class="cell ${S.feats[f.id] ? '' : 'no'}"><canvas data-a="fish:${f.id}"></canvas>${S.feats[f.id] ? f.n : '???'}<span>${!S.feats[f.id] || !GROW[f.id] ? f.d : grown(f.id) > 1 ? 'Fully grown' : `${fmt(S.life[GROW[f.id][0]])}/${fmt(GROW[f.id][1 + grown(f.id)])} to grow`}</span></div>`).join('')}</div>`); cellArt($('m-b'));
+  function album(tab) {
+    tab = tab === 'friends' ? tab : 'fish'; S.seen = Object.keys(S.feats).length; S.dexSeen = Object.keys(S.dex).length; save();
+    const n = S.dexSeen, tabs = `<div class="tabs" role="tablist"><button role="tab" data-tab="fish" aria-selected="${tab === 'fish'}">Fish ${n}/${SP.length}</button><button role="tab" data-tab="friends" aria-selected="${tab !== 'fish'}">Pond friends ${S.seen}/${FEATS.length}</button></div>`;
+    if (tab === 'friends') modal('Album', tabs + `<p>Each feat brings a new fish to your pond. Some grow as you keep playing.</p><div class="grid">${FEATS.map(f => `<div class="cell ${S.feats[f.id] ? '' : 'no'}"><canvas data-a="fish:${f.id}"></canvas>${S.feats[f.id] ? f.n : '???'}<span>${!S.feats[f.id] || !GROW[f.id] ? f.d : grown(f.id) > 1 ? 'Fully grown' : `${fmt(S.life[GROW[f.id][0]])}/${fmt(GROW[f.id][1 + grown(f.id)])} to grow`}</span></div>`).join('')}</div>`);
+    else modal('Album', tabs + `<div class="dexbar"><i><b style="width:${n / SP.length * 100}%"></b></i><span>${n === SP.length ? 'Collection complete!' : `${SP.length - n} still to find`}</span></div>`
+      + (S.catches.length ? `<h3>Best catches</h3><ol class="top5">${S.catches.map(q => { const f = SP.find(x => x.id === q.id); return `<li><b><u style="--r:${A.RARITY[f.tier]}"></u>${f.name}</b><span>+${fmt(q.v)}</span></li>`; }).join('')}</ol>` : '')
+      + TIERS.map((t, i) => { const l = SP.filter(f => f.tier === i), got = l.filter(f => S.dex[f.id]).length; return `<h3 class="tier" style="--r:${A.RARITY[i]}"><u></u>${t.name}<span>${got}/${l.length}. ${S.sets[i] ? 'Set bonus won' : `Find all for ${fmt(SETS[i])} coins`}</span></h3><div class="grid">${l.map(f => { const d = S.dex[f.id]; return `<div class="cell sp ${d ? '' : 'un'}" style="--r:${A.RARITY[i]}"><canvas data-a="sp:${f.id}" ${d ? '' : 'data-dark="1"'}></canvas>${d ? f.name : '???'}<span>${d ? `${fmt(f.val)} points<br>Caught ${fmt(d[0])}<br>Best +${fmt(d[1])}` : `${fmt(f.val)} points`}</span></div>`; }).join('')}</div>`; }).join('')
+      + '<p class="note">Points are added to your loop, then multiplied by your combo. Legendary and mythical fish only visit for a while, ignore the lure, and match any colour. Each pond holds only some species, so try another.</p>');
+    cellArt($('m-b'));
   }
   const has = q => S.ropes.includes(q.id) || Native.owns('rope.' + q.id);
   let buying = '', buyAt = 0;
   function shop(msg) {
     const at = document.activeElement && (document.activeElement.dataset.rope || document.activeElement.dataset.pond), l = level(S.xp).l, top = $('modal').hidden ? 0 : $('modal').firstElementChild.scrollTop, was = buying;
-    modal('Shop', `<p class="purse"><span class="cn"></span>${fmt(S.coins)} coins <span class="err" role="alert">${msg || ''}</span></p><h3>Ropes</h3><div class="grid">${A.ROPES.map(r => { const o = has(r); return `<button class="cell ${S.rope === r.id ? 'on' : ''} ${was === r.id ? 'ask' : ''}" data-rope="${r.id}"><canvas data-a="rope:${r.id}"></canvas>${r.name}<span>${S.rope === r.id ? 'In use' : o ? 'Use' : was === r.id ? `Buy for ${fmt(r.price)}?` : fmt(r.price) + ' coins'}</span></button>`; }).join('')}</div><h3>Ponds</h3><div class="grid">${A.PONDS.map(p => `<button class="cell ${S.pond === p.id ? 'on' : ''}" data-pond="${p.id}"><canvas data-a="pond:${p.id}"></canvas>${p.name}<span>${S.pond === p.id ? 'In use' : l < p.level ? 'Reach level ' + p.level : 'Use'}</span></button>`).join('')}</div><p class="note">Coins come from playing. Ropes and ponds change the look, never your score.</p>`);
+    modal('Shop', `<p class="purse"><span class="cn"></span>${fmt(S.coins)} coins <span class="err" role="alert">${msg || ''}</span></p><h3>Ropes <small>${A.ROPES.filter(has).length}/${A.ROPES.length} owned</small></h3><div class="grid">${A.ROPES.map(r => { const o = has(r); return `<button class="cell ${S.rope === r.id ? 'on' : ''} ${was === r.id ? 'ask' : ''}" data-rope="${r.id}"><canvas data-a="rope:${r.id}"></canvas>${r.name}<em>${r.perk ? `+${r.perk}% coins` : 'Free'}</em><span class="tagb ${S.rope === r.id ? 'eq' : o ? 'own' : S.coins >= r.price ? 'can' : ''}">${S.rope === r.id ? 'Equipped' : o ? 'Owned. Use' : was === r.id ? `Buy for ${fmt(r.price)}?` : fmt(r.price) + ' coins'}</span></button>`; }).join('')}</div><h3>Ponds</h3><div class="grid">${A.PONDS.map(p => `<button class="cell ${S.pond === p.id ? 'on' : ''}" data-pond="${p.id}"><canvas data-a="pond:${p.id}"></canvas>${p.name}<span>${S.pond === p.id ? 'In use' : l < p.level ? 'Reach level ' + p.level : 'Use'}</span></button>`).join('')}</div><p class="note">Coins only come from playing. Better ropes earn a few more coins after each run, but never change your score.</p>`);
     buying = was; cellArt($('m-b')); $('modal').firstElementChild.scrollTop = top; const c = at && $('m-b').querySelector(`[data-rope="${at}"],[data-pond="${at}"]`); if (c) c.focus({ preventScroll: true });
   }
   function records() {
@@ -483,7 +549,8 @@
   }
   const goalCard = () => modal("Today's goals", `<p>Progress adds up over every run today. 40 coins each, and 60 more for all three.</p>${goalRows()}<h3>This week</h3><p>${S.week.paid ? 'Five dailies done. 200 coins won!' : `${days(S.week.mask)} of ${WEEK} daily ponds. Play any ${WEEK} by Sunday for 200 coins.`}</p><p class="note">New goals at midnight UTC.</p>`);
   $('m-b').addEventListener('click', e => {
-    const b = e.target.closest('[data-rope],[data-pond],[data-set]'); if (!b) return; Sfx.play('tap');
+    const b = e.target.closest('[data-rope],[data-pond],[data-set],[data-tab]'); if (!b) return; Sfx.play('tap');
+    if (b.dataset.tab) { album(b.dataset.tab); $('m-b').querySelector(`[data-tab=${b.dataset.tab}]`).focus({ preventScroll: true }); return; }
     if (b.dataset.rope) {
       const r = A.ROPES.find(x => x.id === b.dataset.rope);
       if (!has(r)) { if (S.coins >= r.price && buying !== r.id) { buying = r.id; buyAt = performance.now(); return shop(); } if (S.coins >= r.price && performance.now() - buyAt < 400) return; buying = ''; if (S.coins < r.price) return shop(`${fmt(r.price - S.coins)} more needed`); S.coins -= r.price; S.ropes.push(r.id); Sfx.play('win'); }
@@ -515,8 +582,8 @@
   const tap = (id, f) => $(id).addEventListener('click', () => { Sfx.init(); Sfx.play('tap'); f(); });
   tap('b-play', play); tap('b-daily', () => { if (!dailyDone()) start({ daily: true }); else share(S.daily.share || `Cinch daily pond: ${fmt(S.daily.score)} points`); });
   tap('b-again', () => { if (run && run.lesson && due) { const o = due; due = null; return start(o); } start(run && run.target && !run.beat ? { seed: run.seed, target: run.target } : {}); }); tap('b-home', () => { due = null; mode = ''; home(); });
-  tap('b-pause', pause); tap('b-album', album); tap('b-level', records); tap('b-goals', goalCard); tap('b-shop', () => shop()); tap('b-coins', () => shop()); tap('b-code', friend); tap('b-set', settings); tap('b-share', () => share(shareText(), blob));
-  $('o-new').addEventListener('click', e => { const b = e.target.closest('[data-go]'); if (b) { Sfx.play('tap'); ({ album, shop: () => shop(), records, goals: () => goalCard() })[b.dataset.go](); } });
+  tap('b-pause', pause); tap('b-album', () => album()); tap('b-level', records); tap('b-goals', goalCard); tap('b-shop', () => shop()); tap('b-coins', () => shop()); tap('b-code', friend); tap('b-set', settings); tap('b-share', () => share(shareText(), blob));
+  $('o-new').addEventListener('click', e => { const b = e.target.closest('[data-go]'); if (b) { Sfx.play('tap'); ({ album: () => album(), shop: () => shop(), records, goals: () => goalCard() })[b.dataset.go](); } });
   tap('b-double', () => { if (!run.coins) return; const me = run; reward('double', () => { if (!me.coins) return; S.coins += me.coins; me.coins = 0; save(); $('b-double').disabled = true; $('b-double').innerHTML = 'Doubled'; Sfx.play('win'); }, () => toast('No reward this time')); });
   tap('m-x', () => closeModal());
   addEventListener('keydown', e => { if (e.key === 'Escape') $('modal').hidden ? pause() : closeModal(); });

@@ -25,6 +25,23 @@
     shoal: { name: 'Big shoal', note: 'The pond is packed', fish: 27, frenzyFish: 34 }
   };
 
+  /* Six tiers. Odds are per fish that swims in; test/economy.js shows what players actually catch.
+     fam is the colour family used for one-colour loops: 0 red, 1 yellow, 2 white and blue, 3 pink. Tiers 4 and 5 match any colour. */
+  // local: how many of a tier's species live in any one pond, so no single run can show you everything
+  const TIERS = [
+    { name: 'Common', odds: .4824 }, { name: 'Uncommon', odds: .36, local: 2 }, { name: 'Rare', odds: .12, local: 2 },
+    { name: 'Epic', odds: .035, local: 2 }, { name: 'Legendary', odds: .0022, local: 1 }, { name: 'Mythical', odds: .0004, local: 1 }
+  ];
+  const SPECIES = [
+    ['goldfish', 'Goldfish', 0, 0, 12, 1], ['shiner', 'Red Shiner', 0, 0, 10, .88], ['lemon', 'Lemon Tetra', 0, 1, 10, .84], ['sunfish', 'Sunfish', 0, 1, 16, 1],
+    ['minnow', 'Minnow', 0, 2, 10, .8], ['bluegill', 'Bluegill', 0, 2, 18, 1], ['barb', 'Rosy Barb', 0, 3, 12, .92], ['gourami', 'Kissing Gourami', 0, 3, 20, 1.04],
+    ['carp', 'Carp', 1, 0, 35, 1.2], ['perch', 'Perch', 1, 1, 25, 1.04], ['catfish', 'Catfish', 1, 2, 40, 1.22], ['betta', 'Betta', 1, 3, 30, 1],
+    ['piranha', 'Piranha', 2, 0, 80, 1.1], ['angel', 'Angelfish', 2, 1, 60, 1.06], ['koi', 'Koi', 2, 2, 100, 1.2], ['trout', 'Rainbow Trout', 2, 3, 70, 1.16],
+    ['lion', 'Lionfish', 3, 0, 160, 1.16], ['eel', 'Electric Eel', 3, 1, 175, 1.2], ['sword', 'Swordfish', 3, 2, 200, 1.3], ['mandarin', 'Mandarinfish', 3, 3, 150, 1.1], ['goldkoi', 'Golden Koi', 3, 4, 125, 1.3],
+    ['arowana', 'Golden Arowana', 4, 0, 400, 1.42], ['oarfish', 'Oarfish', 4, 2, 300, 1.4], ['dragon', 'Dragonfish', 4, 3, 500, 1.45],
+    ['celestial', 'Celestial Koi', 5, 2, 750, 1.55], ['leviathan', 'Phantom Leviathan', 5, 3, 1000, 1.85]
+  ].map(([id, name, tier, fam, val, s], i) => ({ i, id, name, tier, fam, val, s, wild: tier > 3 }));
+
   function rng32(a) {
     a >>>= 0;
     return function () {
@@ -86,8 +103,10 @@
     constructor(o) {
       o = o || {};
       this.seed = o.seed >>> 0;
-      this.r = rng32(this.seed);
+      this.r = rng32(this.seed); this.q = rng32(this.seed ^ 0x51F15); // species have their own dice, so the pond itself is unchanged
       this.tutorial = !!o.tutorial;
+      const deal = (l, n) => { l = l.slice(); const o = []; while (o.length < n && l.length) o.push(l.splice(Math.floor(this.q() * l.length), 1)[0]); return o; };
+      this.local = TIERS.map((t, i) => { const l = SPECIES.filter(s => s.tier === i && s.fam < 4); return i ? deal(l, t.local) : [0, 1, 2, 3].flatMap(f => deal(l.filter(s => s.fam === f), 1)); });
       const T = this.T = Object.assign({}, base, TWISTS[o.twist] || {});
       this.t = 0; this.left = T.time; this.bonus = 0;
       this.score = 0; this.combo = 1; this.comboT = 0; this.ropes = T.ropes;
@@ -109,10 +128,23 @@
       if (start) { x = clamp(an.x + (r() - .5) * 170, 25, W - 25); y = clamp(an.y + (r() - .5) * 170, 25, H - 25); }
       else if (r() < .7) { x = r() < .5 ? -24 : W + 24; y = 60 + r() * (H - 120); }
       else { x = 40 + r() * (W - 80); y = r() < .5 ? -24 : H + 24; }
-      this.fish.push({
+      const f = {
         id: this.nextId++, k: gold ? 4 : k, home: k, gold: !!gold, x, y, a: Math.atan2(H / 2 - y, W / 2 - x),
         v: 0, sp: (gold ? 66 : 36) + r() * 16, w: r() * 6.28, ws: .5 + r() * .9, s: .88 + r() * .28, on: false
-      });
+      };
+      f.z = f.s; this.fish.push(f); this.breed(f, start);
+    }
+    /* choose a species for a fish whose colour family is already set */
+    breed(f, start) {
+      const q = this.q; let roll = q(), pickv = q(), tier = 0;
+      while (tier < 5 && (roll -= TIERS[tier].odds) >= 0) tier++;
+      if (this.tutorial) tier = 0; else if (start) tier = Math.min(tier, 2); // the great ones always arrive, so you see them come
+      if (tier > 3 && this.fish.some(o => o !== f && o.life != null)) tier = 3; // one legend at a time
+      if (f.gold) tier = 3;
+      const from = t => f.gold ? SPECIES.filter(s => s.fam === 4) : this.local[t].filter(s => s.wild || s.fam === f.k); let set = from(tier); if (!set.length) set = from(tier = 0); // that colour has none of the tier here
+      const S = set[Math.min(set.length - 1, Math.floor(pickv * set.length))];
+      f.sid = S.i; f.val = S.val; f.wild = S.wild; f.s = f.gold ? 1 : f.z * S.s; delete f.life;
+      if (tier > 3) { f.life = 20; f.sp = 60; this.emit('rare', { sid: S.i }); }
     }
     spawnPike() {
       const r = this.r, left = r() < .5;
@@ -163,11 +195,11 @@
       if (this.state === 'draw') { const p = this.rope; this.state = 'idle'; this.rope = []; this.emit('drop', { p }); }
       else if (this.state === 'held') this.bank();
     }
-    worth(n) { return n * n * 10 * this.combo * (this.frenzy ? 2 : 1); }
+    worth(n, c) { return (n * n * 8 + (c || this.fish.filter(f => f.on)).reduce((s, f) => s + f.val, 0)) * this.combo * (this.frenzy ? 2 : 1); }
     danger() { const L = this.loop; return L ? Math.min(999, ...this.pikes.filter(k => k.st === 'charge').map(k => nearPath(L.p, k.x, k.y, true).d)) : 999; }
-    preview() { const c = this.fish.filter(f => f.on), m = this.mult(c); return { n: this.loop.n, same: m.same, close: m.close, pts: Math.round(this.worth(this.loop.n) * (m.same ? 2 : 1) * (m.close ? this.T.closeMul : 1)) }; }
+    preview() { const c = this.fish.filter(f => f.on), m = this.mult(c); return { n: this.loop.n, same: m.same, close: m.close, pts: Math.round(this.worth(this.loop.n, c) * (m.same ? 2 : 1) * (m.close ? this.T.closeMul : 1)) }; }
     mult(caught) {
-      const same = caught.length >= 3 && !this.loop.pk.length && caught.every(f => f.k === caught[0].k);
+      const plain = caught.filter(f => !f.wild), same = caught.length >= 3 && plain.length > 0 && !this.loop.pk.length && plain.every(f => f.k === plain[0].k); // legends match any colour
       const close = this.danger() < this.T.closeCall;
       return { same, close };
     }
@@ -178,7 +210,7 @@
       for (const k of bold) k.daze = 2.6; // it overshoots and is stunned: loop it for a bonus
       for (const k of L.pk) { k.daze = 0; k.gone = 9; k.x = -80; k.y = H / 2; }
       if (!n) { this.combo = 1; this.comboT = 0; this.emit('empty', { c: L.c, p: L.p }); return; }
-      const pts = Math.round(this.worth(n) * (same ? 2 : 1) * (close ? this.T.closeMul : 1));
+      const mul = this.combo * (this.frenzy ? 2 : 1) * (same ? 2 : 1) * (close ? this.T.closeMul : 1), pts = Math.round(this.worth(n, c) * (same ? 2 : 1) * (close ? this.T.closeMul : 1));
       this.score += pts;
       const gold = c.filter(f => f.gold).length, S = this.stats, used = this.combo;
       S.fish += c.length; S.gold += gold; S.pike += L.pk.length; S.best = Math.max(S.best, n); if (n >= 8) S.big++; if (close) S.close++; if (same) S.match++;
@@ -188,9 +220,9 @@
       let sec = 0;
       if (n >= this.T.bonusAt && !this.frenzy && this.bonus < this.T.bonusCap) { sec = this.T.bonusSec; this.left += sec; this.bonus += sec; }
       this.fish = this.fish.filter(f => !f.on);
-      this.banks.push({ n, p: L.p, k: c.length ? c[0].k : 4, ks: c.map(f => f.k), same });
+      this.banks.push({ n, p: L.p, k: c.length ? c[0].k : 4, ks: c.map(f => f.sid), same });
       this.tutorial = false;
-      this.emit('bank', { nerve, pike: L.pk.length, dazed: bold.length, n, pts, same, close, sec, gold, combo: used, next: this.combo, c: L.c, p: L.p, fish: c });
+      this.emit('bank', { mul, nerve, pike: L.pk.length, dazed: bold.length, n, pts, same, close, sec, gold, combo: used, next: this.combo, c: L.c, p: L.p, fish: c });
     }
     snap(k, why) {
       const L = this.loop, lost = L ? this.worth(L.n) : 0, p = L ? L.p : this.rope.slice();
@@ -225,7 +257,7 @@
 
       if (!this.tutorial && !this.frenzy && played >= [50, 72, 1e9][this.shoals | 0]) { // one colour streams through: a chance worth waiting for
         this.shoals = (this.shoals | 0) + 1; const h = Math.floor(this.r() * 4);
-        for (let i = 0; i < 9; i++) { this.spawn(); const f = this.fish[this.fish.length - 1]; f.k = f.home = h; f.x = -20 - i * 9; f.y = 320 + (i % 3 - 1) * 26; f.a = 0; }
+        for (let i = 0; i < 9; i++) { this.spawn(); const f = this.fish[this.fish.length - 1]; f.k = f.home = h; f.x = -20 - i * 9; f.y = 320 + (i % 3 - 1) * 26; f.a = 0; if (!f.wild) { const s = this.local[0][h]; f.sid = s.i; f.val = s.val; f.s = f.z * s.s; } }
         this.emit('shoal');
       }
       const want = this.frenzy ? this.T.frenzyFish : this.T.fish, free = this.fish.length;
@@ -237,6 +269,7 @@
       const full = L && this.tutorial && L.n >= L.n0 + this.T.lessonCap; // the lesson has no pike, so it caps the haul
       const reach = L && !full ? L.r * this.T.lure + Math.min(L.t, 4) * 32 : 0; // a wider loop calls fish from further away
       for (const f of this.fish) this.fishStep(f, L, reach, full);
+      if (this.fish.some(f => f.life < -8)) { this.fish = this.fish.filter(f => !(f.life < -8)); }
       for (const k of this.pikes) { this.pikeStep(k, L, played); if (this.over || (L && this.state !== 'held')) break; }
 
       if (this.left <= 0 && !this.over) {
@@ -255,11 +288,13 @@
         const q = this.rope[this.rope.length - 1], ex = f.x - q.x, ey = f.y - q.y, e = Math.hypot(ex, ey) || 1;
         if (e < 58) { vx += ex / e * 2.4; vy += ey / e * 2.4; sp = 88; tr = 6; }
       }
-      if (f.x < 26) vx += 1.6; if (f.x > W - 26) vx -= 1.6; if (f.y < 26) vy += 1.6; if (f.y > H - 26) vy -= 1.6;
+      const off = f.life != null && !f.on && (f.life -= DT) < 0; // a legend only visits
+      if (off) { if (f.life + DT >= 0) this.emit('gone', { sid: f.sid }); vx = f.x < W / 2 ? -1 : 1; vy = 0; sp = 84; tr = 3; }
+      else { if (f.x < 26) vx += 1.6; if (f.x > W - 26) vx -= 1.6; if (f.y < 26) vy += 1.6; if (f.y > H - 26) vy -= 1.6; }
       if (L) {
         const cx = L.c.x - f.x, cy = L.c.y - f.y, cd = Math.hypot(cx, cy) || 1;
         if (f.on) { if (cd > 22) { vx += cx / cd * 1.1; vy += cy / cd * 1.1; } sp *= .9; tr = 4; }
-        else if (cd < reach * (f.home === 2 ? 1.25 : 1) && !f.gold) { vx = cx / cd; vy = cy / cd; sp = 74; tr = 5; }
+        else if (cd < reach * (f.home === 2 ? 1.25 : 1) && !f.gold && !f.wild && !off) { vx = cx / cd; vy = cy / cd; sp = 74; tr = 5; }
       }
       f.a += clamp(angDiff(f.a, Math.atan2(vy, vx)), -tr * DT, tr * DT);
       f.v += (sp - f.v) * .08;
@@ -308,6 +343,6 @@
       return { seed: parseInt(c.slice(0, 4), 36), score: parseInt(c.slice(4, -1), 36) };
     }
   };
-  root.Cinch = { Sim, T: base, TWISTS, W, H, DT, rng32, hash, Code, inside, nearPath, area };
+  root.Cinch = { Sim, TIERS, SPECIES, T: base, TWISTS, W, H, DT, rng32, hash, Code, inside, nearPath, area };
   if (typeof module !== 'undefined') module.exports = root.Cinch;
 })(typeof window !== 'undefined' ? window : globalThis);

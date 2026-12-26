@@ -7,6 +7,7 @@
     "build": "node tools/build.js",
     "test": "node test/e2e.js && npm run build && node test/www.js",
     "balance": "node test/bot.js",
+    "economy": "node test/economy.js",
     "art": "node tools/store-art.js",
     "set-id": "node tools/set-id.js",
     "sync": "npm run build && cap sync",

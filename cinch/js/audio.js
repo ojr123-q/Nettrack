@@ -50,6 +50,10 @@
     snap: () => { noise(.22, 900, 1.2); tone(300, .35, 'sawtooth', .22, 0, 0, 60); },
     charge: () => { tone(98, .28, 'sawtooth', .14, 0, 0, 160); },
     gold: () => { tone(hz(24), .2, 'sine', .22); tone(hz(31), .3, 'sine', .22, ac && ac.currentTime + .1); },
+    epic: () => [4, 7, 9].forEach((d, i) => tone(hz(deg(d)), .3, 'sine', .22, ac && ac.currentTime + .25 + i * .07)),
+    omen: n => { [0, 7, 12, 19].forEach((d, i) => tone(hz(12 + d + (n > 4 ? 5 : 0)), .7, 'sine', .16, ac && ac.currentTime + i * .13)); }, // something great has swum in
+    legend: () => { tone(98, .7, 'sine', .5, 0, 0, 49); [0, 4, 7, 12, 16, 19].forEach((d, i) => tone(hz(7 + d), .6, 'triangle', .24, ac && ac.currentTime + .12 + i * .075)); },
+    myth: () => { noise(1.1, 300, .8, .1); tone(65, 1.2, 'sine', .6, 0, 0, 33); for (const [b, at] of [[0, .5], [5, .95], [12, 1.4]]) [0, 4, 7, 11, 14].forEach((d, i) => tone(hz(7 + b + d), .9, 'triangle', .15, ac && ac.currentTime + at + i * .05)); },
     frenzy: () => [0, 1, 2, 3, 5].forEach((d, i) => tone(hz(deg(d + 3)), .16, 'square', .12, ac && ac.currentTime + i * .08)),
     over: () => [5, 4, 2, 0].forEach((d, i) => tone(hz(deg(d)), .3, 'triangle', .3, ac && ac.currentTime + i * .13)),
     win: () => [0, 2, 4, 5, 7, 9].forEach((d, i) => tone(hz(deg(d + 2)), .28, 'triangle', .28, ac && ac.currentTime + i * .08)),
