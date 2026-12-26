@@ -201,11 +201,12 @@
       const was = f.in; f.in += DT;
       if (f.trait === 'eats' && Math.floor(f.in / EAT) > Math.floor(was / EAT)) {
         const prey = this.fish.filter(o => o.on && o !== f && !o.gold && !o.wild && !o.trait).sort((a, b) => Math.hypot(a.x - f.x, a.y - f.y) - Math.hypot(b.x - f.x, b.y - f.y))[0];
-        if (prey) { prey.on = false; prey.eaten = true; this.count(); this.emit('eaten', { x: prey.x, y: prey.y }); }
+        if (prey) { prey.on = false; prey.eaten = true; L.n0--;  this.count(); this.emit('eaten', { x: prey.x, y: prey.y }); }
       } else if (f.trait === 'leaps' && f.in >= LEAP) {
         const a = Math.atan2(f.y - L.c.y, f.x - L.c.x); let d = L.r; while (d < 700 && inside(L.p, L.c.x + Math.cos(a) * d, L.c.y + Math.sin(a) * d)) d += 8;
         const at = b => [clamp(L.c.x + Math.cos(b) * (d + 26), 12, W - 12), clamp(L.c.y + Math.sin(b) * (d + 26), 12, H - 12)]; let to = at(a); for (let i = 1; i < 12 && inside(L.p, ...to); i++) to = at(a + i * .55);
-        this.emit('leap', { x: f.x, y: f.y, tx: to[0], ty: to[1] }); f.on = false; f.shy = 3; [f.x, f.y] = to; f.a = Math.atan2(f.y - L.c.y, f.x - L.c.x); this.count();
+        if (inside(L.p, ...to)) { f.in = 0; return; } // nowhere to land: it stays
+        L.n0--; this.emit('leap', { x: f.x, y: f.y, tx: to[0], ty: to[1] }); f.on = false; f.shy = 3; [f.x, f.y] = to; f.a = Math.atan2(f.y - L.c.y, f.x - L.c.x); this.count();
       } else if (f.trait === 'shocks') { if (was < FUSE - 1.4 && f.in >= FUSE - 1.4) this.emit('spark'); if (f.in >= FUSE) { this.snap({ x: f.x, y: f.y }, 'shock'); return true; } }
     }
     count() { this.loop.n = this.fish.reduce((s, f) => s + (f.on ? (f.gold ? 3 : 1) : 0), 0) + this.loop.pk.length * 3; }
@@ -287,6 +288,8 @@
       if (L) L.t += DT;
       const full = L && this.tutorial && L.n >= L.n0 + this.T.lessonCap; // the lesson has no pike, so it caps the haul
       const reach = L && !full ? L.r * this.T.lure + Math.min(L.t, 4) * 32 + (this.has('calls') ? 85 : 0) : 0; // a wider loop calls fish from further away
+      // the very first loop always shows what holding does: the two nearest fish come, however far off they are
+      this.guests = L && this.tutorial && !full ? this.fish.filter(f => !f.on && !f.gold).sort((a, b) => Math.hypot(a.x - L.c.x, a.y - L.c.y) - Math.hypot(b.x - L.c.x, b.y - L.c.y)).slice(0, 2) : [];
       for (const f of this.fish) { if (f.eaten) continue; if (L && f.on && f.trait && this.traitStep(f, L)) break; this.fishStep(f, L, reach, full); }
       if (this.fish.some(f => f.eaten)) this.fish = this.fish.filter(f => !f.eaten);
       if (this.fish.some(f => f.life < -8)) { this.fish = this.fish.filter(f => !(f.life < -8)); }
@@ -319,6 +322,7 @@
         const cx = L.c.x - f.x, cy = L.c.y - f.y, cd = Math.hypot(cx, cy) || 1;
         if (f.on) { if (cd > 22) { vx += cx / cd * 1.1; vy += cy / cd * 1.1; } sp *= .9; tr = 4; }
         else if (cd < reach * (f.home === 2 ? 1.25 : 1) && !f.gold && !f.wild && !off && !(f.shy > 0)) { vx = cx / cd; vy = cy / cd; sp = 74; tr = 5; }
+        else if (this.guests.includes(f)) { vx = cx / cd; vy = cy / cd; sp = 150; tr = 7; }
       }
       f.a += clamp(angDiff(f.a, Math.atan2(vy, vx)), -tr * DT, tr * DT);
       f.v += (sp - f.v) * .08;

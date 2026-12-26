@@ -83,7 +83,7 @@ const T = {
   async daily() {
     const p = await open({ save: base() }); await p.tap('#b-daily'); ok(await p.g(() => !!__cinch.run.daily && __cinch.mode === 'play'), 'daily starts');
     await p.g(() => { __cinch.sim.left = 6; __cinch.sim.pikeN = 4; }); const b = await p.best(110); await p.circle(b.x, b.y, 110); await p.waitForTimeout(300); await p.touch('touchEnd', []); await until(p, () => __cinch.mode === 'over', 20000);
-    ok(await p.g(() => __cinch.S.daily.days === 1 && __cinch.S.daily.score > 0 && !!__cinch.S.feats.daily), 'daily saved'); ok(/\+\d+ daily/.test(await txt(p, '#o-coins')), 'daily reward');
+    ok(await p.g(() => __cinch.S.daily.days === 1 && __cinch.S.daily.score > 0 && !!__cinch.S.feats.daily), 'daily saved'); ok(/\+\d+ from daily/.test(await txt(p, '#o-coins')), 'daily reward');
     await p.reload(); await p.waitForTimeout(200); await p.tap('#b-daily'); await p.waitForTimeout(150); ok(await p.g(() => __cinch.mode === 'home') && /Tomorrow/.test(await txt(p, '#d-s')), 'one daily try, even after reload'); await p.end('daily');
     const q = await open({ save: base() }); await q.tap('#b-daily'); await q.reload(); await q.waitForTimeout(200); await q.tap('#b-daily'); ok(await q.g(() => __cinch.mode === 'home'), 'quitting mid-daily uses the try'); await q.end('daily2');
   },
@@ -103,9 +103,9 @@ const T = {
     while (await p.g(() => __cinch.mode === 'play') && Date.now() - t0 < 150000) {
       const b = await p.best(105); await p.circle(b.x, b.y, 105); let hot = 0;
       for (let i = 0; i < 60; i++) {
-        const q = await p.g(() => { const s = __cinch.sim, c = window.Cinch; return s.loop ? { n: s.loop.n, d: Math.min(999, ...s.pikes.map(k => c.nearPath(s.loop.p, k.x, k.y, true).d)), t: s.loop.t } : null; }); if (!q) break;
+        const q = await p.g(() => { const s = __cinch.sim, c = window.Cinch; return s.loop ? { n: s.loop.n, d: Math.min(999, ...s.pikes.map(k => c.nearPath(s.loop.p, k.x, k.y, true).d)), t: s.loop.t, z: s.fuse() } : null; }); if (!q) break;
         if (q.n >= 7 && q.d < 170 && !big && shots) { big = q.n; await p.shot('A-hold'); }
-        if (q.d < 75 || q.t > 4.5) break; await p.waitForTimeout(60);
+        if (q.d < 75 || q.t > 4.5 || q.z < 1.2) break; await p.waitForTimeout(60);
       }
       await p.touch('touchEnd', []); await p.waitForTimeout(170); if (bank++ < 6 && big) await p.shot('A-bank');
       if (await p.g(() => __cinch.mode === 'offer')) { await p.tap('#r-no'); }
@@ -146,6 +146,7 @@ const T = {
     const go = (s, t) => { const o = []; for (let i = 0; i < t * 60; i++) { s.step(); o.push(...s.events.map(e => e.e)); s.events.length = 0; } return o; };
     let s = pond('piranha'), e = go(s, 5); ok(e.filter(x => x === 'eaten').length === 2 && s.loop.n === 4 && s.fish.length === 4, 'a piranha eats a neighbour every 2.2 seconds', [e.join(), s.loop.n]); s.up(); ok(s.stats.fish === 4, 'eaten fish are not banked');
     s = pond('trout'); e = go(s, 3); ok(e.filter(x => x === 'leap').length === 1 && s.loop.n === 5 && s.fish.length === 6, 'a trout leaps clear and stays in the pond', [e.join(), s.loop.n]); s = pond('trout'); go(s, 2.5); s.up(); ok(s.stats.fish === 6, 'a quick loop keeps the trout');
+    s = pond('piranha', 6); s.loop.n0 = 4; go(s, 2.4); s.up(); ok(s.combo === 2, 'a fish lost to a piranha never costs the combo'); s = pond('trout'); s.loop.n0 = 4; go(s, 3); s.up(); ok(s.combo === 2, 'nor does a trout that leaps');
     s = pond('eel'); e = go(s, 5); ok(e.indexOf('spark') > 0 && e.indexOf('spark') < e.indexOf('snap') && s.ropes === 2 && s.state === 'idle', 'an eel warns, then breaks the rope', [e.join(), s.ropes]);
     const pike = s => { s.pikes = [{ x: 195, y: 480, a: 0, w: 0, st: 'charge', tm: 0, v: 40, tx: 0, ty: 0, daze: 0, gone: 0, kind: { roam: 40, aim: 1, from: 40, acc: 60, cap: 300 } }]; };
     s = pond('eel'); pike(s); s.up(); ok(s.pikes[0].daze > 2 && s.score > 0, 'letting go in time stuns a pike nearby'); s = pond('goldfish'); pike(s); s.up(); ok(!(s.pikes[0].daze > 0), 'other fish do not stun pikes from that far');

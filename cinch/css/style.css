@@ -138,3 +138,4 @@ nav button,.pill{box-shadow:0 5px 14px rgba(4,16,34,.28);transition:transform .0
 
 .sr{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}
 .cell.sp i{display:block;margin-top:3px;font:800 12px/1.2 Nunito,sans-serif;color:#0d6b74}
+.top5 b{font-size:17px;white-space:nowrap}.cell .tagb{font-size:12px;white-space:nowrap;letter-spacing:-.2px}

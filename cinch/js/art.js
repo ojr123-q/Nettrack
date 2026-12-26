@@ -236,15 +236,16 @@
       each(10, i => { const h = i % 3 ? 5.4 : 7.6; g.beginPath(); g.moveTo(-6.4, 0); g.lineTo(-2.4, -h); g.lineTo(3, -h); g.lineTo(6.4, 0); g.lineTo(3, h); g.lineTo(-2.4, h); g.closePath(); g.fillStyle = '#6fd0fb'; g.fill(); line(INK, 1.6); g.fillStyle = '#e9fdff'; g.beginPath(); g.moveTo(-6, 0); g.lineTo(-2.4, -h + .8); g.lineTo(.4, 0); g.fill(); g.fillStyle = '#2f93dd'; g.beginPath(); g.moveTo(.4, 0); g.lineTo(6, 0); g.lineTo(3, h - .8); g.fill(); const q = Math.sin(now * 3 + i * 1.7); if (q > .8) star(g, -2, -3, 5 * (q - .8) * 5, '#fff'); });
     } else if (y === 'cosmic') {
       path(g, p, closed); line('rgba(140,110,255,.16)', w * 3.4); line('rgba(150,120,255,.28)', w * 2); line('#d9ccff', w * 1.28); line('#1b1450', w); 
-      each(6, i => { const a = Math.sin(i * .5 - now * 1.6); g.globalAlpha = .75; g.fillStyle = a > 0 ? '#7a4be0' : '#2f6fd8'; ell(g, 0, a * 1.6, 5, 2.5); g.globalAlpha = 1; });
+      const e = even(p, closed, 6 * z); g.globalAlpha = .75; for (const up of [1, 0]) { g.fillStyle = up ? '#7a4be0' : '#2f6fd8'; g.beginPath(); e.forEach(([x, y, dx, dy], i) => { const a = Math.sin(i * .5 - now * 1.6), o = a * 1.6 * z, t = Math.atan2(dy, dx); if (a > 0 !== !!up) return; x -= dy * o; y += dx * o; g.moveTo(x + Math.cos(t) * 5 * z, y + Math.sin(t) * 5 * z); g.ellipse(x, y, 5 * z, 2.5 * z, t, 0, TAU); }); g.fill(); } g.globalAlpha = 1;
       each(8.5, i => { const q = .5 + .5 * Math.sin(now * 3.4 + i * 2.3); star(g, 0, Math.sin(i * 4.1) * 2.4, i % 4 ? .8 + q : 2 + q * 3.4, i % 4 ? '#fff' : '#ffe9a8'); });
     } else { // infinity: light that never stops running
       const hue = i => `hsl(${(i * 11 - now * 150) % 360} 95% 62%)`;
       path(g, p, closed); line(`hsla(${(now * 60) % 360} 95% 70% / .2)`, w * 3.6); line('rgba(255,255,255,.22)', w * 2.1); line(INK, w + 3.4);
-      each(5, i => { g.fillStyle = hue(i); g.beginPath(); g.moveTo(-3.4, -4.6); g.lineTo(2.2, -4.6); g.lineTo(5.4, 0); g.lineTo(2.2, 4.6); g.lineTo(-3.4, 4.6); g.lineTo(-.4, 0); g.fill(); });
+      const l = even(p, closed, 5 * z), CH = [[-3.4, -4.6], [2.2, -4.6], [5.4, 0], [2.2, 4.6], [-3.4, 4.6], [-.4, 0]]; // one fill per colour, not one per link
+      const bin = l.map((_, i) => Math.floor((((i * 11 - now * 150) % 360) + 360) % 360 / 15)); for (let h = 0; h < 24; h++) { g.fillStyle = `hsl(${h * 15 + 7} 95% 62%)`; g.beginPath(); l.forEach(([x, y, dx, dy], i) => { if (bin[i] !== h) return; CH.forEach(([a, b], j) => g[j ? 'lineTo' : 'moveTo'](x + (dx * a - dy * b) * z, y + (dy * a + dx * b) * z)); g.closePath(); }); g.fill(); }
       path(g, p, closed); line('rgba(255,255,255,.82)', w * .2);
       each(46, i => { g.beginPath(); g.moveTo(0, 0); g.bezierCurveTo(5, -8, 12, -6, 12, 0); g.bezierCurveTo(12, 6, 5, 8, 0, 0); g.bezierCurveTo(-5, -8, -12, -6, -12, 0); g.bezierCurveTo(-12, 6, -5, 8, 0, 0); line(INK, 6.4); line('#fff', 3); line(hue(i * 6 + 20), 1); });
-      const l = even(p, closed, 5 * z); for (let j = 0; j < 3 && l.length; j++) { const o = l[Math.floor(now * 42 + j * l.length / 3) % l.length]; star(g, o[0], o[1], 9 * z, '#fff'); }
+      for (let j = 0; j < 3 && l.length; j++) { const o = l[Math.floor(now * 42 + j * l.length / 3) % l.length]; star(g, o[0], o[1], 9 * z, '#fff'); }
     }
     if (heat > 0) { g.globalAlpha = heat * .75; path(g, p, closed); line(CORAL, w + 1); }
     g.restore();
