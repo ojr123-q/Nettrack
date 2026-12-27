@@ -108,18 +108,20 @@
 
   /* ---- canvas ---- */
   const cv = $('cv'), g = cv.getContext('2d'), wc = $('wc'); Water.init(wc);
-  let vw = 0, vh = 0, sharp = 2, dpr = 1, k = 1, ox = 0, oy = 0, wq = 1, slowT = 0, dropAt = 0, capped = false;
+  let vw = 0, vh = 0, till = [340, 60], sharp = 2, dpr = 1, k = 1, ox = 0, oy = 0, wq = 1, slowT = 0, dropAt = 0, capped = false;
   function layout() {
     const r = $('app').getBoundingClientRect(); vw = r.width; vh = r.height; dpr = Math.min(sharp, window.devicePixelRatio || 1);
     cv.width = Math.round(vw * dpr); cv.height = Math.round(vh * dpr); Water.size(vw, vh, wq);
     const top = $('hud').hidden ? 100 : $('hud').offsetHeight - 26, av = vh - top - 6;
     k = Math.min(vw / W, av / H); ox = (vw - W * k) / 2; oy = top + (av - H * k) / 2;
+    if (!$('hud').hidden) till = [(vw - 62 - ox) / k, ($('purse').offsetTop + 13 - oy) / k]; // where won coins fly to
   }
   addEventListener('resize', () => { layout(); if (paused || mode === 'over') draw(0); }); // resizing clears the canvas
 
   /* ---- run state ---- */
   let sim = new Sim({ seed: (Math.random() * 2 ** 32) >>> 0, tutorial: true }), mode = 'home', run = null, paused = false;
-  let fx = [], parts = [], texts = [], freeze = 0, shake = 0, clock = 0, acc = 0, last = 0, banner = 0, shown = 0, fly = [], flash = 0, bump = 0, beatT = 0, count = 0, gasp = 0, pull = 0, tip = null, due = null, reveal = null;
+  let fx = [], parts = [], texts = [], freeze = 0, shake = 0, clock = 0, acc = 0, last = 0, banner = 0, shown = 0, fly = [], flash = 0, bump = 0, beatT = 0, count = 0, gasp = 0, pull = 0, tip = null, due = null, reveal = null, cash = [], veil = 0;
+  const icon = n => `<svg class="i" aria-hidden="true"><use href="#i-${n}"/></svg>`, coin = '<i class="cn"></i>';
   const rope = () => A.ROPES.find(r => r.id === S.rope) || A.ROPES[0], pond = () => A.PONDS.find(p => p.id === S.pond) || A.PONDS[0];
   const buzz = p => { if (S.set.haptics) Native.buzz(p); };
   const wave = (x, y, p) => Water.ripple(x * k + ox, y * k + oy, p);
@@ -143,34 +145,35 @@
     const seed = o.seed != null ? o.seed : o.daily ? dailySeed(today()) : Math.floor(Math.random() * Code.seedMax);
     run = { seed, daily: o.daily ? today() : '', target: o.target || 0, revived: false, coins: 0, done: false, lost: 0, extra: 0, told: {}, found: [], star: null, teach, lesson: teach, fair: 0, hold: 0 };
     if (run.daily) { S.daily.date = run.daily; S.daily.score = 0; S.daily.share = ''; save(); } // locked before the first touch
-    sim = new Sim({ seed, tutorial: teach, twist: run.daily ? twistOf(run.daily) : '' }); fx = []; parts = []; texts = []; fly = []; won = []; shake = shown = flash = bump = count = gasp = pull = 0; tip = reveal = null; A.forget(); $('home').classList.remove('go'); freeze = acc = 0; paused = false; finger = null;
+    sim = new Sim({ seed, tutorial: teach, twist: run.daily ? twistOf(run.daily) : '' }); fx = []; parts = []; texts = []; fly = []; won = []; cash = []; veil = 1; shake = shown = flash = bump = count = gasp = pull = 0; tip = reveal = null; A.forget(); $('home').classList.remove('go'); freeze = acc = 0; paused = false; finger = null;
     mode = 'play'; show(null); $('hud').hidden = false; layout(); hudState = {}; hud();
     hint(teach ? 'Draw a loop around some fish' : '');
     if (!teach) say(run.daily ? TWISTS[twistOf(run.daily)].name : run.target ? `Beat ${fmt(run.target)}` : 'Go fish!', A.SUN);
     if (!teach) toast(`Dare: ${dare().text}`);
   }
-  const say = (s, c) => { texts.push({ s, c, x: W / 2, y: sim && sim.loop ? (sim.loop.c.y > H / 2 ? 60 : H - 60) : H * .36, z: 40, t: 0, d: 1.25 }); };
+  const say = (s, c) => { texts.push({ s, c, rays: c === A.SUN, x: W / 2, y: sim && sim.loop ? (sim.loop.c.y > H / 2 ? 60 : H - 60) : H * .36, z: 40, t: 0, d: 1.25 }); };
   const hint = s => { $('hint').hidden = !s; if (s) $('hint').textContent = s; };
   const hush = () => { const d = $('toast').firstChild; if (d && toastT) toasts.unshift(d.textContent); clearTimeout(toastT); toastT = 0; $('toast').replaceChildren(); }; // nothing talks over a reveal
   let toasts = [], toastT = 0; // two messages at once take turns, so neither is lost
   function toast(s, now) { // now: advice that is only useful this second goes first, and the message it displaces comes back after it
     if (now && toastT) { clearTimeout(toastT); toastT = 0; const d = $('toast').firstChild; if (d) toasts.unshift(d.textContent); }
     if (toastT || reveal) { if (toasts.length < 3) toasts.push(s); return; } const d = document.createElement('div'); d.textContent = s; $('toast').replaceChildren(d); setTimeout(() => d.remove(), 2400); toastT = setTimeout(() => { toastT = 0; if (toasts.length) toast(toasts.shift()); }, 1300); }
-  const burst = (x, y, n, cs, v) => { for (let i = 0; i < n && parts.length < 160; i++) { const a = Math.random() * 6.28, s = (v || 120) * (.3 + Math.random()); parts.push({ x, y, vx: Math.cos(a) * s, vy: Math.sin(a) * s, r: 2 + Math.random() * 5, c: cs[i % cs.length], t: 0, d: .4 + Math.random() * .5 }); } };
+  const burst = (x, y, n, cs, v, look) => { for (let i = 0; i < n && parts.length < 160; i++) { const a = Math.random() * 6.28, s = (v || 120) * (.3 + Math.random()); parts.push({ x, y, vx: Math.cos(a) * s, vy: Math.sin(a) * s, r: 2 + Math.random() * 5, c: cs[i % cs.length], look, t: 0, d: .4 + Math.random() * .5 }); } };
+  const payout = (n, x, y) => { const m = Math.min(8, Math.ceil(n / 3)); for (let i = 0; i < m; i++) cash.push({ x: x + (Math.random() - .5) * 50, y: y + (Math.random() - .5) * 40, t: -.4 - i * .06, d: .6, v: n / m }); }; // coins already in the purse, flown there for show
 
   function onEvent(e) {
     switch (e.e) {
       case 'lock': Sfx.play('lock', e.n); buzz(12); flash = 1; wave(sim.loop ? sim.loop.c.x : 195, sim.loop ? sim.loop.c.y : 320, .5); if (run.teach) hint('Keep holding. More fish swim in!'); break;
-      case 'join': Sfx.play('join', e.n); buzz(6); bump = 1; wave(e.x, e.y, .5); burst(e.x, e.y, 5, [A.MILK, '#bfeee8'], 70); if (run.teach) hint(`${e.n} fish! Lift your finger to catch them`); break;
+      case 'join': Sfx.play('join', e.n); buzz(6); bump = 1; wave(e.x, e.y, .5); burst(e.x, e.y, 6, [A.MILK], 80, 'b'); if (run.teach) hint(`${e.n} fish! Lift your finger to catch them`); break;
       case 'drop': if (e.p && e.p.length > 2) fx.push({ t: 0, d: .28, p: e.p, sink: true }); if (run.teach) hint('Cross your own line to close the loop'); break;
       case 'empty': Sfx.play('empty'); fx.push({ t: 0, d: .3, p: e.p, sink: true, closed: true }); texts.push({ s: 'Empty', c: A.MILK, x: e.c.x, y: e.c.y, z: 26, t: 0, d: .8 }); if (run.teach) hint('No fish in there. Try a bigger loop'); break;
       case 'bank': {
-        Sfx.play('bank', e.n); buzz([12, 248, 30]); run.hold = clock + .62;
+        Sfx.play('bank', e.n); buzz([12, 248, 30]); run.hold = clock + .62; const purse = S.coins;
         fx.push({ t: 0, d: .44, cinch: true, n: e.n, pts: e.pts, close: e.close, p: e.p, c: e.c, pike: e.pike, fish: e.fish.map(f => ({ ...f })) });
         const x = clamp(e.c.x, 90, W - 90), y = clamp(e.c.y, 90, H - 60);
         texts.push({ s: '+' + fmt(e.pts), c: A.SUN, x, y: y - 54, z: clamp(26 + e.n * 2, 28, 52), t: -.32, d: 1.15 }); if (!e.fish.length) popScore();
         const tag = e.pike ? 'Pike caught! +3' : e.close ? `Cinched it! x${sim.T.closeMul}` : e.same ? 'All one colour! x2' : e.n >= 12 ? 'Colossal!' : e.n >= 8 ? 'Big haul!' : e.sec ? '+3 seconds' : '';
-        if (e.next > e.combo) texts.push({ s: `Combo x${e.next}!`, c: A.SUN, x: clamp(x, 110, W - 110), y: y > 150 ? y - 98 : y + 80, z: 20 + e.next * 2, t: -.32, d: 1.2 });
+        if (e.next > e.combo) texts.push({ s: `Combo x${e.next}!`, c: A.SUN, x: clamp(x, 110, W - 110), y: y > 150 ? y - 98 : y + 80, z: 22 + e.next * 2.4, rays: e.next > 2, t: -.32, d: 1.2 });
         if (tag) texts.push({ s: tag, c: e.close ? A.CORAL : A.MILK, x: clamp(x, 152, W - 152), y: clamp(y + 46, 0, H - 24), z: e.close ? 31 : 22, t: -.32, d: 1.2 });
         const star = collect(e);
         if (star && star.q.tier < 4) { texts.push({ s: `${star.had ? '' : 'New! '}${star.q.name} +${fmt(star.v)}`, c: A.RARITY[star.q.tier], x: clamp(x, 130, W - 130), y: clamp(y + 46, 0, H - 24) + (tag ? 27 : 0) - (y > H - 100 ? 54 : 0), z: star.q.tier > 1 ? 23 : 18, t: -.32, d: star.q.tier > 1 ? 1.7 : 1.2 }); if (star.q.tier === 3) Sfx.play('epic'); }
@@ -182,7 +185,7 @@
         if (sim.score >= 25000) feat('s25'); if (sim.score >= 100000) feat('s100');
         if (run.teach) { run.teach = false; S.taught = true; save(); hint('Bigger loops pay far more!'); setTimeout(() => { if (run && !run.teach) hint(''); }, 4200); }
         if (run.target && !run.beat && sim.score > run.target) { run.beat = true; Sfx.play('win'); say('Friend beaten!', A.SUN); }
-        dareStep(); stash(); // the phone can close the game at any moment
+        dareStep(); if (S.coins > purse) payout(S.coins - purse, x, y); stash(); // the phone can close the game at any moment
         if (!run.target && !run.passed && S.best && sim.score > S.best) { run.passed = true; Sfx.play('win'); say('New best!', A.SUN); }
         break;
       }
@@ -193,7 +196,7 @@
       case 'pike': toast(sim.pikes[sim.pikes.length - 1].kind.id === 'darter' ? 'A darter! Watch for its charge' : sim.pikes[sim.pikes.length - 1].kind.id === 'lurker' ? 'A lurker. Slow, but sneaky' : S.runs < 3 ? 'Pike! Let go before it hits your rope' : 'Pike in the pond!'); break;
       case 'trait': { const id = SP[e.sid].id; if (run.told[id] || (S.dex[id] || [0])[0] > 4) break; run.told[id] = 1; toast(HABIT[id][0], true); break; }
       case 'eaten': Sfx.play('empty'); wave(e.x, e.y, .6); burst(e.x, e.y, 9, ['#ff6a5a', A.MILK], 90); texts.push({ s: 'Chomp!', c: '#ff8a7a', x: clamp(e.x, 60, W - 60), y: e.y, z: 20, t: 0, d: .8 }); break;
-      case 'leap': Sfx.play('join', 6); wave(e.x, e.y, .8); wave(e.tx, e.ty, .9); burst(e.tx, e.ty, 9, [A.MILK, '#bfeee8'], 100); texts.push({ s: 'It leapt out!', c: A.MILK, x: clamp(e.tx, 90, W - 90), y: clamp(e.ty - 20, 60, H - 40), z: 20, t: 0, d: 1 }); break;
+      case 'leap': Sfx.play('join', 6); wave(e.x, e.y, .8); wave(e.tx, e.ty, .9); burst(e.tx, e.ty, 9, [A.MILK], 110, 'b'); texts.push({ s: 'It leapt out!', c: A.MILK, x: clamp(e.tx, 90, W - 90), y: clamp(e.ty - 20, 60, H - 40), z: 20, t: 0, d: 1 }); break;
       case 'spark': if (!sim.loop) break; Sfx.play('charge'); buzz([20, 40, 20]); texts.push({ s: 'Let go!', c: '#fff36b', x: clamp(sim.loop.c.x, 90, W - 90), y: sim.loop.c.y, z: 30, t: 0, d: .9 }); break;
       case 'charge': Sfx.play('charge'); buzz(18); break;
       case 'gold': Sfx.play('gold'); break;
@@ -215,7 +218,8 @@
     set('ro', sim.ropes, v => { $('ropes').innerHTML = [0, 1, 2].map(i => `<i class="${i < v ? '' : 'off'}"></i>`).join(''); });
     set('se', Math.ceil(sim.left), v => { $('secs').textContent = v; $('bar').classList.toggle('hot', v <= 10); if (v <= 5 && v > 0 && mode === 'play') Sfx.play('tick'); });
     $('bar').firstElementChild.style.transform = `scaleX(${clamp(sim.left / 75, 0, 1)})`;
-    set('co', sim.combo, v => { $('chip').textContent = `x${v} combo`; $('chip').classList.toggle('on', v > 1); });
+    set('co', sim.combo, v => { $('chip').textContent = `x${v} combo`; $('chip').classList.toggle('on', v > 1); $('chip').classList.toggle('hi', v > 3); });
+    set('cn', Math.round(S.coins - cash.reduce((n, c) => n + c.v, 0)), v => { $('cash').textContent = fmt(v); }); set('lv', S.xp, () => { $('lv').innerHTML = icon('star') + level(S.xp).l; });
     set('cq', sim.combo > 1 ? Math.ceil(clamp(sim.comboT / sim.T.comboTime, 0, 1) * 40) * 2.5 : 100, v => { $('chip').style.setProperty('--q', v + '%'); $('chip').classList.toggle('low', v < 30); });
   }
 
@@ -257,7 +261,7 @@
     if (big && f.life != null) { g.strokeStyle = c; g.globalAlpha = f.life < 5 && !calm ? .55 + .45 * Math.sin(clock * 14) : .95; g.lineWidth = 3; g.lineCap = 'round'; g.beginPath(); g.arc(f.x, f.y, z * 2.1, -1.571, -1.571 + 6.283 * clamp(f.life / 20, 0, 1)); g.stroke(); } // how long it will stay
     if (tier === 2) { g.globalAlpha = .5; g.strokeStyle = c; g.lineWidth = 1.5; g.setLineDash([5, 6]); g.lineDashOffset = -ck * 9; g.beginPath(); g.arc(f.x, f.y, z + 4, 0, 6.29); g.stroke(); }
     else {
-      g.fillStyle = c; for (let i = 1; i < 7; i++) { g.globalAlpha = big ? .085 : .05; A.ell(g, f.x, f.y, i * z * (big ? .42 : .26), i * z * (big ? .42 : .26)); }
+      g.globalAlpha = big ? .8 : .55; A.glow(g, f.x, f.y, z * (big ? 2.9 : 1.9), c);
       if (tier === 5) { g.strokeStyle = '#fff'; for (let i = 0; i < 2; i++) { const q = (ck * .6 + i * .5) % 1; g.globalAlpha = .6 * (1 - q); g.lineWidth = 2.5; g.beginPath(); g.arc(f.x, f.y, z * (.8 + q * 2), 0, 6.29); g.stroke(); } }
       for (let i = 0; i < (big ? 6 : 3); i++) { const a = ck * 1.5 + i * 6.283 / (big ? 6 : 3), l = Math.max(0, Math.sin(ck * 5 + i * 2)); g.globalAlpha = l; A.star(g, f.x + Math.cos(a) * z * 1.5, f.y + Math.sin(a * 1.3) * z * 1.2, 4.5, '#fff'); }
     } g.restore();
@@ -265,11 +269,11 @@
   /* a legend gets its own moment. The pond stands still, so it never costs the player time */
   function drawReveal() {
     const R = reveal, m = R.q.tier > 4, c = A.RARITY[R.q.tier], t = R.t, k0 = m ? .75 : .18, on = clamp((t - k0) / .28, 0, 1), out = clamp((R.d - t) / .25, 0, 1), cx = W / 2, cy = H * .42, k = A.LOOKS[R.q.id];
-    g.save(); g.globalAlpha = out; g.fillStyle = `rgba(6,9,30,${.86 * clamp(t / .16, 0, 1)})`; g.fillRect(-900, -900, W + 1800, H + 1800);
+    g.save(); g.globalAlpha = out; g.fillStyle = `rgba(9,20,104,${.93 * clamp(t / .16, 0, 1)})`; g.fillRect(-900, -900, W + 1800, H + 1800);
     if (m && on < 1 && !calm) { const q = clamp(t / k0, 0, 1); g.strokeStyle = c; for (let i = 0; i < 5; i++) { const z = (1 - (q + i * .2) % 1); g.globalAlpha = out * q * (1 - z) * .9; g.lineWidth = 5; g.beginPath(); g.arc(cx, cy, 20 + z * 300, 0, 6.29); g.stroke(); } } // the water draws in before it shows itself
     if (on > 0) {
-      g.save(); g.translate(cx, cy); g.rotate(calm ? 0 : t * .35); for (let i = 0; i < 14; i++) { const a = i * 6.2832 / 14; g.globalAlpha = out * on * (i % 2 ? .13 : .26); g.fillStyle = m && i % 2 ? '#8f7bff' : c; g.beginPath(); g.moveTo(0, 0); g.lineTo(Math.cos(a) * 900, Math.sin(a) * 900); g.lineTo(Math.cos(a + .24) * 900, Math.sin(a + .24) * 900); g.fill(); } g.restore();
-      g.globalAlpha = out; g.fillStyle = c; for (let i = 1; i < 8; i++) { g.globalAlpha = out * .055; A.ell(g, cx, cy, i * 25 * on, i * 25 * on); } g.globalAlpha = out;
+      g.save(); g.translate(cx, cy); g.rotate(calm ? 0 : t * .35); for (let i = 0; i < 14; i++) { const a = i * 6.2832 / 14; g.globalAlpha = out * on * (i % 2 ? .2 : .55); g.fillStyle = m ? (i % 2 ? '#ff8fe4' : '#7a3ff0') : i % 2 ? '#7fd0ff' : '#1f6df2'; g.beginPath(); g.moveTo(0, 0); g.lineTo(Math.cos(a) * 900, Math.sin(a) * 900); g.lineTo(Math.cos(a + .24) * 900, Math.sin(a + .24) * 900); g.fill(); } g.restore();
+      g.globalAlpha = out * .85; A.glow(g, cx, cy, 230 * on, c); g.globalAlpha = out;
       const e = 1 - (1 - on) ** 3, tl = 21 * (k.tail || 1), nose = k.sword ? 21 : 5, z = Math.min(m ? 3.6 : 3.1, W * .86 / (A.longOf(1, k) + tl + nose)) * (calm ? 1 : .55 + .45 * e), x = cx + (tl - nose) / 2 * z - (calm ? 0 : (1 - e) * 260), body = A.straight(x, cy, -.1 + (calm ? 0 : Math.sin(t * 1.6) * .05), A.longOf(z, k), calm ? 1.4 : t * 7, 5 * z); A.koi(g, body, z, k, calm ? 1.4 : t * 7, false, true);
       for (let i = 0; i < (m ? 16 : 9); i++) { const a = i * 2.4 + (calm ? 0 : t * .4), q = ((calm ? .3 : t * .5) + i * .13) % 1; g.globalAlpha = out * on * (1 - q); A.star(g, cx + Math.cos(a) * (70 + q * 150), cy + Math.sin(a) * (60 + q * 130), m ? 9 : 7, i % 2 ? '#fff' : c); }
       g.globalAlpha = 1; const pop = calm ? 1 : on < 1 ? .6 + on * .5 : 1.1 - Math.min(.1, (t - k0 - .28) * .5);
@@ -289,22 +293,33 @@
       return { f, s, k: K, p: A.chain(f.id, x, y, f.ra, A.longOf(s, K), f.ph, (3.4 + f.v * .035) * s) };
     });
     for (const q of at) A.shadow(g, q.p, q.s, q.k);
-    for (const q of at) { const tier = mode === 'home' ? 0 : SP[q.f.sid].tier; if (tier > 1 && !q.f.gold) halo(q.f, tier); if (q.f.gold) { g.fillStyle = 'rgba(255,226,120,.055)'; for (let i = 1; i < 8; i++) A.ell(g, q.f.x, q.f.y, i * 5.5, i * 5.5); for (let i = 0; i < 4; i++) { const a = clock * 1.3 + i * 1.7, l = Math.max(0, Math.sin(clock * 5 + i * 2)); g.fillStyle = `rgba(255,250,210,${l})`; A.ell(g, q.f.x + Math.cos(a) * 22, q.f.y + Math.sin(a * 1.3) * 18, 1.9 * l, 1.9 * l); } } A.koi(g, q.p, q.s, q.k, q.f.ph, ink); }
+    for (const q of at) { const tier = mode === 'home' ? 0 : SP[q.f.sid].tier; if (tier > 1 && !q.f.gold) halo(q.f, tier); if (q.f.gold) { g.globalAlpha = .6; A.glow(g, q.f.x, q.f.y, 46, '#ffe45c'); g.globalAlpha = 1; for (let i = 0; i < 4; i++) { const a = clock * 1.3 + i * 1.7, l = Math.max(0, Math.sin(clock * 5 + i * 2)); g.fillStyle = `rgba(255,250,210,${l})`; A.ell(g, q.f.x + Math.cos(a) * 22, q.f.y + Math.sin(a * 1.3) * 18, 1.9 * l, 1.9 * l); } } A.koi(g, q.p, q.s, q.k, q.f.ph, ink); }
   }
   function text(s, x, y, z, c, a) {
     g.save(); g.globalAlpha = a; g.font = `${z}px Titan, Nunito, sans-serif`; g.textAlign = 'center'; g.textBaseline = 'middle'; g.lineJoin = 'round';
     const mw = g.measureText(s).width; if (mw > W - 24) g.font = `${z * (W - 24) / mw}px Titan, Nunito, sans-serif`;
-    g.strokeStyle = A.INK; g.lineWidth = Math.max(5, z * .2); g.strokeText(s, x, y + z * .06); g.fillStyle = c; g.fillText(s, x, y); g.restore();
+    g.strokeStyle = A.INK; g.lineWidth = Math.max(5.5, z * .24); g.strokeText(s, x, y + z * .07); const l = g.createLinearGradient(0, y - z * .42, 0, y + z * .4), q = tint[c] || (tint[c] = c === A.SUN ? ['#fff9b0', '#ffab0a'] : c === A.MILK ? ['#ffffff', '#cdeeff'] : [A.mix(c, '#ffffff', .6), c]); l.addColorStop(.1, q[0]); l.addColorStop(.9, q[1]); g.fillStyle = l; g.fillText(s, x, y); g.restore();
   }
+  const tint = {}, shadeOf = {};
+  function sunburst(x, y, r, a, c) { g.save(); g.translate(x, y); g.rotate(calm ? 0 : clock * .9); g.globalAlpha = a; g.fillStyle = c; g.beginPath(); for (let i = 0; i < 12; i++) { const q = i * .5236; g.moveTo(0, 0); g.lineTo(Math.cos(q) * r, Math.sin(q) * r); g.lineTo(Math.cos(q + .24) * r, Math.sin(q + .24) * r); } g.fill(); g.restore(); }
+  const FIZZ = Array.from({ length: 14 }, (_, i) => ({ a: (i * 89 + 23) % 100 / 100, b: (i * 211) % 900, r: 3 + (i * 7) % 6, v: 16 + (i * 5) % 17 }));
+  function scenery(P) { // reef at the edges and slow bubbles, always under the fish and out of the way
+    const R = P.reef, h = mode === 'home', w = calm || !h ? 0 : Math.sin(clock * .8) * .05, z = h ? 1 : .86; g.globalAlpha = h ? 1 : .88;
+    const at = h ? [['weed', 8, vh * .5, 62, .35 + w, P.pad], ['fan', 14, vh * .6, 74, .5 + w, R[0]], ['star', 58, vh * .655, 24, .4, R[2]], ['brain', vw - 6, vh * .625, 50, 0, R[2]], ['fan', vw - 20, vh * .53, 52, -.5 - w, R[1]], ['star', vw - 72, vh * .665, 19, 1, R[0]], ['weed', vw - 18, vh * .7, 46, -.4 - w, P.pad]]
+      : [['fan', vw - 18, vh - 40, 66, -.5 + w, R[0]], ['brain', vw - 78, vh - 4, 36, 0, R[2]], ['weed', 2, vh * .45, 50, 1.1 + w, P.pad], ['star', 14, vh * .55, 19, .5, R[2]], ['fan', vw + 4, vh * .55, 46, -1.2 - w, R[1]]];
+    for (const [n, x, y, r, a, c] of at) if (!h) A.rock(g, n, x, y, r * z, a, c, dpr); else { g.fillStyle = 'rgba(6,40,110,.2)'; A.ell(g, x + 7, y + 13, r * z * .72, r * z * .6); A.reef(g, n, x, y, r * z, a, c); }
+    for (const o of FIZZ) { const y = vh + 20 - (calm ? o.b : clock * o.v + o.b) % (vh + 40); g.globalAlpha = .6; A.bubble(g, o.a * vw + (calm ? 0 : Math.sin(clock * 1.3 + o.b) * 9), y, o.r); } g.globalAlpha = 1;
+  }
+
   function draw(alpha) {
     const P = pond(); g.setTransform(dpr, 0, 0, dpr, 0, 0); if (Water.ok) { g.clearRect(0, 0, vw, vh); Water.draw(P, clock, calm); } else A.water(g, vw, vh, P, clock);
-    const sx = calm ? 0 : (Math.random() - .5) * shake, sy = calm ? 0 : (Math.random() - .5) * shake;
+    scenery(P); const sx = calm ? 0 : (Math.random() - .5) * shake, sy = calm ? 0 : (Math.random() - .5) * shake;
     g.save(); g.translate(ox + sx, oy + sy); g.scale(k, k);
     const L = sim.loop, skin = rope(), V = L ? sim.preview() : null; let heat = 0;
     if (L) { // the pond outside the loop darkens as the stakes rise
       heat = clamp(1 - (sim.danger() - 10) / 115, 0, 1);
-      A.path(g, L.p, true); g.rect(W + 80, -160, -W - 160, H + 320); g.fillStyle = `rgba(4,12,32,${Math.min(.5, .12 + L.n * .014 + heat * .2)})`; g.fill('evenodd');
-      A.path(g, L.p, true); g.fillStyle = heat > .4 ? 'rgba(255,170,140,.20)' : 'rgba(255,250,225,.15)'; g.fill();
+      A.path(g, L.p, true); g.rect(W + 80, -160, -W - 160, H + 320); g.fillStyle = shadeOf[P.deep] || (shadeOf[P.deep] = A.mix(P.deep, '#0b1f4d', .45)); g.globalAlpha = Math.min(.55, .2 + L.n * .014 + heat * .2); g.fill('evenodd'); g.globalAlpha = 1;
+      A.path(g, L.p, true); g.fillStyle = heat > .4 ? 'rgba(255,120,90,.26)' : 'rgba(255,255,255,.2)'; g.fill();
     }
     drawFish(sim.fish, alpha);
     if (sim.rope.length > 1) {
@@ -340,10 +355,11 @@
       const T = o => { const x = (o.x - f.c.x) * e, y = (o.y - f.c.y) * e; return { x: f.c.x + x * c - y * z, y: f.c.y + x * z + y * c }; };
       if (t < .27) for (const b of f.fish) { const o = T(b); A.fish(g, o.x, o.y, b.a + sp, b.s * (.5 + e * .5), A.look(b.sid), clock * 30); }
       g.save(); g.globalAlpha = t < .3 ? 1 : 1 - (t - .3) / .14; A.rope(g, f.p.map(T).filter((_, i) => t < .2 || i % 3 === 0), true, skin, clock * 8, 8.5 + Math.min(1, t / .26) * 3); g.restore();
-      if (t > .26) { g.strokeStyle = `rgba(255,250,230,${1 - q})`; g.lineWidth = 7 * (1 - q) + 1; g.beginPath(); g.arc(f.c.x, f.c.y, 14 + (t - .26) * 420, 0, 6.29); g.stroke(); }
+      if (t > .26) { const u = (t - .26) / (f.d - .26); g.globalAlpha = 1 - u; A.glow(g, f.c.x, f.c.y, 60 + u * 70, f.close ? '#ff8a5a' : '#fff6b0'); g.strokeStyle = '#ffffff'; for (const [z, w] of [[1, 9], [.62, 5]]) { g.lineWidth = w * (1 - u) + 1; g.beginPath(); g.arc(f.c.x, f.c.y, 14 + u * 92 * z, 0, 6.29); g.stroke(); } g.lineCap = 'round'; g.lineWidth = 6 * (1 - u) + 1; g.beginPath(); for (let i = 0; i < 11; i++) { const a = i * .571 + f.c.x, z = 40 + u * (70 + i % 3 * 22); g.moveTo(f.c.x + Math.cos(a) * z, f.c.y + Math.sin(a) * z); g.lineTo(f.c.x + Math.cos(a) * (z + 16 * (1 - u)), f.c.y + Math.sin(a) * (z + 16 * (1 - u))); } g.stroke(); g.globalAlpha = 1; } // the splash
     }
     for (const b of fly) { if (b.t < 0) continue; const q = b.t / b.d, e = q * q * (3 - 2 * q), x = b.x + (W / 2 - b.x) * e + Math.sin(q * 3.1) * b.o, y = b.y + (-oy / k + 30 - b.y) * e; A.fish(g, x, y, -1.57 + Math.sin(q * 9) * .4, .95 - q * .4, A.look(b.k), clock * 26); }
-    for (const p of parts) { g.globalAlpha = 1 - p.t / p.d; g.fillStyle = p.c; g.beginPath(); g.arc(p.x, p.y, p.r, 0, 6.29); g.fill(); } g.globalAlpha = 1;
+    for (const p of parts) { g.globalAlpha = 1 - p.t / p.d; if (p.look === 'b') { A.bubble(g, p.x, p.y, p.r + 1.5); continue; } if (p.look === 's') { A.star(g, p.x, p.y, p.r * 2.1, p.c); continue; } g.fillStyle = p.c; g.beginPath(); g.arc(p.x, p.y, p.r, 0, 6.29); g.fill(); } g.globalAlpha = 1;
+    for (const b of cash) { if (b.t < 0) continue; const q = b.t / b.d, e = q * q * (3 - 2 * q), sq = Math.abs(Math.cos(b.t * 11 + b.x)) * .75 + .25, x = b.x + (till[0] - b.x) * e, y = b.y + (till[1] - b.y) * e - Math.sin(q * 3.14) * 34; g.fillStyle = A.INK; A.ell(g, x, y, 11 * sq + 1.5, 12.5); g.fillStyle = '#f08c00'; A.ell(g, x, y, 11 * sq, 11); g.fillStyle = '#ffd93b'; A.ell(g, x - 1, y - 1, 8.4 * sq, 8.4); g.fillStyle = '#fffbd0'; A.ell(g, x - 3 * sq, y - 3.5, 2.2 * sq, 2.2); }
     if (L && L.n) { // the count sits beside the loop, never over the catch
       let a = 1e9, b = -1e9; for (const o of L.p) { a = Math.min(a, o.y); b = Math.max(b, o.y); }
       const y = a > 78 ? a - 52 : b < H - 80 ? b + 44 : L.c.y, x = clamp(L.c.x, 80, W - 80), z = (44 + Math.min(22, L.n * 2)) * (1 + bump * .28);
@@ -351,15 +367,16 @@
       if (V.close || V.same) text(V.close ? `Nerve x${sim.T.closeMul}` : 'One colour x2', clamp(L.c.x, 110, W - 110), a > 78 && b < H - 30 ? b + 24 : L.c.y, 25 + Math.sin(clock * 18) * 2, V.close ? '#ff8a72' : A.MILK, 1);
     }
     if (mode === 'play' && run.teach && sim.state === 'idle') ghost();
-    if (!reveal) for (const t of texts) if (t.t > 0) { const q = t.t / t.d, pop = q < .12 ? .5 + q / .12 * .6 : 1.1 - Math.min(.1, q - .12); text(t.s, t.x, t.y - q * 34, t.z * pop, t.c, q > .7 ? (1 - q) / .3 : 1); }
+    if (!reveal) for (const t of texts) if (t.t > 0) { const q = t.t / t.d, pop = q < .1 ? .4 + q / .1 * .82 : 1.22 - .22 * Math.min(1, (q - .1) / .1); if (t.rays) { const a = q > .7 ? (1 - q) / .3 : 1; sunburst(t.x, t.y - q * 34, 120 * Math.min(1, q * 9), a * .3, '#fff6b0'); g.globalAlpha = a * .75; A.glow(g, t.x, t.y - q * 34, 95, '#ffb52e'); g.globalAlpha = 1; } text(t.s, t.x, t.y - q * 34, t.z * pop, t.c, q > .7 ? (1 - q) / .3 : 1); }
     g.restore();
-    g.globalAlpha = 1 - .7 * gasp; const pl = mode === 'home' ? 1 : .8; A.pad(g, vw - 14, mode === 'home' ? vh * .47 : vh - 96, 40 * pl, 3.6, P, false); A.pad(g, 6, vh - 18, 66 * pl, 2 + Math.sin(clock * .3) * .05, P, true); A.pad(g, vw + 4, vh * .17, 56 * pl, .6 + Math.sin(clock * .4) * .05, P, mode === 'home');
+    g.globalAlpha = 1 - .7 * gasp; const pl = mode === 'home' ? 1 : .8; A.pad(g, 4, mode === 'home' ? vh * .12 : vh * .3, 36 * pl, 3.6, P, false); A.pad(g, 6, vh - 18, 66 * pl, 2 + Math.sin(clock * .3) * .05, P, true); A.pad(g, vw + 4, vh * .17, 56 * pl, .6 + Math.sin(clock * .4) * .05, P, mode === 'home');
     if (P.air) for (const o of AIR) {
       const x = (o.a / 390 * vw + clock * o.v * (P.air === 'fly' ? .3 : 1) + Math.sin(clock * .7 + o.b) * 22) % (vw + 40) - 20, y = P.air === 'fly' ? o.b / 700 * vh + Math.sin(clock * .5 + o.a) * 30 : (o.b / 700 * vh + clock * o.v * .7) % (vh + 40) - 20;
       if (P.air === 'fly') { const l = Math.max(0, Math.sin(clock * 1.4 + o.a)); g.fillStyle = `rgba(255,240,150,${l * .22})`; A.ell(g, x, y, 9, 9); g.fillStyle = `rgba(255,250,200,${l})`; A.ell(g, x, y, 2, 2); }
       else { g.fillStyle = 'rgba(4,22,40,.18)'; A.ell(g, x + 4, y + 8, 5 * o.s, 3 * o.s, clock * .4 + o.a); g.fillStyle = P.bloom; A.ell(g, x, y, 5.4 * o.s, 3.2 * o.s, clock * .4 + o.a); g.fillStyle = 'rgba(255,255,255,.5)'; A.ell(g, x - 1, y - 1, 2 * o.s, 1.1 * o.s, clock * .4 + o.a); }
     }
     g.globalAlpha = 1; if (mode === 'home') title();
+    if (veil > 0 && !calm) for (let i = 0; i < 28; i++) { const q = 1 - veil, y = vh * 1.12 + (i * 53 % 100) * vh * .006 - q * vh * 2.05 * (.8 + i % 5 * .09); g.globalAlpha = Math.min(1, veil * 3); A.bubble(g, (i * 61 % 100) / 100 * vw + Math.sin(q * 9 + i) * 10, y, 10 + i * 37 % 26); } g.globalAlpha = 1; // a curtain of bubbles between screens
     if (reveal) { g.save(); g.translate(ox, oy); g.scale(k, k); drawReveal(); g.restore(); }
     if (count > 0) { g.save(); g.translate(vw / 2 - W / 2, vh * .42 - H * .4); text(String(Math.ceil(count / .5)), W / 2, H * .4, 96, A.SUN, 1); g.restore(); }
   }
@@ -402,14 +419,15 @@
     else if (!capped && sharp > 1.5 && (!Water.ok || wq <= .4) && slowT > .023 && clock > 2 && clock - dropAt > 3 && Math.abs(slowT - 1 / 30) >= .0025) { sharp = 1.5; dropAt = clock; slowT = .016; layout(); } // still slow with plain water: draw fewer pixels
     // a steady 30 is a battery saver, not a slow phone
     // softer water before slower play
-    dtv = freeze > 0 ? 0 : dt; clock += dt; if (!calm) A.tick(clock); Water.step(dt); if (live.length && !$('modal').hidden) live.forEach(paint); shake *= Math.pow(.002, dt); flash = Math.max(0, flash - dt / .22); bump = Math.max(0, bump - dt / .16); gasp = Math.max(0, gasp - dt / .26);
+    dtv = freeze > 0 ? 0 : dt; clock += dt; veil = Math.max(0, veil - dt / .7); if (!calm) A.tick(clock); Water.step(dt); if (live.length && !$('modal').hidden) live.forEach(paint); shake *= Math.pow(.002, dt); flash = Math.max(0, flash - dt / .22); bump = Math.max(0, bump - dt / .16); gasp = Math.max(0, gasp - dt / .26);
     if (pull > 0 && (pull -= dt) <= 0) { pull = 0; start(); }
     for (const f of fx) if (f.cinch && !f.hit && f.t >= .26) { // everything lands on the crunch
       f.hit = true; if (f.close && !calm && (!run.gasp || clock - run.gasp > 12)) { gasp = 1; run.gasp = clock; } // rare enough to stay special
-          if (f.n >= 6) shake = Math.min(9, f.n * .7); wave(f.c.x, f.c.y, 1.4); burst(f.c.x, f.c.y, 10 + Math.min(20, f.n * 2), [A.MILK, A.SUN, '#bfeee8', '#ffffff'], 200);
+          if (f.n >= 6) shake = Math.min(9, f.n * .7); wave(f.c.x, f.c.y, 1.4); burst(f.c.x, f.c.y, 10 + Math.min(20, f.n * 2), [A.MILK, '#c9f4ff'], 210); burst(f.c.x, f.c.y, 5 + Math.min(9, f.n), [A.SUN, '#fff6b0', '#ff9f0a'], 260, 's'); burst(f.c.x, f.c.y, 6, [A.MILK], 120, 'b');
       f.fish.slice(0, 9).forEach((b, i) => fly.push({ t: -i * .045, d: .5, x: f.c.x, y: f.c.y, o: (i % 2 ? 1 : -1) * (16 + i * 5), k: b.sid, i, v: f.pts / Math.min(9, f.fish.length) }));
     }
     for (let i = fly.length; i--;) if ((fly[i].t += dt) >= fly[i].d) { const b = fly.splice(i, 1)[0]; shown = Math.min(sim.score, shown + b.v); if (mode === 'play') { Sfx.play('pay', b.i); popScore(); } } // every fish pays as it lands
+    for (let i = cash.length; i--;) if ((cash[i].t += dt) >= cash[i].d) { cash.splice(i, 1); const el = $('purse'); el.classList.remove('pop'); void el.offsetWidth; el.classList.add('pop'); }
     for (const l of [fx, parts, texts]) { for (const p of l) { p.t += dt; if (p.vx) { p.x += p.vx * dt; p.y += p.vy * dt; const m = Math.pow(.046, dt); p.vx *= m; p.vy *= m; } } for (let i = l.length; i--;) if (l[i].t >= l[i].d) l.splice(i, 1); }
     if (mode === 'ending') { if (!reveal && (banner -= dt) <= 0) ended(); }
     else if (freeze > 0) freeze -= dt;
@@ -467,12 +485,13 @@
     run.coins = R.coins; if (!run.lesson && !run.dared) S.miss++; if (run.daily) S.daily.share = shareText(); save();
     $('o-title').textContent = run.daily ? `Daily pond ${dayNo(run.daily)}` : run.target ? (s > run.target ? 'You beat your friend!' : 'Not this time') : beat && wasBest ? 'New best!' : s ? 'Nice haul' : 'They got away';
     const sc = $('o-score'); sc.textContent = fmt(s);
-    if (!calm && s) { const t0 = performance.now(), me = run; (function up(n) { if (run !== me || mode !== 'over') return; const q = clamp((n - t0) / 700, 0, 1); sc.textContent = fmt(s * (1 - Math.pow(1 - q, 3))); if (q < 1) requestAnimationFrame(up); })(t0); }
+    if (!calm && s) { const t0 = performance.now(), me = run; (function up(n) { if (run !== me || mode !== 'over') return; const q = clamp((n - t0) / 700, 0, 1); sc.textContent = fmt(s * (1 - Math.pow(1 - q, 3))); if (q < 1) requestAnimationFrame(up); else { sc.classList.remove('land'); void sc.offsetWidth; sc.classList.add('land'); } })(t0); }
     $('o-line').textContent = run.daily && S.week.last ? `This week ${fmt(S.week.sum)}. Last week ${fmt(S.week.last)}` : run.daily ? `This week ${fmt(S.week.sum)}` : ''; if (!run.daily) $('o-line').innerHTML = `<span>Fish<b>${st.fish}</b></span><span>Biggest loop<b>${st.best}</b></span>`; $('over').classList.toggle('best', !!(beat && wasBest || run.beat));
+    if (!calm && R.coins) setTimeout(() => { if (mode !== 'over' || $('over').hidden) return; const b = $('o-coins'); for (let i = 0; i < 9; i++) { const c = document.createElement('i'); c.className = 'cn spill'; c.style.cssText = `--x:${Math.cos(i * 2.4) * (60 + i * 6)}px;--y:${-40 - Math.abs(Math.sin(i * 2.4)) * 70}px;animation-delay:${i * 45}ms`; c.onanimationend = () => c.remove(); b.append(c); } Sfx.play('pay', 5); }, 700);
     $('o-near').textContent = run.target ? (s > run.target ? `Ahead by ${fmt(s - run.target)}` : `Short by ${fmt(run.target - s + 1)}`) : run.lost > Math.max(300, wasBest * .04) ? `Your snapped loop was worth ${fmt(run.lost)}` : !beat && s >= wasBest * .75 && s > 0 ? `So close! ${fmt(wasBest - s + 1)} off a new best` : beat ? (wasBest ? `Old best: ${fmt(wasBest)}` : 'Your first score to beat') : `Best: ${fmt(S.best)}`;
-    const extra = R.bonus + R.goal + run.extra, why = 'from ' + [R.bonus && 'daily', R.goal && 'goals', run.extra && 'fish'].filter(Boolean).join(', ').replace(/, ([^,]*)$/, ' and $1'); $('o-coins').innerHTML = `<span class="cn"></span>+${R.coins}${extra ? `<small>+${fmt(extra)} ${why}</small>` : ''}`;
+    const extra = R.bonus + R.goal + run.extra, why = 'from ' + [R.bonus && 'daily', R.goal && 'goals', run.extra && 'fish'].filter(Boolean).join(', ').replace(/, ([^,]*)$/, ' and $1'); $('o-coins').innerHTML = `${coin}+${R.coins}${extra ? `<small>+${fmt(extra)} ${why}</small>` : ''}`;
     $('x-l').textContent = `Level ${L1.l}`; $('x-r').textContent = `${fmt(L1.xp)}/${fmt(L1.need)}`; $('x-b').style.width = '0'; requestAnimationFrame(() => requestAnimationFrame(() => { $('x-b').style.width = L1.xp / L1.need * 100 + '%'; }));
-    if (run.star && !run.daily) $('o-line').innerHTML += `<span class="star">Best catch<b style="--r:${A.RARITY[run.star.q.tier]}">${run.star.q.name}</b></span>`;
+    if (run.star && !run.daily) $('o-line').innerHTML += `<span class="star" style="--r:${A.RARITY[run.star.q.tier]}">Best catch<b>${run.star.q.name}</b></span>`;
     const nw = won.map(f => `<button data-go="album">${f.n} joined your pond<span>Album</span></button>`);
     if (ups) { nw.unshift(`<button data-go="records">Level ${L1.l}! +${ups * 50} coins<span>Records</span></button>`); A.PONDS.filter(p => p.level > R.l0 && p.level <= R.l1).forEach(p => nw.unshift(`<button data-go="shop">New pond: ${p.name}<span>Shop</span></button>`)); }
     R.grew.forEach(id => nw.push(`<button data-go="album">${FEATS.find(f => f.id === id).n} has grown<span>Album</span></button>`));
@@ -483,14 +502,14 @@
     if (run.dared) nw.unshift(`<button data-go="shop">Dare done: ${run.dared.text}<span>+${run.dared.pay}</span></button>`), $('o-new').innerHTML = nw.slice(0, 2).join('');
     $('b-again').textContent = run.lesson && due ? (due.daily ? "Play today's daily" : "Fish your friend's pond") : run.daily ? 'Free play' : run.target && !run.beat ? 'Try again' : 'Play again';
     if (!(run.lesson && due)) { const d = dare(), e = document.createElement('small'); e.textContent = `Dare: ${d.text}. +${d.pay} coins`; $('b-again').append(e); }
-    const ad = Native.ads(); $('b-double').hidden = !ad || !run.coins; $('b-double').disabled = false; $('b-double').innerHTML = 'Double coins<small>Watch a short ad</small>'; $('b-double').parentElement.classList.toggle('one', $('b-double').hidden);
-    $('b-share').innerHTML = `${run.daily ? 'Share result' : 'Challenge a friend'}<small>${run.daily ? 'No spoilers' : 'Same pond, their turn'}</small>`; $('b-share').hidden = !run.daily && (!s || run.lesson);
-    $('toast').replaceChildren(); try { poster(); } catch (e) { $('poster').removeAttribute('src'); } if (beat || run.beat) Sfx.play('win'); show('over');
+    const ad = Native.ads(); $('b-double').hidden = !ad || !run.coins; $('b-double').disabled = false; $('b-double').innerHTML = 'Double coins<small>Watch a short ad</small>';
+    $('b-share').innerHTML = `${run.daily ? 'Share result' : 'Challenge'}<small>${run.daily ? 'No spoilers' : 'Same pond, their turn'}</small>`; $('b-share').hidden = !run.daily && (!s || run.lesson);
+    $('toast').replaceChildren(); toasts = []; try { poster(); } catch (e) { $('poster').removeAttribute('src'); } if (beat || run.beat) Sfx.play('win'); show('over');
   }
   let blob = null;
   function poster() { // a catch print: your five best loops, rope shapes and all
     const c = document.createElement('canvas'), p = c.getContext('2d'), P = pond(); c.width = 720; c.height = 1000; p.scale(2, 2);
-    p.fillStyle = '#fbf1dc'; p.fillRect(0, 0, 360, 500); p.fillStyle = P.deep; p.fillRect(12, 12, 336, 404); p.save(); p.beginPath(); p.rect(12, 12, 336, 404); p.clip();
+    p.fillStyle = '#ffffff'; p.fillRect(0, 0, 360, 500); p.fillStyle = P.deep; p.fillRect(12, 12, 336, 404); p.save(); p.beginPath(); p.rect(12, 12, 336, 404); p.clip();
     p.strokeStyle = P.light; p.globalAlpha = .13; p.lineWidth = 1.4; for (let y = 0; y < 21; y++) for (let x = -1; x < 9; x++) for (const q of [21, 14, 7]) { p.beginPath(); p.arc(12 + x * 44 + (y % 2) * 22, 30 + y * 20, q, Math.PI, 0); p.stroke(); } p.globalAlpha = 1;
     const top = sim.banks.filter(b => b.k >= 0).sort((a, b) => b.n - a.n).slice(0, 5), slot = [[180, 138, 98], [84, 262, 60], [276, 262, 60], top.length === 4 ? [180, 352, 50] : [98, 360, 46], [262, 360, 46]];
     if (top.length < 4) { slot[0] = [180, 150, 105]; slot[1] = [100, 318, 74]; slot[2] = [262, 318, 74]; }
@@ -503,7 +522,7 @@
     if (!top.length) { p.fillStyle = A.MILK; p.textAlign = 'center'; p.font = '24px Titan, sans-serif'; p.fillText('An empty net', 180, 215); }
     p.restore(); p.fillStyle = A.INK; p.textAlign = 'left'; p.textBaseline = 'alphabetic'; p.font = '38px Titan, sans-serif'; p.fillText(fmt(sim.score), 16, 459); p.font = '800 14px Nunito, sans-serif'; p.fillText(run.daily ? `Daily pond ${dayNo(run.daily)}` : !sim.score || run.lesson ? `Biggest loop ${sim.stats.best}` : `Friend code ${Code.make(run.seed, run.revived ? run.fair : sim.score)}`, 17, 482);
     try { $('poster').src = c.toDataURL('image/png'); } catch (e) { /* poster is decorative */ } // on screen the seal is stamped on after
-    p.save(); p.translate(306, 456); p.rotate(-.07); p.fillStyle = '#d8392b'; p.beginPath(); if (p.roundRect) p.roundRect(-40, -23, 80, 46, 9); else p.rect(-40, -23, 80, 46); p.fill(); p.fillStyle = '#fbf1dc'; p.textAlign = 'center'; p.textBaseline = 'middle'; p.font = '23px Titan, sans-serif'; p.fillText('Cinch', 0, 1); p.restore();
+    p.save(); p.translate(306, 456); p.rotate(-.07); p.fillStyle = '#ff7a18'; p.beginPath(); if (p.roundRect) p.roundRect(-40, -23, 80, 46, 9); else p.rect(-40, -23, 80, 46); p.fill(); p.fillStyle = '#ffffff'; p.textAlign = 'center'; p.textBaseline = 'middle'; p.font = '23px Titan, sans-serif'; p.fillText('Cinch', 0, 1); p.restore();
     blob = null; const pr = $('poster').parentElement; pr.classList.remove('new'); void pr.offsetWidth; pr.classList.add('new'); try { c.toBlob(b => { blob = b; }); } catch (e) { /* poster is decorative */ }
   }
   function shareText() {
@@ -523,29 +542,35 @@
   function modal(t, html, x) { live = []; if ($('modal').hidden) back = document.activeElement; $('m-t').textContent = t; $('m-b').innerHTML = html; $('modal').hidden = false; $('modal').firstElementChild.scrollTop = 0; onX = x || null; for (const i of ['home', 'over']) $(i).inert = true; $('m-x').focus({ preventScroll: true }); }
   function closeModal(quiet) { $('modal').hidden = true; buying = ''; for (const i of ['home', 'over']) $(i).inert = false; const f = onX; onX = null; if (!quiet && f) f(); if (mode === 'home') home(); if ($('modal').hidden && back && back.isConnected && back !== document.body) back.focus({ preventScroll: true }); }
   function home() {
-    if (mode !== 'home') { mode = 'home'; sim = new Sim({ seed: (Math.random() * 2 ** 32) >>> 0, tutorial: true }); fx = []; parts = []; texts = []; fly = []; freeze = acc = shake = 0; reveal = null; toasts = []; A.forget(); }
+    if (mode !== 'home') { if (mode) veil = 1; mode = 'home'; cash = []; sim = new Sim({ seed: (Math.random() * 2 ** 32) >>> 0, tutorial: true }); fx = []; parts = []; texts = []; fly = []; freeze = acc = shake = 0; reveal = null; toasts = []; A.forget(); }
     show('home'); hint(''); layout(); $('app').style.background = pond().deep;
-    $('b-level').textContent = `Level ${level(S.xp).l}`; $('b-coins').textContent = fmt(S.coins); $('best').textContent = S.best ? `Best ${fmt(S.best)}` : 'One thumb. 75 seconds';
+    const lv = level(S.xp); $('b-level').innerHTML = `<u>${icon('star')}<b>${lv.l}</b></u>Level ${lv.l}<i><b style="width:${lv.xp / lv.need * 100}%"></b></i>`; $('b-coins').textContent = S.coins > 99999 ? fmt(Math.floor(S.coins / 1000)) + 'k' : fmt(S.coins); $('best').textContent = S.best ? `Best ${fmt(S.best)}` : 'One thumb. 75 seconds';
     const d = dailyDone(), wd = week(today());
     const tw = TWISTS[twistOf(today())]; $('d-t').textContent = d ? `Daily: ${fmt(S.daily.score)}` : `Daily: ${tw.name}`; $('d-s').textContent = d ? `Tap to share. Tomorrow: ${TWISTS[twistOf(new Date(Date.now() + 864e5).toISOString().slice(0, 10))].name}` : `${tw.note}. One try`; $('b-daily').classList.toggle('done', d);
-    const gs = goals(), gd = gs.filter(q => q.got >= q.need).length; $('b-goals').textContent = gd === 3 ? 'Goals done' : `Goals ${gd}/3`;
+    const gs = goals(), gd = gs.filter(q => q.got >= q.need).length; $('b-goals').innerHTML = icon('goal') + (gd === 3 ? 'Goals done' : `Goals ${gd}/3`);
     $('moons').innerHTML = Array.from({ length: 7 }, (_, i) => `<i class="${S.week.mask >> i & 1 ? 'on' : ''}${i === wd ? ' now' : ''}"></i>`).join('');
     const n = Object.keys(S.feats).length - S.seen + Math.max(0, Object.keys(S.dex).length - S.dexSeen); $('n-album').textContent = n > 0 ? n : '';
   }
   let live = [];
   function paint(c) {
-    const w = 100, h = 58, p = c.getContext('2d'), [t, id] = c.dataset.a.split(':'); p.setTransform(2, 0, 0, 2, 0, 0);
-    if (t === 'pond') { const q = A.PONDS.find(x => x.id === id); p.fillStyle = q.water; p.fillRect(0, 0, w, h); p.fillStyle = q.deep; A.ell(p, 30, 40, 44, 17, .2); A.pad(p, 80, 40, 21, .5, q, true); A.fish(p, 36, 27, -.3, .95, A.KINDS[2], 1); return; }
-    const dark = c.dataset.dark, rich = t === 'rope' && A.ROPES.find(x => x.id === id).price >= 10000;
-    p.fillStyle = dark ? '#cfd8d6' : rich ? '#1c2c55' : A.PONDS[0].water; p.fillRect(0, 0, w, h);
-    if (t === 'rope') { const pts = []; for (let i = 0; i <= 24; i++) pts.push({ x: 10 + i * 3.4, y: 29 + Math.sin(i * .55) * 13 }); A.rope(p, pts, false, A.ROPES.find(x => x.id === id), .8, 9); return; }
-    const f = t === 'fish' ? FEATS.find(x => x.id === id) : SP.find(x => x.id === id), k = t === 'fish' ? f.k : A.LOOKS[id], s = Math.min(1.45 * Math.min(1.2, f.s || 1), 74 / A.longOf(1, k)), z = A.straight(54, 28, .06, A.longOf(s, k), 1.4, 5 * s);
-    if (t !== 'fish' && !dark) { p.globalAlpha = .1; p.fillStyle = A.RARITY[f.tier]; for (let i = 1; i < 6; i++) A.ell(p, 50, 29, i * 13, i * 8); p.globalAlpha = 1; }
-    if (!dark) A.shadow(p, z, s, k); A.koi(p, z, s, k, 1.4, false, true);
-    if (dark) { p.globalCompositeOperation = 'source-atop'; const o = document.createElement('canvas'); o.width = w * 2; o.height = h * 2; const q = o.getContext('2d'); q.scale(2, 2); A.koi(q, z, s, k, 1.4, false, false); q.globalCompositeOperation = 'source-in'; q.fillStyle = '#41556b'; q.fillRect(0, 0, w, h); p.globalCompositeOperation = 'source-over'; p.fillStyle = '#cfd8d6'; p.fillRect(0, 0, w, h); p.drawImage(o, 0, 0, w, h); }
+    const w = 100, h = 58, p = c.getContext('2d'), [t, id] = c.dataset.a.split(':'), sky = (a, b) => { const l = p.createLinearGradient(0, 0, 0, h); l.addColorStop(0, a); l.addColorStop(1, b); p.fillStyle = l; p.fillRect(0, 0, w, h); }; p.setTransform(3, 0, 0, 3, 0, 0);
+    const shine = (c, a) => { p.fillStyle = c; p.globalAlpha = a; p.beginPath(); for (let i = 0; i < 12; i++) { const q = i * .5236 + .1; p.moveTo(50, 29); p.lineTo(50 + Math.cos(q) * 80, 29 + Math.sin(q) * 80); p.lineTo(50 + Math.cos(q + .25) * 80, 29 + Math.sin(q + .25) * 80); } p.fill(); p.globalAlpha = 1; };
+    if (t === 'pond') { const q = A.PONDS.find(x => x.id === id); sky(q.water, q.deep); A.reef(p, 'fan', 11, 45, 19, .2, q.reef[0]); A.reef(p, 'star', 60, 48, 7, .4, q.reef[2]); A.pad(p, 88, 14, 17, .5, q, true); A.fish(p, 50, 26, -.25, .95, A.LOOKS.goldfish || A.KINDS[2], 1); for (const [x, y, r] of [[30, 14, 3], [37, 8, 2], [78, 42, 2.6]]) A.bubble(p, x, y, r); return; }
+    const dark = c.dataset.dark, R = t === 'rope' && A.ROPES.find(x => x.id === id);
+    if (R) {
+      if (R.price >= 10000) { sky('#3c3fc4', '#10154f'); shine('#ffdc55', .16); p.globalAlpha = .7; A.glow(p, 50, 29, 46, '#7f8bff'); p.globalAlpha = 1; } else { sky('#6fe6f2', '#1187f0'); for (const [x, y, r] of [[14, 12, 3], [88, 44, 3.6], [80, 9, 2.2]]) A.bubble(p, x, y, r); }
+      const pts = []; for (let i = 0; i <= 26; i++) pts.push({ x: 9 + i * 3.15, y: 29 + Math.sin(i * .34 + .3) * 12 }); A.rope(p, pts, false, R, .8, 9); return;
+    }
+    const f = t === 'fish' ? FEATS.find(x => x.id === id) : SP.find(x => x.id === id), k = t === 'fish' ? f.k : A.LOOKS[id], s = Math.min(1.45 * Math.min(1.2, f.s || 1), 74 / A.longOf(1, k)), z = A.straight(54, 28, .06, A.longOf(s, k), 1.4, 5 * s), n = t === 'fish' ? 0 : f.tier;
+    if (dark) { // a shape to wonder about
+      sky('#b9cfe6', '#7f9fc4'); const o = document.createElement('canvas'); o.width = w * 3; o.height = h * 3; const q = o.getContext('2d'); q.scale(3, 3); A.koi(q, z, s, k, 1.4, false, false); q.globalCompositeOperation = 'source-in'; q.fillStyle = '#34507f'; q.fillRect(0, 0, w, h); p.drawImage(o, 0, 0, w, h); return;
+    }
+    sky(...[['#7fecf2', '#2aa8ee'], ['#a5f0b0', '#1fa67c'], ['#8fdcff', '#1c70ea'], ['#cfa6ff', '#6a35d6'], ['#2f7bf0', '#12228a'], ['#7a3ff0', '#1d0f66']][n]);
+    if (n > 2) shine(n > 4 ? '#ff8fe4' : n > 3 ? '#ffd23f' : '#fff', n > 3 ? .42 : .22); if (n > 3) { p.globalAlpha = .8; A.glow(p, 50, 29, 40, A.RARITY[n]); p.globalAlpha = 1; } else for (const [x, y, r] of [[12, 12, 3], [90, 46, 3.4], [84, 8, 2]]) A.bubble(p, x, y, r);
+    A.shadow(p, z, s, k); A.koi(p, z, s, k, 1.4, false, true); if (n > 3) for (const [x, y, r] of [[12, 12, 5], [88, 14, 4], [18, 47, 3.4], [84, 48, 5]]) A.star(p, x, y, r, '#fff');
   }
   function cellArt(root) {
-    const all = [...root.querySelectorAll('canvas')]; all.forEach(c => { c.width = 200; c.height = 116; paint(c); });
+    const all = [...root.querySelectorAll('canvas')]; all.forEach(c => { c.width = 300; c.height = 174; paint(c); });
     live = calm ? [] : all.filter(c => /^rope:/.test(c.dataset.a) && A.ROPES.find(x => x.id === c.dataset.a.slice(5)).live);
   }
   function album(tab) {
@@ -554,7 +579,7 @@
     if (tab === 'friends') modal('Album', tabs + `<p>Each feat brings a new fish to your pond. Some grow as you keep playing.</p><div class="grid">${FEATS.map(f => `<div class="cell ${S.feats[f.id] ? '' : 'no'}"><canvas data-a="fish:${f.id}"></canvas>${S.feats[f.id] ? f.n : '???'}<span>${!S.feats[f.id] || !GROW[f.id] ? f.d : grown(f.id) > 1 ? 'Fully grown' : `${fmt(S.life[GROW[f.id][0]])}/${fmt(GROW[f.id][1 + grown(f.id)])} to grow`}</span></div>`).join('')}</div>`);
     else modal('Album', tabs + `<div class="dexbar"><i><b style="width:${n / SP.length * 100}%"></b></i><span>${n === SP.length ? 'Collection complete!' : `${SP.length - n} still to find`}</span></div>`
       + (S.catches.length ? `<h3>Best catches</h3><ol class="top5">${S.catches.map(q => { const f = SP.find(x => x.id === q.id); return `<li><b><u style="--r:${A.RARITY[f.tier]}"></u>${f.name}</b><span>+${fmt(q.v)}</span></li>`; }).join('')}</ol>` : '')
-      + TIERS.map((t, i) => { const l = SP.filter(f => f.tier === i), got = l.filter(f => S.dex[f.id]).length; return `<h3 class="tier" style="--r:${A.RARITY[i]}"><u></u>${t.name}<span>${got}/${l.length}. ${S.sets[i] ? 'Set bonus won' : `Find all for ${fmt(SETS[i])} coins`}</span></h3><div class="grid">${l.map(f => { const d = S.dex[f.id]; return `<div class="cell sp ${d ? '' : 'un'}" style="--r:${A.RARITY[i]}"><canvas data-a="sp:${f.id}" ${d ? '' : 'data-dark="1"'}></canvas>${d ? f.name : '???'}<span>${d ? `${fmt(f.val)} points<br>Caught ${fmt(d[0])}<br>Best +${fmt(d[1])}${HABIT[f.id] ? `<i>${HABIT[f.id][1]}</i>` : ''}` : `${fmt(f.val)} points`}</span></div>`; }).join('')}</div>`; }).join('')
+      + TIERS.map((t, i) => { const l = SP.filter(f => f.tier === i), got = l.filter(f => S.dex[f.id]).length; return `<h3 class="tier" style="--r:${A.RARITY[i]}"><u></u>${t.name}<span>${got}/${l.length}. ${S.sets[i] ? 'Set bonus won' : `Find all for ${fmt(SETS[i])} coins`}</span></h3><div class="grid ${i > 4 ? 'w' : ''}">${l.map(f => { const d = S.dex[f.id]; return `<div class="cell sp ${['', '', '', '', 'top', 'myth'][i]} ${d ? '' : 'un'}" style="--r:${A.RARITY[i]}"><canvas data-a="sp:${f.id}" ${d ? '' : 'data-dark="1"'}></canvas>${d ? '' : icon('lock').replace('"i"', '"i lk"')}${d ? f.name : '???'}<span>${d ? `${fmt(f.val)} points<br>Caught ${fmt(d[0])}<br>Best +${fmt(d[1])}${HABIT[f.id] ? `<i>${HABIT[f.id][1]}</i>` : ''}` : `${fmt(f.val)} points`}</span></div>`; }).join('')}</div>`; }).join('')
       + '<p class="note">Points are added to your loop, then multiplied by your combo. Legendary and mythical fish only visit for a while, ignore the lure, and match any colour. Each pond holds only some species, so try another.</p>');
     cellArt($('m-b'));
   }
@@ -562,7 +587,7 @@
   let buying = '', buyAt = 0;
   function shop(msg) {
     const at = document.activeElement && (document.activeElement.dataset.rope || document.activeElement.dataset.pond), l = level(S.xp).l, top = $('modal').hidden ? 0 : $('modal').firstElementChild.scrollTop, was = buying;
-    modal('Shop', `<p class="purse"><span class="cn"></span>${fmt(S.coins)} coins <span class="err" role="alert">${msg || ''}</span></p><h3>Ropes <small>${A.ROPES.filter(has).length}/${A.ROPES.length} owned</small></h3><div class="grid">${A.ROPES.map(r => { const o = has(r); return `<button class="cell ${S.rope === r.id ? 'on' : ''} ${was === r.id ? 'ask' : ''}" data-rope="${r.id}"><canvas data-a="rope:${r.id}"></canvas>${r.name}<em>${r.perk ? `+${r.perk}% coins` : 'Free'}</em><span class="tagb ${S.rope === r.id ? 'eq' : o ? 'own' : S.coins >= r.price ? 'can' : ''}">${S.rope === r.id ? 'Equipped' : o ? 'Owned. Use' : was === r.id ? `Buy for ${fmt(r.price)}?` : S.coins >= r.price ? `Buy: ${fmt(r.price)}` : fmt(r.price) + ' coins'}</span></button>`; }).join('')}</div><h3>Ponds</h3><div class="grid">${A.PONDS.map(p => `<button class="cell ${S.pond === p.id ? 'on' : ''}" data-pond="${p.id}"><canvas data-a="pond:${p.id}"></canvas>${p.name}<span>${S.pond === p.id ? 'In use' : l < p.level ? 'Reach level ' + p.level : 'Use'}</span></button>`).join('')}</div><p class="note">Coins only come from playing. Better ropes earn a few more coins after each run, but never change your score.</p>`);
+    modal('Shop', `<p class="purse">${coin}${fmt(S.coins)} coins <span class="err" role="alert">${msg || ''}</span></p><h3>Ropes <small>${A.ROPES.filter(has).length}/${A.ROPES.length} owned</small></h3><div class="grid w">${A.ROPES.map(r => { const o = has(r); return `<button class="cell ${r.price >= 10000 ? 'lux' : ''} ${S.rope === r.id ? 'on' : ''} ${was === r.id ? 'ask' : ''}" data-rope="${r.id}"><canvas data-a="rope:${r.id}"></canvas>${r.price >= 10000 ? '<span class="rib">Premium</span>' : ''}${r.name}<em>${r.perk ? `+${r.perk}% coins` : 'Free'}</em><span class="tagb ${S.rope === r.id ? 'eq' : o ? 'own' : S.coins >= r.price ? 'can' : ''}">${S.rope === r.id ? 'Equipped' : o ? 'Owned. Use' : was === r.id ? `Buy for ${fmt(r.price)}?` : S.coins >= r.price ? `${coin}Buy: ${fmt(r.price)}` : `${coin}${fmt(r.price)}`}</span></button>`; }).join('')}</div><h3>Ponds</h3><div class="grid w">${A.PONDS.map(p => `<button class="cell ${S.pond === p.id ? 'on' : ''}" data-pond="${p.id}"><canvas data-a="pond:${p.id}"></canvas>${p.name}<span class="tagb ${S.pond === p.id ? 'eq' : l < p.level ? '' : 'own'}">${S.pond === p.id ? 'In use' : l < p.level ? icon('lock') + 'Reach level ' + p.level : 'Use'}</span></button>`).join('')}</div><p class="note">Coins only come from playing. Better ropes earn a few more coins after each run, but never change your score.</p>`);
     buying = was; cellArt($('m-b')); $('modal').firstElementChild.scrollTop = top; const c = at && $('m-b').querySelector(`[data-rope="${at}"],[data-pond="${at}"]`); if (c) c.focus({ preventScroll: true });
   }
   function records() {
@@ -590,7 +615,7 @@
     $('s-reset').onclick = e => { if (e.target.dataset.sure) { S = fresh(); save(); try { localStorage.setItem(KEY + '.bak', JSON.stringify(S)); } catch (x) { /* blocked */ } for (const s in S.set) Sfx.set(s, S.set[s]); closeModal(); toast('Progress erased'); } else { e.target.dataset.sure = 1; e.target.textContent = 'Tap again to erase everything'; } };
   }
   function friend() {
-    modal('Play a friend', '<p>Enter a friend code to fish the very same pond and beat their score.</p><input type="text" id="f-in" maxlength="14" autocomplete="off" autocapitalize="characters" spellcheck="false" aria-label="Friend code" placeholder="Code"><div class="err" id="f-e" role="alert"></div><button class="btn big" id="f-go">Fish it</button><p class="note">To make a code, finish a run and tap Challenge a friend.</p>');
+    modal('Play a friend', '<p>Enter a friend code to fish the very same pond and beat their score.</p><input type="text" id="f-in" maxlength="14" autocomplete="off" autocapitalize="characters" spellcheck="false" aria-label="Friend code" placeholder="Code"><div class="err" id="f-e" role="alert"></div><button class="btn big" id="f-go">Fish it</button><p class="note">To make a code, finish a run and tap Challenge.</p>');
     const go = () => { const c = Code.read($('f-in').value); if (!c) { $('f-e').textContent = "That code doesn't look right. Check it and try again"; return; } closeModal(true); start({ seed: c.seed, target: c.score }); };
     $('f-go').onclick = go; $('f-in').onkeydown = e => { if (e.key === 'Enter') go(); };
   }

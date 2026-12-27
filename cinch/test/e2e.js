@@ -42,7 +42,7 @@ const T = {
     await p.touch('touchEnd', []); await p.waitForTimeout(250);
     ok(await p.g(() => __cinch.sim.score > 0 && __cinch.S.taught && __cinch.S.feats.first === 1), 'first bank scores and finishes the lesson');
     await p.waitForTimeout(500); ok(await p.g(() => __cinch.sim.left < 75 + __cinch.sim.bonus), 'clock starts after the lesson');
-    await p.reload(); { const z = await p.g(() => [__cinch.S.taught, __cinch.S.coins]); ok(z[0] && z[1] >= 50, 'progress survives a reload', z); }; await p.end('tutorial');
+    const had = await p.g(() => __cinch.S.coins); await p.reload(); { const z = await p.g(() => [__cinch.S.taught, __cinch.S.coins]); ok(z[0] && z[1] >= 20 && z[1] >= had, 'progress survives a reload', z); }; await p.end('tutorial');
   },
   async pikeAndPause() {
     const p = await open({ save: base({ coins: 500 }) }); await p.tap('#b-play'); await p.waitForTimeout(200);
