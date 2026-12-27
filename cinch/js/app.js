@@ -220,7 +220,7 @@
     set('se', Math.ceil(sim.left), v => { $('secs').textContent = v; $('bar').classList.toggle('hot', v <= 10); if (v <= 5 && v > 0 && mode === 'play') Sfx.play('tick'); });
     $('bar').firstElementChild.style.transform = `translateX(${clamp(sim.left / 75, 0, 1) * 100 - 100}%)`; // the rope runs out
     set('co', sim.combo, v => { $('chip').textContent = `x${v} combo`; $('chip').classList.toggle('on', v > 1); $('chip').classList.toggle('hi', v > 3); });
-    set('cn', Math.round(S.coins - cash.reduce((n, c) => n + c.v, 0)), v => { $('cash').textContent = fmt(v); }); set('lv', S.xp, () => { $('lv').innerHTML = icon('star') + level(S.xp).l; });
+    set('cn', Math.round(S.coins - cash.reduce((n, c) => n + c.v, 0)), v => { $('cash').textContent = fmt(v); }); set('lv', S.xp, () => { $('lv').textContent = `Level ${level(S.xp).l}`; });
     set('cq', sim.combo > 1 ? Math.ceil(clamp(sim.comboT / sim.T.comboTime, 0, 1) * 40) * 2.5 : 100, v => { $('chip').style.setProperty('--q', v + '%'); $('chip').classList.toggle('low', v < 30); });
   }
 
@@ -318,10 +318,10 @@
       if (f.ra == null) f.ra = fa; if (!o || !f.on) f.ra += Math.atan2(Math.sin(fa - f.ra), Math.cos(fa - f.ra)) * (1 - Math.exp(-10 * dtv)); // steady heads against a tight rope
       return { f, s, k: K, p: A.chain(f.id, x, y, f.ra, A.longOf(s, K), f.ph, (3.4 + f.v * .035) * s) };
     });
-    const pale = pond().pale; for (const q of at) { q.p.rim = q.f.on ? pale : ''; if (!q.f.on) A.shadow(g, q.p, q.s, q.k); }
+    const pale = pond().pale, gapc = pond().water; /* a line of water round each loose fish, so a shoal never knots together */ for (const q of at) { q.p.rim = q.f.on ? pale : gapc; if (!q.f.on) A.shadow(g, q.p, q.s, q.k); }
     at.sort((a, b) => !!a.f.on - !!b.f.on || (a.f.on && a.f.trait ? 1 : 0) - (b.f.on && b.f.trait ? 1 : 0) || (a.f.on ? b.s - a.s : 0)); // in the loop small fish lie on top, and anything on a timer lies over them all
     const lb = sim.loop && sim.loop.n && mode !== 'home' ? label() : null; // a loose fish passing under the count fades, so the number and the fish never fight
-    for (const q of at) { g.globalAlpha = lb && !q.f.on && Math.abs(q.f.x - lb.x) < 82 && q.f.y > lb.y - 46 && q.f.y < lb.y + 56 ? .32 : 1; const tier = mode === 'home' ? 0 : SP[q.f.sid].tier; const c = spot(q.f); if (tier > 1 && !q.f.gold) halo(q.f, tier); if (q.f.gold) { g.fillStyle = '#ffd35c'; g.beginPath(); for (let i = 0; i < 7; i++) { const a = i * .8976 + (calm ? 0 : clock * .8); A.lens(g, c.x + Math.cos(a) * 41 * (c.z || 1), c.y + Math.sin(a) * 41 * (c.z || 1), 17 * (c.z || 1), 4.6, a + 1.9); } g.fill(); } A.koi(g, q.p, q.s, q.k, q.f.ph, ink); } g.globalAlpha = 1;
+    for (const q of at) { g.globalAlpha = lb && !q.f.on && Math.abs(q.f.x - lb.x) < 82 && q.f.y > lb.y - 46 && q.f.y < lb.y + 56 ? .32 : 1; const tier = mode === 'home' ? 0 : SP[q.f.sid].tier; const c = spot(q.f); q.p.wide = !q.f.on; if (tier > 1 && !q.f.gold) halo(q.f, tier); if (q.f.gold) { g.fillStyle = '#ffd35c'; g.beginPath(); for (let i = 0; i < 7; i++) { const a = i * .8976 + (calm ? 0 : clock * .8); A.lens(g, c.x + Math.cos(a) * 41 * (c.z || 1), c.y + Math.sin(a) * 41 * (c.z || 1), 17 * (c.z || 1), 4.6, a + 1.9); } g.fill(); } A.koi(g, q.p, q.s, q.k, q.f.ph, ink); } g.globalAlpha = 1;
   }
   function text(s, x, y, z, c, a) { // flat letters with one dark edge
     z *= .84; g.save(); g.globalAlpha = a; g.font = `${z}px Chango, sans-serif`; g.textAlign = 'center'; g.textBaseline = 'middle'; g.lineJoin = 'round';

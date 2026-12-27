@@ -5,9 +5,9 @@
   // water and bed are the two sea bands, deep is the edge band, pale is the water inside a loop
   const PONDS = [
     { id: 'lagoon', name: 'Morning', level: 1, sea: [46, 1, .45], water: '#0fa3b8', bed: '#18afbf', deep: '#0a6f9c', light: '#c4f5ea', pale: '#a5ece3', pad: '#0b86a6', glow: 1, bloom: '#ffb31a', air: '' },
-    { id: 'blossom', name: 'Blossom', level: 3, sea: [70, .55, .12], water: '#2fb09c', bed: '#3dbaa5', deep: '#13757f', light: '#ffe6ee', pale: '#c2f0dc', pad: '#17868a', glow: .9, bloom: '#ff9cc2', air: 'petal' },
-    { id: 'sunset', name: 'Sunset', level: 4, sea: [30, .5, .3], water: '#7a5cb4', bed: '#8767bd', deep: '#4a3590', light: '#ffc57a', pale: '#d9c8f5', pad: '#5b43a0', glow: .9, bloom: '#ffc57a', air: '' },
-    { id: 'moonlit', name: 'Moonlit', level: 8, sea: [58, 1.7, .2], water: '#2c58b8', bed: '#3463c3', deep: '#1a2f84', light: '#e8efff', pale: '#a9c8f7', pad: '#22459d', glow: .8, bloom: '#e8efff', air: 'fly' },
+    { id: 'blossom', name: 'Blossom', level: 3, sea: [112, .4, 0], water: '#2fb09c', bed: '#3dbaa5', deep: '#13757f', light: '#ffe6ee', pale: '#c2f0dc', pad: '#17868a', glow: .9, bloom: '#ff9cc2', air: 'petal' },
+    { id: 'sunset', name: 'Sunset', level: 4, sea: [22, .4, .3], water: '#7a5cb4', bed: '#8767bd', deep: '#4a3590', light: '#ffc57a', pale: '#d9c8f5', pad: '#5b43a0', glow: .9, bloom: '#ffc57a', air: '' },
+    { id: 'moonlit', name: 'Moonlit', level: 8, sea: [74, 2.4, .2], water: '#2c58b8', bed: '#3463c3', deep: '#1a2f84', light: '#e8efff', pale: '#a9c8f7', pad: '#22459d', glow: .8, bloom: '#e8efff', air: 'fly' },
     { id: 'print', name: 'Woodblock', level: 12, sea: [40, 1.35, 0], water: '#569fb4', bed: '#68adbd', deep: '#2a5c84', light: '#fff1cf', pale: '#e4ead2', pad: '#3a7898', glow: 0, bloom: '#f58a72', air: 'petal', print: true }
   ];
   // perk: extra coins at the end of a run, in percent. Never extra score, so friend codes and dailies stay fair
@@ -131,9 +131,9 @@
     dots(g, y, INK, r * .56, t === 2 ? r * .42 : .5); if (t === 1 || t === 5) for (const k of [1, -1]) { at(y[0], y[1] * k); const x = RX, z = RY; at(y[0] + 1, y[1] * k); const a = Math.atan2(RY - z, RX - x) + (t === 5 ? .75 : 1.571) * -k * (t === 5 ? 1 : 0) + (t === 1 ? Math.PI : 0); g.fillStyle = INK; g.beginPath(); g.arc(x, z, (r + .4) * sc, a - 1.18, a + 1.18); g.closePath(); g.fill(); } // a lid from behind looks sleepy, one drawn down in front looks cross
   }
   function koi(g, p, s, k, wag, ink, scales) {
-    const f = ready(p, s, k), col = q => q === 'c' ? k.c : q === 'q' ? k.q || INK : k.p, w = Math.max(p.rim ? 2.6 : 3.6, Math.min(8, 4.6 * sc)); g.save(); g.lineJoin = g.lineCap = 'round'; g.strokeStyle = INK;
+    const f = ready(p, s, k), col = q => q === 'c' ? k.c : q === 'q' ? k.q || INK : k.p, w = Math.max(p.rim && !p.wide ? 2.6 : 3.6, Math.min(8, 4.6 * sc)); g.save(); g.lineJoin = g.lineCap = 'round'; g.strokeStyle = INK;
     if (f.wh) { const q = shape(f.wh); g.lineWidth = w; g.stroke(q); g.strokeStyle = k.f || k.c; g.lineWidth = 2 * sc; g.stroke(q); g.strokeStyle = INK; }
-    if (p.rim) { g.strokeStyle = p.rim; g.lineWidth = w + 3.4; g.stroke(p.fins); g.stroke(p.body); g.strokeStyle = INK; } // in a full loop a pale edge keeps every fish its own shape
+    if (p.rim) { g.strokeStyle = p.rim; g.lineWidth = w + (p.wide ? 6 : 3.4); g.stroke(p.fins); g.stroke(p.body); g.strokeStyle = INK; } // in a full loop a pale edge keeps every fish its own shape
     g.lineWidth = w; g.stroke(p.fins); g.fillStyle = k.f || k.c; g.fill(p.fins); g.lineWidth = w * .62; g.stroke(p.body); g.fillStyle = k.c; g.fill(p.body);
     if (f.m || f.ln) {
       const all = new Path2D(p.fins); all.addPath(p.body); g.save(); g.clip(all);
@@ -177,10 +177,15 @@
   /* what lies under the surface: big quiet shapes, two tones at most, so every pond is a place and the fish still stand out */
   function floor(g, P, w, h, t, home) {
     const L = (c, a, f) => { g.fillStyle = c; g.globalAlpha = a; g.beginPath(); f(); g.fill(); }, sw = Math.sin(t * .5) * .05, blob = (x, y, r, q, n, z) => { for (let i = 0; i <= n; i++) { const a = i * TAU / n, b = a - TAU / n / 2, m = r * (1 + .16 * Math.sin(i * 2.3 + z)), o = r * (1.1 + .1 * Math.sin(i * 1.7 + z)); if (!i) g.moveTo(x + Math.cos(0) * r * (1 + .16 * Math.sin(z)), y); else g.quadraticCurveTo(x + Math.cos(b) * o * 1.08, y + Math.sin(b) * o * 1.08 * q, x + Math.cos(a) * (i === n ? r * (1 + .16 * Math.sin(z)) : m), y + Math.sin(a) * (i === n ? 0 : m) * q); } };
-    const weed = (x, y, n, z, d) => { for (let i = 0; i < n; i++) { const a = -1.571 + (i - (n - 1) / 2) * .3 + (d || 0) + sw * (1 + i % 2), l = z * (1 - Math.abs(i - (n - 1) / 2) / n * .7); lens(g, x + Math.cos(a) * l / 2, y + Math.sin(a) * l / 2, l, z * .13, a); } };
+    const kind = { lagoon: 1, blossom: 2, sunset: 3, moonlit: 4 }[P.id]; // each pond grows its own plant
+    const weed = (x, y, n, z, d) => { d = d || 0; for (let i = 0; i < n; i++) { const m = i - (n - 1) / 2, l = z * (1.25 - Math.abs(m) / n * .8);
+      if (kind === 1) { const x0 = x + m * 9, c = sw * 60 + m * 5, e = m * 9 + sw * 150; g.moveTo(x0 - 4, y); g.bezierCurveTo(x0 - 4 + c, y - l * .35, x0 - 12 + e, y - l * .6, x0 + e + 7, y - l); g.bezierCurveTo(x0 + e - 1, y - l * .6, x0 + 5 + c, y - l * .35, x0 + 4, y); } // ribbons of eelgrass
+      else if (kind === 2) { const a = -1.571 + m * .42 + sw, r = z * .15 * (1.2 - Math.abs(m) / n), u = x + Math.cos(a) * l * .62, v = y + Math.sin(a) * l * .62; lens(g, x + Math.cos(a) * l * .3, y + Math.sin(a) * l * .3, l * .62, 3.5, a); g.moveTo(u, v); g.arc(u, v, r * 1.25, a + .45, a + TAU - .45); g.closePath(); } // round leaves on thin stalks
+      else if (kind === 3) { if (i % 2) continue; const x0 = x + m * 13, a = -1.571 + d + sw * 1.5; lens(g, x0 + Math.cos(a) * l * .8, y + Math.sin(a) * l * .8, l * 1.6, 5, a); for (let k = 1; k < 7; k++) { const q = l * 1.45 * k / 7, o = k % 2 ? 1 : -1, b = a + o * .75, t2 = z * .3 * (1 - k * .07); lens(g, x0 + Math.cos(a) * q + Math.cos(b) * t2 / 2, y + Math.sin(a) * q + Math.sin(b) * t2 / 2, t2, z * .085, b); } } // tall kelp
+      else { const a = -1.571 + m * .16 + sw, u = x + m * 7; lens(g, u + Math.cos(a) * l / 2, y + Math.sin(a) * l / 2, l, 4, a); lens(g, u + Math.cos(a) * l * .98, y + Math.sin(a) * l * .98, z * .28, z * .1, a); } } }; // bulrushes
     if (P.id === 'lagoon') { // a sandbar crossing the shallows, with coral and seagrass along it
       const bar = o => { g.moveTo(-20, h * .70 - o); g.bezierCurveTo(w * .3, h * .60 - o, w * .42, h * .50 - o, w * .72, h * .45 - o); g.bezierCurveTo(w * .9, h * .42 - o, w, h * .36 - o, w + 20, h * .33 - o); g.lineTo(w + 20, h * .52 + o); g.bezierCurveTo(w * .8, h * .56 + o, w * .62, h * .66 + o, w * .46, h * .76 + o); g.bezierCurveTo(w * .3, h * .85 + o, w * .1, h * .84 + o, -20, h * .88 + o); g.closePath(); };
-      L(P.light, .13, () => bar(16)); L('#f3cf86', .24, () => bar(0)); L('#f3cf86', .2, () => { for (let i = 0; i < 6; i++) lens(g, w * (.1 + i * .15), h * (.76 - i * .058), 58, 4, -.35); });
+      L(P.light, .22, () => bar(16)); L('#f3cf86', .46, () => bar(0)); L('#fff1c4', .4, () => { for (let i = 0; i < 6; i++) lens(g, w * (.1 + i * .15), h * (.76 - i * .058), 58, 4, -.35); });
       L(P.deep, .42, () => { weed(w * .84, h * .30, 5, 78); weed(w * .14, h * .56, 5, 66); weed(w * .68, h * .86, 7, 84); });
       L('#ff8f7a', .42, () => { for (const [x, y, z] of [[.8, .315, 1], [.74, .875, 1.15], [.2, .575, .8]]) for (let i = 0; i < 5; i++) { const a = -1.571 + (i - 2) * .42; lens(g, w * x + Math.cos(a) * 17 * z, h * y + Math.sin(a) * 17 * z, 36 * z, 9 * z, a); } });
     } else if (P.id === 'blossom') { // stepping stones under a garden pond, and rafts of petals
@@ -203,8 +208,13 @@
     }
     g.globalAlpha = 1;
   }
+  const bottom = { id: '', c: null };
   function place(g, P, w, h, t, home) {
-    if (!home) { g.save(); floor(g, P, w, h, t); g.restore(); }
+    if (!home && h < 300) { g.save(); floor(g, P, w, h, t); g.restore(); }
+    else if (!home) { // drawn once for each pond and screen size, then reused
+      const cw = g.canvas.width, ch = g.canvas.height, id = P.id + cw + 'x' + ch; if (bottom.id !== id) { const c = bottom.c || (bottom.c = document.createElement('canvas')); c.width = cw; c.height = ch; const q = c.getContext('2d'); q.setTransform(cw / w, 0, 0, ch / h, 0, 0); floor(q, P, w, h, 1); bottom.id = id; }
+      g.save(); g.setTransform(1, 0, 0, 1, 0, 0); g.drawImage(bottom.c, 0, 0); g.restore(); // same size as the screen, so it is a plain copy
+    }
     const L = (c, a, f) => { g.fillStyle = c; g.globalAlpha = a; g.beginPath(); f(); g.fill(); }, sway = Math.sin(t * .7) * .06; g.save();
     const reeds = (x, y, d, n, z) => L(P.pad, 1, () => { for (let i = 0; i < n; i++) { const a = -1.571 + d * (.25 + i * .24) + sway * (1 + i * .3), l = z * (1 - i * .1); lens(g, x + Math.cos(a) * l / 2, y + Math.sin(a) * l / 2, l, 7, a); } });
     if (P.id === 'lagoon') { // one sandy corner, with the wash curling along it
