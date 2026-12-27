@@ -172,6 +172,7 @@
     g.restore();
   }
   const girth = k => { const f = formOf(k); let m = 0; for (const h of [f.b, f.n]) for (const q of h) for (const c of q) m = Math.max(m, Math.abs(c[1]), Math.abs(c[7]), (Math.abs(c[3]) + Math.abs(c[5])) / 2); return m / (f.e[0] - f.e[1]); }; // half height for each unit of length
+  function sink(g, p, c, a) { g.save(); g.globalAlpha *= a; g.fillStyle = g.strokeStyle = c; g.lineWidth = 3.4; g.lineJoin = 'round'; const q = new Path2D(p.fins); q.addPath(p.body); g.fill(q); g.stroke(q); g.restore(); } // the lower of two fish takes on the colour of the water over it
   function shadow(g, p, s, k) { ready(p, s, k); g.save(); g.translate(4 * sc, 7 * sc); g.fillStyle = 'rgba(10,42,94,.24)'; g.fill(p.fins); g.fill(p.body); g.restore(); }
   const fish = (g, x, y, a, s, k, wag) => koi(g, straight(x, y, a, longOf(s, k), wag, 6 * s), s, k, wag);
   const mix = (a, b, q) => '#' + [1, 3, 5].map(i => Math.round(parseInt(a.substr(i, 2), 16) * (1 - q) + parseInt(b.substr(i, 2), 16) * q).toString(16).padStart(2, '0')).join('');
@@ -255,6 +256,7 @@
       g.save(); g.translate(8, 12); F(ink, body, .34); g.restore(); steps(body, [[ink, 9], [cream, 6.5], [ink, 0]]); g.save(); g.beginPath(); body(); g.clip(); const C = (q, c, z) => line(c, z, () => { g.moveTo(-50, -218 + q); g.bezierCurveTo(24 - q * .1, -240 + q, 98 - q * .5, -226 + q * .9, 128 - q * .8, -168 + q * .3); g.bezierCurveTo(70 - q * .7, -190 + q * .7, 30 - q * .5, -110 + q * .6, 84 - q * .5, -52 + q * .5); g.bezierCurveTo(120 - q * .4, -20 + q * .5, 190, -14 + q * .5, 270, 24 + q * .4); }); for (let i = 0; i < 6; i++) { C(10 + i * 25, i % 2 ? pale : blue, 11); C(10 + i * 25, i % 2 ? cream : pale, 2.2); } g.restore();
       const foam = [[-22, -240, 12], [-2, -246, 14], [22, -252, 15], [48, -252, 16], [74, -246, 17], [99, -234, 18], [121, -217, 18], [139, -196, 18], [152, -172, 17], [160, -148, 15], [161, -127, 12], [152, -110, 8], [143, -128, 9], [128, -146, 10], [176, -118, 6], [146, -92, 5], [186, -150, 6], [174, -196, 6], [168, -90, 4]]; for (const [x, y, r] of foam) F(ink, () => g.arc(x, y, r + 2.6, 0, TAU)); for (const [x, y, r] of foam) F(cream, () => g.arc(x, y, r, 0, TAU)); for (const [x, y, r] of foam) if (r > 9) line(pale, 2.4, () => g.arc(x, y, r * .55, .4, 2.6)); g.restore();
     }
+    g.save(); g.globalCompositeOperation = 'source-atop'; g.globalAlpha = { lagoon: .16, blossom: .22, sunset: .3, moonlit: .1, print: .2 }[P.id]; g.fillStyle = P.water; g.fillRect(0, 0, w, h); g.restore(); // everything lies under the same water, so the fish stay the brightest thing in it
     g.globalAlpha = 1;
   }
   const bottom = { id: '', c: null };
@@ -366,5 +368,5 @@
     const c = document.createElement('canvas'), z = 2; c.width = Math.round(w * z); c.height = Math.round(h * z); const g = c.getContext('2d'); g.scale(z, z); const y = h * .46, q = h * .4, o = w * .15; g.fillStyle = SUN; swell(g, -o, w + o, y, q); g.fill(); g.strokeStyle = INK; g.lineWidth = 4; g.stroke(); rope(g, edge(-o, w + o, y, q, false), false, skin, 0, 11); return c.toDataURL('image/png');
   }
 
-  root.Art = { coin, plate, girth, strip, swell, edge, mix, glow, bubble, lens, place, RARITY, LOOKS, longOf, star, tick: v => { now = v; }, look: i => LOOKS[root.Cinch.SPECIES[i] ? root.Cinch.SPECIES[i].id : 'goldfish'], INK, MILK, CORAL, SUN, PINK, ORANGE, WARN, PONDS, ROPES, KINDS, koi, koiLen, chain, straight, shadow, fish, pike, rope, path, water, ell, forget: () => chains.clear() };
+  root.Art = { sink, coin, plate, girth, strip, swell, edge, mix, glow, bubble, lens, place, RARITY, LOOKS, longOf, star, tick: v => { now = v; }, look: i => LOOKS[root.Cinch.SPECIES[i] ? root.Cinch.SPECIES[i].id : 'goldfish'], INK, MILK, CORAL, SUN, PINK, ORANGE, WARN, PONDS, ROPES, KINDS, koi, koiLen, chain, straight, shadow, fish, pike, rope, path, water, ell, forget: () => chains.clear() };
 })(window);
