@@ -104,7 +104,7 @@
   /* album fish grow twice as you keep doing what won them */
   const GROW = { first: ['fish', 500, 2500], match: ['match', 20, 100], eight: ['big', 40, 200], gold: ['gold', 30, 150], close: ['close', 30, 150], pike: ['pike', 10, 50] };
   const grown = id => GROW[id] ? GROW[id].slice(1).filter(n => S.life[GROW[id][0]] >= n).length : 0;
-  const goalRows = () => goals().map(g => `<div class="goal ${g.got >= g.need ? 'ok' : ''}"><span>${g.text}</span><em>${g.got >= g.need ? 'Done' : `${fmt(g.got)}/${fmt(g.need)}`}</em><i><b style="width:${g.got / g.need * 100}%"></b></i></div>`).join('');
+  const goalRows = one => (one ? goals().sort((a, b) => (b.got < b.need) - (a.got < a.need) || b.got / b.need - a.got / a.need).slice(0, 1) : goals()).map(g => `<div class="goal ${g.got >= g.need ? 'ok' : ''}"><span>${g.text}</span><em>${g.got >= g.need ? 'Done' : `${fmt(g.got)}/${fmt(g.need)}`}</em><i><b style="width:${g.got / g.need * 100}%"></b></i></div>`).join('');
 
   /* ---- canvas ---- */
   const cv = $('cv'), g = cv.getContext('2d'), wc = $('wc'); Water.init(wc);
@@ -288,8 +288,11 @@
       if (L && f.on) { const q = f.lay = o || { x, y, z: 1 }, K = A.look(f.sid), n = A.longOf((f.gold ? 1.3 : f.s) * 1.06, K); q.n = n; q.h = A.girth(K) * n; q.fx = x; q.fy = y; room += n * q.h * 1.25; on.push(f); }
       else if (o) { if (Math.hypot(x - o.fx, y - o.fy) > 50) { f.lay = null; continue; } const e = Math.exp(-9 * dtv); o.x = x + (o.x - o.fx) * e; o.y = y + (o.y - o.fy) * e; o.z = 1 + (o.z - 1) * e; o.fx = x; o.fy = y; if (o.z > .99 && Math.hypot(o.x - x, o.y - y) < 1) f.lay = null; } // let go: back to where it really is
     }
+    const free = list.filter(f => !f.on && !f.lay), room2 = sim.rope.length > 1 ? 0 : 1; // loose fish give each other a little elbow room, and swim exactly where they are the moment you draw
+    if (dtv) { const e = 1 - Math.exp(-(room2 ? 4 : 14) * dtv); for (const f of free) { f.ex = f.ey = 0; } for (let i = 0; room2 && i < free.length; i++) for (let j = i + 1; j < free.length; j++) { const p = free[i], q = free[j], x = q.x - p.x, y = q.y - p.y, d = Math.hypot(x, y) || .1, z = 29 * (p.s + q.s); if (d < z) { const m = (z - d) / d * .5; p.ex -= x * m; p.ey -= y * m; q.ex += x * m; q.ey += y * m; } }
+      for (const f of free) { const m = Math.hypot(f.ex, f.ey), z = m > 20 ? 20 / m : 1; f.nx = (f.nx || 0) + (f.ex * z - (f.nx || 0)) * e; f.ny = (f.ny || 0) + (f.ey * z - (f.ny || 0)) * e; } }
     if (!on.length || !dtv) return;
-    const fit = clamp(Math.sqrt(3.14 * L.r * L.r * .8 / room), .5, 1), ease = 1 - Math.exp(-7 * dtv), push = 1 - Math.exp(-16 * dtv), P = L.p, c = L.c, discs = [];
+    const fit = clamp(Math.sqrt(3.14 * L.r * L.r * .7 / room), .48, 1), ease = 1 - Math.exp(-7 * dtv), push = 1 - Math.exp(-16 * dtv), P = L.p, c = L.c, discs = [];
     for (const f of on) {
       const o = f.lay, dx = o.x - c.x, dy = o.y - c.y, d = Math.hypot(dx, dy) || 1, w = f.trait || SP[f.sid].tier > 2 ? Math.max(fit, .8) : fit; o.z += (w - o.z) * ease; o.mx = o.my = 0;
       if (!calm) { const v = 20 * Math.min(1, d / 24) * dtv; o.x -= dy / d * v; o.y += dx / d * v; }
@@ -306,19 +309,24 @@
     }
   }
   const label = () => { const L = sim.loop; let a = 1e9, b = -1e9; for (const o of L.p) { a = Math.min(a, o.y); b = Math.max(b, o.y); } return { a, b, x: clamp(L.c.x, 80, W - 80), y: a > 78 ? a - 52 : b < H - 80 ? b + 44 : L.c.y }; }; // the count sits beside the loop, never over the catch
+  const eyeOn = { x: 0, y: 0 }; // what a fish is thinking shows in its face
+  function mind(q) {
+    const f = q.f, p = q.p; p.look = null; p.mood = 0; p.shut = !calm && (clock * .23 + f.id * .377) % 1 < .03; if (mode === 'home') return; let near = f.on ? 150 : 120, pk = null; for (const o of sim.pikes) { const d = Math.hypot(o.x - f.x, o.y - f.y); if (d < near) { near = d; pk = o; } }
+    if (pk) { p.look = pk; p.mood = 1; p.shut = false; } else if (sim.rope.length > 1) { const e = sim.rope[sim.rope.length - 1]; if (Math.hypot(e.x - f.x, e.y - f.y) < 170) { eyeOn.x = e.x; eyeOn.y = e.y; p.look = eyeOn; } }
+  }
   function drawFish(list, alpha) {
     const pets = mode === 'home' ? looks() : [], ink = pond().print;
     let up = 0, dn = 1; if (mode === 'home') { list = list.slice(0, 5); const a = (gapY - gap / 2 + 30 - oy) / k, b = (big ? big.y - big.h - 26 - oy : 500) / k; up = a; dn = Math.max(.12, (b - a) / H); } // on the menu they keep to the open water above Play
     if (mode !== 'home') school(list, alpha);
     const at = list.map((f, i) => {
-      const o = f.lay, pet = pets[i], s = pet ? (pet.s || 1) * 1.3 * (1 + .16 * grown(pet.id)) : (f.gold ? 1.3 : f.s) * 1.06 * (o ? o.z : 1);
+      const o = f.lay, pet = pets[i], s = pet ? (pet.s || 1) * 1.3 * (1 + .16 * grown(pet.id)) : (f.gold ? 1.3 : f.s) * (o ? 1.06 * o.z : mode === 'home' ? 1.06 : .98), nx = pet || o ? 0 : f.nx || 0, ny = pet || o ? 0 : f.ny || 0;
       const K = pet ? pet.k : A.look(f.sid);
       f.ph = (f.ph == null ? f.id * 1.7 : f.ph) + dtv * (4.5 + f.v * .085);
-      const x = o ? o.x + Math.cos(f.ra) * o.n * o.z * .14 : f.x + Math.cos(f.a) * f.v * DT * alpha, y = o ? o.y + Math.sin(f.ra) * o.n * o.z * .14 : up + dn * (f.y + Math.sin(f.a) * f.v * DT * alpha), fa = dn === 1 ? f.a : Math.atan2(Math.sin(f.a) * dn, Math.cos(f.a));
+      const x = o ? o.x + Math.cos(f.ra) * o.n * o.z * .14 : f.x + nx + Math.cos(f.a) * f.v * DT * alpha, y = o ? o.y + Math.sin(f.ra) * o.n * o.z * .14 : up + dn * (f.y + ny + Math.sin(f.a) * f.v * DT * alpha), fa = dn === 1 ? f.a : Math.atan2(Math.sin(f.a) * dn, Math.cos(f.a));
       if (f.ra == null) f.ra = fa; if (!o || !f.on) f.ra += Math.atan2(Math.sin(fa - f.ra), Math.cos(fa - f.ra)) * (1 - Math.exp(-10 * dtv)); // steady heads against a tight rope
       return { f, s, k: K, p: A.chain(f.id, x, y, f.ra, A.longOf(s, K), f.ph, (3.4 + f.v * .035) * s) };
     });
-    const pale = pond().pale, gapc = pond().water; /* a line of water round each loose fish, so a shoal never knots together */ for (const q of at) { q.p.rim = q.f.on ? pale : gapc; if (!q.f.on) A.shadow(g, q.p, q.s, q.k); }
+    const pale = pond().pale, gapc = pond().water; /* a line of water round each loose fish, so a shoal never knots together */ for (const q of at) { q.p.rim = q.f.on ? pale : gapc; mind(q); if (!q.f.on) A.shadow(g, q.p, q.s, q.k); }
     at.sort((a, b) => !!a.f.on - !!b.f.on || (a.f.on && a.f.trait ? 1 : 0) - (b.f.on && b.f.trait ? 1 : 0) || (a.f.on ? b.s - a.s : 0)); // in the loop small fish lie on top, and anything on a timer lies over them all
     const lb = sim.loop && sim.loop.n && mode !== 'home' ? label() : null; // a loose fish passing under the count fades, so the number and the fish never fight
     for (const q of at) { g.globalAlpha = lb && !q.f.on && Math.abs(q.f.x - lb.x) < 82 && q.f.y > lb.y - 46 && q.f.y < lb.y + 56 ? .32 : 1; const tier = mode === 'home' ? 0 : SP[q.f.sid].tier; const c = spot(q.f); q.p.wide = !q.f.on; if (tier > 1 && !q.f.gold) halo(q.f, tier); if (q.f.gold) { g.fillStyle = '#ffd35c'; g.beginPath(); for (let i = 0; i < 7; i++) { const a = i * .8976 + (calm ? 0 : clock * .8); A.lens(g, c.x + Math.cos(a) * 41 * (c.z || 1), c.y + Math.sin(a) * 41 * (c.z || 1), 17 * (c.z || 1), 4.6, a + 1.9); } g.fill(); } A.koi(g, q.p, q.s, q.k, q.f.ph, ink); } g.globalAlpha = 1;
@@ -545,7 +553,7 @@
     if (R.prize) nw.unshift('<button data-go="goals">Five dailies this week: +200 coins<span>Week</span></button>');
     const nx = A.ROPES.find(q => !has(q)); if (nx && !nw.length && s && (S.coins < nx.price || R.c0 < nx.price)) nw.push(`<button data-go="shop" class="soft">${nx.name} rope: ${S.coins >= nx.price ? 'ready to buy' : fmt(nx.price - S.coins) + ' coins to go'}<span>Shop</span></button>`);
     for (const i of run.sets || []) nw.unshift(`<button data-go="album">Every ${TIERS[i].name} fish found: +${fmt(SETS[i])} coins<span>Album</span></button>`);
-    $('o-new').innerHTML = nw.slice(0, 2).join(''); $('o-goals').innerHTML = run.lesson ? '' : goalRows(); // one thing at a time after the lesson
+    $('o-new').innerHTML = nw.slice(0, 2).join(''); $('o-goals').innerHTML = run.lesson ? '' : goalRows(true); // one thing at a time after the lesson
     if (run.found.length) nw.unshift(`<button data-go="album">${run.found.length > 1 ? run.found.length + ' new fish found' : 'New fish: ' + SP[run.found[0]].name}<span>${Object.keys(S.dex).length}/${SP.length}</span></button>`), $('o-new').innerHTML = nw.slice(0, 2).join('');
     if (run.dared) nw.unshift(`<button data-go="shop">Dare done: ${run.dared.text}<span>+${run.dared.pay}</span></button>`), $('o-new').innerHTML = nw.slice(0, 2).join('');
     $('b-again').textContent = run.lesson && due ? (due.daily ? "Play today's daily" : "Fish your friend's pond") : run.daily ? 'Free play' : run.target && !run.beat ? 'Try again' : 'Play again';
