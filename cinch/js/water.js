@@ -1,52 +1,40 @@
-/* Living water: one WebGL pass for pond bed, refraction, caustic light and ripples.
+/* Living water: one WebGL pass of flat bands that swell, drift and bend round the rope.
    Falls back to the 2D painter in art.js when WebGL is missing or the context is lost. */
 (function (root) {
   'use strict';
   const VS = 'attribute vec2 a;void main(){gl_Position=vec4(a,0.,1.);}';
   const FS = `
 precision highp float;
-uniform vec2 R; uniform float t, S, N, P; uniform vec3 cD, cM, cL, cB; uniform vec4 rip[8];
-vec2 h2(vec2 p){ p=fract(p*vec2(.1031,.1030)); p+=dot(p,p.yx+33.33); return fract((p.xx+p.yx)*p.xy*vec2(13.7,17.3)); }
-float ns(vec2 p){ vec2 i=floor(p),f=fract(p); f=f*f*(3.-2.*f); return mix(mix(h2(i).x,h2(i+vec2(1,0)).x,f.x),mix(h2(i+vec2(0,1)).x,h2(i+vec2(1,1)).x,f.x),f.y); }
-vec3 stones(vec2 p){ vec2 i=floor(p),f=fract(p); float a=9.,b=9.; vec2 id=vec2(0.);
-  for(int y=-1;y<=1;y++) for(int x=-1;x<=1;x++){ vec2 g=vec2(float(x),float(y)),o=h2(i+g)*.72+.14; vec2 q=g+o-f; q.y*=1.18; float d=dot(q,q); if(d<a){b=a;a=d;id=i+g;} else if(d<b) b=d; }
-  return vec3(sqrt(b)-sqrt(a),h2(id+7.).x,sqrt(a)); }
-float caustic(vec2 u,float T){ vec2 p=mod(u*6.2831,6.2831)-250.,i=p; float c=1.;
-  for(int n=0;n<4;n++){ float k=T*(1.-3.5/float(n+1)); i=p+vec2(cos(k-i.x)+sin(k+i.y),sin(k-i.y)+cos(k+i.x)); c+=1./length(vec2(p.x/(sin(i.x+k)/.005),p.y/(cos(i.y+k)/.005))); }
-  c=1.17-pow(c/4.,1.4); return pow(abs(c),8.); }
+uniform vec2 R; uniform float t, S, N, P; uniform vec3 cD, cM, cL, cB; uniform vec4 rip[8], lp;
+float h1(float n){ return fract(sin(n*12.9898)*4375.5453); }
+float edge(float d){ return clamp(d*S+.5,0.,1.); } // one clean pixel of softening
 void main(){
-  vec2 u=vec2(gl_FragCoord.x,R.y-gl_FragCoord.y)/S; // css pixels, y down
-  vec2 off=vec2(ns(u*.02+t*.22)-.5,ns(u*.02+9.-t*.19)-.5)*9.; float crest=0.;
-  for(int i=0;i<8;i++){ vec4 r=rip[i]; if(r.w<=0.) continue; vec2 d=u-r.xy; float l=length(d)+.01,front=r.z*105.; float w=exp(-pow((l-front)/13.,2.))*r.w*max(0.,1.-r.z/1.5); float s=sin((l-front)*.34); off+=d/l*s*w*11.; crest+=s*w; }
-  vec2 q=u+off; float depth=smoothstep(.25,.8,ns(q*.0052+3.)*.65+ns(q*.013+1.)*.35);
-  vec3 c=mix(cM,cD,depth*.86+.14*u.y*S/R.y); // clean colour first: turquoise shallows into ocean blue
-  float shal=1.-smoothstep(.0,.62,depth);
-  vec3 st=stones(q/36.); float peb=step(.80,st.y)*smoothstep(.40,.34,st.z);
-  c=mix(c,mix(cM,vec3(1.),.30)*mix(vec3(1.),cB,.45),shal*(.62+.2*ns(q*.05)));  // sunlit sand glowing through the shallows
-  c=mix(c,mix(cM,cL,.18+.3*fract(st.y*9.))*(1.1-.7*st.z),peb*(.22+.26*shal)); // a few smooth pebbles
-  float ca=caustic(q/310.,t*.4+20.); ca=smoothstep(.10,.62,ca)*.75+ca*.35; // light drawn as crisp ribbons
-  c+=cL*ca*mix(.25,.12,depth)*N;
-  c+=cL*(max(0.,crest)*.62)+min(0.,crest)*.12;
-  float sh=ns(vec2(u.x*.012+t*.05,u.y*.045-t*.12)); c+=cL*smoothstep(.74,.95,sh)*.10; // sky sheen
-  float ray=ns(vec2((u.x-u.y*.62)*.013+t*.05,t*.07))*.6+ns(vec2((u.x-u.y*.62)*.034-t*.04,5.))*.4; c+=cL*smoothstep(.48,.86,ray)*(1.-u.y*S/R.y)*.24*N; // light shafts from the top left
-  vec2 v=u/(R/S)-.5; c=mix(c,cD*.72,smoothstep(.12,.62,dot(v,v))*.5);
-  if(P>.5){ // woodblock: flat inks and hand-cut wave lines
-    float d2=floor(depth*3.+.5)/3.; c=mix(cM,cD,d2*.9);
-    vec2 w=q/vec2(46.,23.); float row=floor(w.y); w.x+=mod(row,2.)*.5; vec2 f=vec2(fract(w.x)-.5,fract(w.y)); float m=0.;
-    for(int k=0;k<2;k++){ vec2 g=k==0?f:vec2(f.x-sign(f.x)*.5,f.y+1.); float l=length(vec2(g.x*2.,g.y-0.)); m=max(m,step(abs(fract(l*3.2)-.5),.10)*step(l,1.04)); }
-    c=mix(c,cL,m*.30*(1.-d2*.55)); c+=cL*smoothstep(.25,.4,max(0.,crest))*.5; c*=.97+.05*h2(floor(u*1.5)).x;
-  }
+  vec2 u=vec2(gl_FragCoord.x,R.y-gl_FragCoord.y)/S, z=R/S, q=u; float ring=0.; // css pixels, y down
+  for(int i=0;i<8;i++){ vec4 r=rip[i]; if(r.w<=0.) continue; vec2 d=u-r.xy; float l=length(d)+.01, f=l-(8.+r.z*115.), a=r.w*max(0.,1.-r.z/1.5); q+=d/l*sin(clamp(f*.12,-3.14,3.14))*a*9.; ring=max(ring,edge(2.8*a*(1.-r.z*.5)-abs(f))*min(1.,a*1.6)); }
+  if(lp.w>0.){ vec2 d=u-lp.xy; float m=max(dot(d,d),lp.z*lp.z*.6); q.y=u.y+(q.y-u.y)-d.y*lp.w*lp.z*lp.z/m; } // the sea bends round the rope, tightest where it is pulled
+  float y=q.y+7.*sin(q.x*.0172+q.y*.011+t*.26)+3.2*sin(q.x*.039-q.y*.017-t*.21);
+  float row=floor(y/46.), f=fract(y/46.), w=.5+.17*sin(q.x*.011+row*1.9+t*.12);
+  vec3 c=mix(cM,cB,edge(min(f,w-f)*46.));
+  float sun=edge(z.y*.36-u.y*.9-u.x*.42+16.*sin(u.x*.021+t*.13)+9.*sin(y*.05)); c=mix(c,cL,sun*.13*N); // one flat pool of light, top left
+  float dp=edge(u.y-z.y*.72+13.*sin(u.x*.017-t*.11)+.12*u.x); c=mix(c,cD,dp*.2); // and one step down into the deep
+  float b=floor(y/92.), v=y-(b+.5)*92.; float L1=z.x*(.05+.2*h1(b+3.)+.02*sin(t*.3+b)), L2=z.x*(.03+.17*h1(b+17.)+.02*sin(t*.26+b*2.));
+  float s=max(1.-(z.x-u.x)/L1,0.), k=max(1.-u.x/L2,0.); float v2=v-23.;
+  c=mix(c,cD,max(edge(8.5*pow(s,.8)-abs(v))*step(.001,s),edge(7.*pow(k,.8)-abs(v2))*step(.001,k))*.92); // dark strands reach in from both sides
+  vec2 g=vec2(u.x+t*3.,y)/vec2(118.,46.); float cl=floor(g.y)*7.+floor(g.x+h1(floor(g.y))*3.); float gx=fract(g.x+h1(floor(g.y))*3.)-.5, tw=max(0.,sin(t*(.5+h1(cl)*.6)+cl*2.4)); float gl=1.-abs(gx)/(.05+.24*tw*h1(cl+5.));
+  c=mix(c,cL,edge(2.3*max(gl,0.)*tw-abs(fract(g.y)-.5)*46.)*step(.001,gl)*(.25+.55*sun)*step(.45,h1(cl+9.))); // a few glints
+  c=mix(c,cL,ring*.6);
+  if(P>.5){ float e=abs(fract(y/46.+.02)-.02)*46.; c=mix(c,cL,edge(.8-e)*.5); float e2=abs(f-w)*46.; c=mix(c,cL,edge(.6-e2)*.32); c*=.985+.03*step(.5,h1(floor(u.y*1.3)+floor(u.x*.05)*3.)); } // woodblock: a cut line along each band, and the grain of the plank
   gl_FragColor=vec4(c,1.);
 }`;
   const hex = h => [1, 3, 5].map(i => parseInt(h.substr(i, 2), 16) / 255);
-  let gl, U, cv, S = 1, ready = false, rips = [], ri = 0;
+  let gl, U, cv, S = 1, ready = false, rips = [], ri = 0, held = [0, 0, 1, 0];
   function build() {
     const mk = (ty, s) => { const o = gl.createShader(ty); gl.shaderSource(o, s); gl.compileShader(o); if (!gl.getShaderParameter(o, gl.COMPILE_STATUS)) throw new Error(gl.getShaderInfoLog(o)); return o; };
     const p = gl.createProgram(); gl.attachShader(p, mk(gl.VERTEX_SHADER, VS)); gl.attachShader(p, mk(gl.FRAGMENT_SHADER, FS)); gl.linkProgram(p);
     if (!gl.getProgramParameter(p, gl.LINK_STATUS)) throw new Error('link');
     gl.useProgram(p); gl.bindBuffer(gl.ARRAY_BUFFER, gl.createBuffer()); gl.bufferData(gl.ARRAY_BUFFER, new Float32Array([-1, -1, 3, -1, -1, 3]), gl.STATIC_DRAW);
     const a = gl.getAttribLocation(p, 'a'); gl.enableVertexAttribArray(a); gl.vertexAttribPointer(a, 2, gl.FLOAT, false, 0, 0);
-    U = {}; for (const n of ['R', 't', 'S', 'N', 'P', 'cD', 'cM', 'cL', 'cB', 'rip']) U[n] = gl.getUniformLocation(p, n); ready = true;
+    U = {}; for (const n of ['R', 't', 'S', 'N', 'P', 'cD', 'cM', 'cL', 'cB', 'rip', 'lp']) U[n] = gl.getUniformLocation(p, n); ready = true;
   }
   root.Water = {
     init(c) {
@@ -60,12 +48,13 @@ void main(){
     get ok() { return ready; },
     size(w, h, q) { if (!cv) return; S = q; cv.width = Math.max(1, Math.round(w * S)); cv.height = Math.max(1, Math.round(h * S)); },
     ripple(x, y, p) { rips[ri++ % 8] = { x, y, t: 0, p: p || 1 }; },
+    loop(x, y, r, k) { held = [x, y, r, k]; },
     step(dt) { for (const r of rips) if (r) r.t += dt; },
     draw(P, t, calm) {
       if (!ready) return;
       gl.viewport(0, 0, cv.width, cv.height); gl.uniform2f(U.R, cv.width, cv.height); gl.uniform1f(U.S, S); gl.uniform1f(U.t, calm ? t * .3 : t); gl.uniform1f(U.N, P.glow); gl.uniform1f(U.P, P.print ? 1 : 0);
       gl.uniform3fv(U.cD, hex(P.deep)); gl.uniform3fv(U.cM, hex(P.water)); gl.uniform3fv(U.cL, hex(P.light)); gl.uniform3fv(U.cB, hex(P.bed));
-      const a = new Float32Array(32); for (let i = 0; i < 8; i++) { const r = rips[i]; if (r && r.t < 1.5) a.set([r.x, r.y, r.t, r.p], i * 4); } gl.uniform4fv(U.rip, a);
+      const a = new Float32Array(32); for (let i = 0; i < 8; i++) { const r = rips[i]; if (r && r.t < 1.5) a.set([r.x, r.y, r.t, r.p], i * 4); } gl.uniform4fv(U.rip, a); gl.uniform4f(U.lp, ...held);
       gl.drawArrays(gl.TRIANGLES, 0, 3);
     }
   };

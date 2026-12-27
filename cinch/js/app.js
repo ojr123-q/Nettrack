@@ -147,12 +147,12 @@
     run = { seed, daily: o.daily ? today() : '', target: o.target || 0, revived: false, coins: 0, done: false, lost: 0, extra: 0, told: {}, found: [], star: null, teach, lesson: teach, fair: 0, hold: 0 };
     if (run.daily) { S.daily.date = run.daily; S.daily.score = 0; S.daily.share = ''; save(); } // locked before the first touch
     sim = new Sim({ seed, tutorial: teach, twist: run.daily ? twistOf(run.daily) : '' }); fx = []; parts = []; texts = []; fly = []; won = []; cash = []; veil = 1; shake = shown = flash = bump = count = gasp = pull = 0; tip = reveal = null; A.forget(); $('home').classList.remove('go'); freeze = acc = 0; paused = false; finger = null;
-    mode = 'play'; show(null); $('hud').hidden = false; layout(); hudState = {}; hud();
+    mode = 'play'; dress(); show(null); $('hud').hidden = false; layout(); hudState = {}; hud();
     hint(teach ? 'Draw a loop around some fish' : '');
     if (!teach) say(run.daily ? TWISTS[twistOf(run.daily)].name : run.target ? `Beat ${fmt(run.target)}` : 'Go fish!', A.SUN);
     if (!teach) toast(`Dare: ${dare().text}`);
   }
-  const say = (s, c) => { texts.push({ s, c, rays: c === A.SUN, x: W / 2, y: sim && sim.loop ? (sim.loop.c.y > H / 2 ? 60 : H - 60) : H * .36, z: 40, t: 0, d: 1.25 }); };
+  const say = (s, c) => { texts.push({ s, c, rays: c === A.SUN, band: true, x: W / 2, y: sim && sim.loop ? (sim.loop.c.y > H / 2 ? 60 : H - 60) : H * .36, z: 40, t: 0, d: 1.25 }); };
   const hint = s => { $('hint').hidden = !s; if (s) $('hint').textContent = s; };
   const hush = () => { const d = $('toast').firstChild; if (d && toastT) toasts.unshift(d.textContent); clearTimeout(toastT); toastT = 0; $('toast').replaceChildren(); }; // nothing talks over a reveal
   let toasts = [], toastT = 0; // two messages at once take turns, so neither is lost
@@ -196,9 +196,9 @@
         texts.push({ s: e.why === 'inside' ? 'Pike in the loop!' : e.why === 'shock' ? 'Zapped!' : 'Snapped!', c: A.CORAL, x: clamp(e.x, 130, W - 130), y: clamp(e.y, 80, H - 60), z: 32, t: 0, d: 1.2 }); if (e.why === 'shock') toast('Let go before the eel sparks'); else if (S.runs < 3) toast(e.why === 'inside' ? 'Draw your loop clear of the pike' : e.closed ? 'Let go sooner, before it hits the rope' : 'Pike bite the rope while you draw too'); break;
       case 'pike': toast(sim.pikes[sim.pikes.length - 1].kind.id === 'darter' ? 'A darter! Watch for its charge' : sim.pikes[sim.pikes.length - 1].kind.id === 'lurker' ? 'A lurker. Slow, but sneaky' : S.runs < 3 ? 'Pike! Let go before it hits your rope' : 'Pike in the pond!'); break;
       case 'trait': { const id = SP[e.sid].id; if (run.told[id] || (S.dex[id] || [0])[0] > 4) break; run.told[id] = 1; toast(HABIT[id][0], true); break; }
-      case 'eaten': Sfx.play('empty'); wave(e.x, e.y, .6); burst(e.x, e.y, 9, ['#ff6a5a', A.MILK], 90); texts.push({ s: 'Chomp!', c: '#ff8a7a', x: clamp(e.x, 60, W - 60), y: e.y, z: 20, t: 0, d: .8 }); break;
+      case 'eaten': Sfx.play('empty'); wave(e.x, e.y, .6); burst(e.x, e.y, 9, [A.CORAL, A.MILK], 90); texts.push({ s: 'Chomp!', c: '#ff9c85', x: clamp(e.x, 60, W - 60), y: e.y, z: 20, t: 0, d: .8 }); break;
       case 'leap': Sfx.play('join', 6); wave(e.x, e.y, .8); wave(e.tx, e.ty, .9); burst(e.tx, e.ty, 9, [A.MILK], 110, 'b'); texts.push({ s: 'It leapt out!', c: A.MILK, x: clamp(e.tx, 90, W - 90), y: clamp(e.ty - 20, 60, H - 40), z: 20, t: 0, d: 1 }); break;
-      case 'spark': if (!sim.loop) break; Sfx.play('charge'); buzz([20, 40, 20]); texts.push({ s: 'Let go!', c: '#fff36b', x: clamp(sim.loop.c.x, 90, W - 90), y: sim.loop.c.y, z: 30, t: 0, d: .9 }); break;
+      case 'spark': if (!sim.loop) break; Sfx.play('charge'); buzz([20, 40, 20]); texts.push({ s: 'Let go!', c: A.SUN, x: clamp(sim.loop.c.x, 90, W - 90), y: sim.loop.c.y, z: 30, t: 0, d: .9 }); break;
       case 'charge': Sfx.play('charge'); buzz(18); break;
       case 'gold': Sfx.play('gold'); break;
       case 'frenzy': { Sfx.play('frenzy'); say('Frenzy! x2', A.SUN); const gap = (run.target || S.best) - sim.score; if (gap > 0 && gap < sim.score * .5) toast(`${fmt(gap)} to beat ${run.target ? 'your friend' : 'your best'}`); break; }
@@ -218,7 +218,7 @@
     set('sc', Math.round(shown), v => { $('score').textContent = fmt(v); });
     set('ro', sim.ropes, v => { $('ropes').innerHTML = [0, 1, 2].map(i => `<i class="${i < v ? '' : 'off'}"></i>`).join(''); });
     set('se', Math.ceil(sim.left), v => { $('secs').textContent = v; $('bar').classList.toggle('hot', v <= 10); if (v <= 5 && v > 0 && mode === 'play') Sfx.play('tick'); });
-    $('bar').firstElementChild.style.transform = `scaleX(${clamp(sim.left / 75, 0, 1)})`;
+    $('bar').firstElementChild.style.transform = `translateX(${clamp(sim.left / 75, 0, 1) * 100 - 100}%)`; // the rope runs out
     set('co', sim.combo, v => { $('chip').textContent = `x${v} combo`; $('chip').classList.toggle('on', v > 1); $('chip').classList.toggle('hi', v > 3); });
     set('cn', Math.round(S.coins - cash.reduce((n, c) => n + c.v, 0)), v => { $('cash').textContent = fmt(v); }); set('lv', S.xp, () => { $('lv').innerHTML = icon('star') + level(S.xp).l; });
     set('cq', sim.combo > 1 ? Math.ceil(clamp(sim.comboT / sim.T.comboTime, 0, 1) * 40) * 2.5 : 100, v => { $('chip').style.setProperty('--q', v + '%'); $('chip').classList.toggle('low', v < 30); });
@@ -253,34 +253,29 @@
   const AIR = Array.from({ length: 12 }, (_, i) => ({ a: (i * 137) % 390, b: (i * 211) % 700, s: .7 + (i % 4) * .22, v: 9 + (i % 5) * 4 }));
   let dtv = 0;
   function habit(f) { // a ring that runs down for the fish on a timer
-    if (f.trait === 'calls') { if (!calm) { const q = clock * .8 % 1; g.save(); g.strokeStyle = '#f2a2f0'; g.globalAlpha = .7 * (1 - q); g.lineWidth = 3; g.beginPath(); g.arc(f.x, f.y, 14 + q * 120, 0, 6.29); g.stroke(); g.restore(); } return; }
+    if (f.trait === 'calls') { if (!calm) { const q = clock * .8 % 1; g.save(); g.strokeStyle = A.PINK; g.globalAlpha = .8 * (1 - q); g.lineWidth = 3; g.beginPath(); g.arc(f.x, f.y, 14 + q * 120, 0, 6.29); g.stroke(); g.restore(); } return; }
     const left = f.trait === 'shocks' ? 1 - f.in / Cinch.FUSE : f.trait === 'leaps' ? 1 - f.in / 2.8 : f.trait === 'eats' ? 1 - f.in % 2.2 / 2.2 : 0; if (left <= 0) return;
-    g.save(); g.lineCap = 'round'; g.lineWidth = 5.5; g.strokeStyle = A.INK; g.globalAlpha = .75; g.beginPath(); g.arc(f.x, f.y, 36, 0, 6.29); g.stroke(); g.globalAlpha = 1; g.lineWidth = 3.4; g.strokeStyle = left < .32 ? A.CORAL : f.trait === 'shocks' ? '#fff36b' : A.MILK; g.beginPath(); g.arc(f.x, f.y, 36, -1.571, -1.571 + 6.283 * left); g.stroke(); g.restore();
+    g.save(); g.lineCap = 'round'; g.lineWidth = 5.5; g.strokeStyle = A.INK; g.globalAlpha = .75; g.beginPath(); g.arc(f.x, f.y, 36, 0, 6.29); g.stroke(); g.globalAlpha = 1; g.lineWidth = 3.4; g.strokeStyle = left < .32 ? A.CORAL : f.trait === 'shocks' ? A.SUN : A.MILK; g.beginPath(); g.arc(f.x, f.y, 36, -1.571, -1.571 + 6.283 * left); g.stroke(); g.restore();
   }
-  function halo(f, tier) { // rarity shows before the catch: a soft ring for rare, a glow and sparks above that
-    const c = A.RARITY[tier], z = f.s * 20, big = tier > 3, ck = calm ? 1 : clock; g.save();
-    if (big && f.life != null) { g.strokeStyle = c; g.globalAlpha = f.life < 5 && !calm ? .55 + .45 * Math.sin(clock * 14) : .95; g.lineWidth = 3; g.lineCap = 'round'; g.beginPath(); g.arc(f.x, f.y, z * 2.1, -1.571, -1.571 + 6.283 * clamp(f.life / 20, 0, 1)); g.stroke(); } // how long it will stay
-    if (tier === 2) { g.globalAlpha = .5; g.strokeStyle = c; g.lineWidth = 1.5; g.setLineDash([5, 6]); g.lineDashOffset = -ck * 9; g.beginPath(); g.arc(f.x, f.y, z + 4, 0, 6.29); g.stroke(); }
-    else {
-      g.globalAlpha = big ? .8 : .55; A.glow(g, f.x, f.y, z * (big ? 2.9 : 1.9), c);
-      if (tier === 5) { g.strokeStyle = '#fff'; for (let i = 0; i < 2; i++) { const q = (ck * .6 + i * .5) % 1; g.globalAlpha = .6 * (1 - q); g.lineWidth = 2.5; g.beginPath(); g.arc(f.x, f.y, z * (.8 + q * 2), 0, 6.29); g.stroke(); } }
-      for (let i = 0; i < (big ? 6 : 3); i++) { const a = ck * 1.5 + i * 6.283 / (big ? 6 : 3), l = Math.max(0, Math.sin(ck * 5 + i * 2)); g.globalAlpha = l; A.star(g, f.x + Math.cos(a) * z * 1.5, f.y + Math.sin(a * 1.3) * z * 1.2, 4.5, '#fff'); }
-    } g.restore();
+  function halo(f, tier) { // rarity shows before the catch: the rarer the fish, the more strands turn round it
+    const big = tier > 3, n = [0, 0, 5, 8, 11, 14][tier], z = f.s * (big ? 38 : 31), ck = calm ? 1 : clock, on = big && f.life != null ? Math.ceil(clamp(f.life / 20, 0, 1) * n) : n; g.save(); g.fillStyle = A.RARITY[tier];
+    g.globalAlpha = on < n && f.life < 5 && !calm ? .6 + .4 * Math.sin(clock * 14) : .95; g.beginPath(); for (let i = 0; i < on; i++) { const a = i * 6.2832 / n + ck * (big ? .5 : .25); A.lens(g, f.x + Math.cos(a) * z, f.y + Math.sin(a) * z, z * 3.4 / n + 4, big ? 5 : 3.4, a + 1.571 + .35); } g.fill(); // a visitor's strands go out one by one: that is how long it will stay
+    if (tier === 5) { const q = ck * .5 % 1; g.globalAlpha = .8 * (1 - q); g.strokeStyle = A.MILK; g.lineWidth = 3; g.beginPath(); g.arc(f.x, f.y, z * (.9 + q), 0, 6.29); g.stroke(); } g.restore();
   }
   /* a legend gets its own moment. The pond stands still, so it never costs the player time */
+  const wide = () => ox / k;
   function drawReveal() {
-    const R = reveal, m = R.q.tier > 4, c = A.RARITY[R.q.tier], t = R.t, k0 = m ? .75 : .18, on = clamp((t - k0) / .28, 0, 1), out = clamp((R.d - t) / .25, 0, 1), cx = W / 2, cy = H * .42, k = A.LOOKS[R.q.id];
-    g.save(); g.globalAlpha = out; g.fillStyle = `rgba(9,20,104,${.93 * clamp(t / .16, 0, 1)})`; g.fillRect(-900, -900, W + 1800, H + 1800);
-    if (m && on < 1 && !calm) { const q = clamp(t / k0, 0, 1); g.strokeStyle = c; for (let i = 0; i < 5; i++) { const z = (1 - (q + i * .2) % 1); g.globalAlpha = out * q * (1 - z) * .9; g.lineWidth = 5; g.beginPath(); g.arc(cx, cy, 20 + z * 300, 0, 6.29); g.stroke(); } } // the water draws in before it shows itself
-    if (on > 0) {
-      g.save(); g.translate(cx, cy); g.rotate(calm ? 0 : t * .35); for (let i = 0; i < 14; i++) { const a = i * 6.2832 / 14; g.globalAlpha = out * on * (i % 2 ? .2 : .55); g.fillStyle = m ? (i % 2 ? '#ff8fe4' : '#7a3ff0') : i % 2 ? '#7fd0ff' : '#1f6df2'; g.beginPath(); g.moveTo(0, 0); g.lineTo(Math.cos(a) * 900, Math.sin(a) * 900); g.lineTo(Math.cos(a + .24) * 900, Math.sin(a + .24) * 900); g.fill(); } g.restore();
-      g.globalAlpha = out * .85; A.glow(g, cx, cy, 230 * on, c); g.globalAlpha = out;
-      const e = 1 - (1 - on) ** 3, tl = 21 * (k.tail || 1), nose = k.sword ? 21 : 5, z = Math.min(m ? 3.6 : 3.1, W * .86 / (A.longOf(1, k) + tl + nose)) * (calm ? 1 : .55 + .45 * e), x = cx + (tl - nose) / 2 * z - (calm ? 0 : (1 - e) * 260), body = A.straight(x, cy, -.1 + (calm ? 0 : Math.sin(t * 1.6) * .05), A.longOf(z, k), calm ? 1.4 : t * 7, 5 * z); A.koi(g, body, z, k, calm ? 1.4 : t * 7, false, true);
-      for (let i = 0; i < (m ? 16 : 9); i++) { const a = i * 2.4 + (calm ? 0 : t * .4), q = ((calm ? .3 : t * .5) + i * .13) % 1; g.globalAlpha = out * on * (1 - q); A.star(g, cx + Math.cos(a) * (70 + q * 150), cy + Math.sin(a) * (60 + q * 130), m ? 9 : 7, i % 2 ? '#fff' : c); }
-      g.globalAlpha = 1; const pop = calm ? 1 : on < 1 ? .6 + on * .5 : 1.1 - Math.min(.1, (t - k0 - .28) * .5);
-      text(TIERS[R.q.tier].name + (R.had ? '' : ' - new!'), cx, cy - 146, (m ? 34 : 29) * pop, c, out * on); text(R.q.name, cx, cy + 128, Math.min(42, 560 / R.q.name.length) * pop, A.MILK, out * on); text('+' + fmt(R.v), cx, cy + 176, 38 * pop, A.SUN, out * on);
+    const R = reveal, m = R.q.tier > 4, c = A.RARITY[R.q.tier], t = R.t, k0 = m ? .75 : .18, on = clamp((t - k0) / .28, 0, 1), out = clamp((R.d - t) / .25, 0, 1), cx = W / 2, cy = H * .42, k = A.LOOKS[R.q.id], x0 = -wide() - 30, x1 = W + wide() + 30;
+    g.save(); g.globalAlpha = out; g.fillStyle = A.INK; g.globalAlpha = out * .96 * clamp(t / .16, 0, 1); g.fillRect(-900, -900, W + 1800, H + 1800); g.globalAlpha = out;
+    if (m && on < 1 && !calm) { const q = clamp(t / k0, 0, 1); g.fillStyle = c; for (let i = 0; i < 5; i++) { const z = 1 - (q + i * .2) % 1; g.globalAlpha = out * q * (1 - z); A.swell(g, x0, x1, cy, 3 + z * 9); g.save(); g.translate(0, (i % 2 ? 1 : -1) * z * 280); g.fill(); g.restore(); } g.globalAlpha = out; } // the strands draw in before it shows itself
+    if (on > 0) { // then one band swells open around the catch, between two lengths of your own rope
+      const e = calm ? 1 : 1 - (1 - on) ** 3, bob = calm ? 0 : Math.sin(t * 2) * 3, h = (128 + bob) * e; g.fillStyle = c; A.swell(g, x0, x1, cy, h); g.fill(); g.fillStyle = A.mix(c, A.MILK, .45); A.swell(g, x0 + 20, x1 - 20, cy, h * .72); g.fill();
+      for (const up of [true, false]) A.rope(g, A.edge(x0, x1, cy, h, up), false, rope(), clock, 13);
+      const tl = 21 * (k.tail || 1), nose = k.sword ? 21 : 5, z = Math.min(m ? 3.6 : 3.1, W * .86 / (A.longOf(1, k) + tl + nose)) * (calm ? 1 : .55 + .45 * e), x = cx + (tl - nose) / 2 * z - (calm ? 0 : (1 - e) * 260), body = A.straight(x, cy, -.1 + (calm ? 0 : Math.sin(t * 1.6) * .05), A.longOf(z, k), calm ? 1.4 : t * 7, 5 * z); A.koi(g, body, z, k, calm ? 1.4 : t * 7, false, true);
+      const pop = calm ? 1 : on < 1 ? .6 + on * .5 : 1.1 - Math.min(.1, (t - k0 - .28) * .5);
+      text(TIERS[R.q.tier].name + (R.had ? '' : ' - new!'), cx, cy - 196, (m ? 32 : 28) * pop, c, out * on); text(R.q.name, cx, cy + 196, Math.min(44, 560 / R.q.name.length) * pop, A.MILK, out * on); text('+' + fmt(R.v), cx, cy + 244, 40 * pop, A.SUN, out * on);
     }
-    if (!calm && on > 0 && t - k0 < .3) { g.globalAlpha = (1 - (t - k0) / .3) * (m ? .9 : .55); g.fillStyle = '#fff'; g.fillRect(-900, -900, W + 1800, H + 1800); }
+    if (!calm && on > 0 && t - k0 < .2) { g.globalAlpha = (1 - (t - k0) / .2) * .5; g.fillStyle = A.MILK; g.fillRect(-900, -900, W + 1800, H + 1800); }
     g.restore();
   }
   function drawFish(list, alpha) {
@@ -294,40 +289,38 @@
       return { f, s, k: K, p: A.chain(f.id, x, y, f.ra, A.longOf(s, K), f.ph, (3.4 + f.v * .035) * s) };
     });
     for (const q of at) A.shadow(g, q.p, q.s, q.k);
-    for (const q of at) { const tier = mode === 'home' ? 0 : SP[q.f.sid].tier; if (tier > 1 && !q.f.gold) halo(q.f, tier); if (q.f.gold) { g.globalAlpha = .6; A.glow(g, q.f.x, q.f.y, 46, '#ffe45c'); g.globalAlpha = 1; for (let i = 0; i < 4; i++) { const a = clock * 1.3 + i * 1.7, l = Math.max(0, Math.sin(clock * 5 + i * 2)); g.fillStyle = `rgba(255,250,210,${l})`; A.ell(g, q.f.x + Math.cos(a) * 22, q.f.y + Math.sin(a * 1.3) * 18, 1.9 * l, 1.9 * l); } } A.koi(g, q.p, q.s, q.k, q.f.ph, ink); }
+    for (const q of at) { const tier = mode === 'home' ? 0 : SP[q.f.sid].tier; if (tier > 1 && !q.f.gold) halo(q.f, tier); if (q.f.gold) { g.fillStyle = '#ffd35c'; g.beginPath(); for (let i = 0; i < 7; i++) { const a = i * .8976 + (calm ? 0 : clock * .8); A.lens(g, q.f.x + Math.cos(a) * 41, q.f.y + Math.sin(a) * 41, 17, 4.6, a + 1.9); } g.fill(); } A.koi(g, q.p, q.s, q.k, q.f.ph, ink); }
   }
-  function text(s, x, y, z, c, a) {
-    g.save(); g.globalAlpha = a; g.font = `${z}px Titan, Nunito, sans-serif`; g.textAlign = 'center'; g.textBaseline = 'middle'; g.lineJoin = 'round';
-    const mw = g.measureText(s).width; if (mw > W - 24) g.font = `${z * (W - 24) / mw}px Titan, Nunito, sans-serif`;
-    g.strokeStyle = A.INK; g.lineWidth = Math.max(5.5, z * .24); g.strokeText(s, x, y + z * .07); const l = g.createLinearGradient(0, y - z * .42, 0, y + z * .4), q = tint[c] || (tint[c] = c === A.SUN ? ['#fff9b0', '#ffab0a'] : c === A.MILK ? ['#ffffff', '#cdeeff'] : [A.mix(c, '#ffffff', .6), c]); l.addColorStop(.1, q[0]); l.addColorStop(.9, q[1]); g.fillStyle = l; g.fillText(s, x, y); g.restore();
+  function text(s, x, y, z, c, a) { // flat letters with one dark edge
+    z *= .84; g.save(); g.globalAlpha = a; g.font = `${z}px Chango, sans-serif`; g.textAlign = 'center'; g.textBaseline = 'middle'; g.lineJoin = 'round';
+    const mw = g.measureText(s).width; if (mw > W - 28) { z *= (W - 28) / mw; g.font = `${z}px Chango, sans-serif`; }
+    g.strokeStyle = A.INK; g.lineWidth = Math.max(5, z * .26); g.strokeText(s, x, y); g.fillStyle = c; g.fillText(s, x, y); g.restore();
   }
-  const tint = {}, shadeOf = {};
-  function sunburst(x, y, r, a, c) { g.save(); g.translate(x, y); g.rotate(calm ? 0 : clock * .9); g.globalAlpha = a; g.fillStyle = c; g.beginPath(); for (let i = 0; i < 12; i++) { const q = i * .5236; g.moveTo(0, 0); g.lineTo(Math.cos(q) * r, Math.sin(q) * r); g.lineTo(Math.cos(q + .24) * r, Math.sin(q + .24) * r); } g.fill(); g.restore(); }
-  const FIZZ = Array.from({ length: 14 }, (_, i) => ({ a: (i * 89 + 23) % 100 / 100, b: (i * 211) % 900, r: 3 + (i * 7) % 6, v: 16 + (i * 5) % 17 }));
-  function scenery(P) { // reef at the edges and slow bubbles, always under the fish and out of the way
-    const R = P.reef, h = mode === 'home', w = calm || !h ? 0 : Math.sin(clock * .8) * .05, z = h ? 1 : .86; g.globalAlpha = h ? 1 : .88;
-    const at = h ? [['weed', 8, vh * .5, 62, .35 + w, P.pad], ['fan', 14, vh * .6, 74, .5 + w, R[0]], ['star', 58, vh * .655, 24, .4, R[2]], ['brain', vw - 6, vh * .625, 50, 0, R[2]], ['fan', vw - 20, vh * .53, 52, -.5 - w, R[1]], ['star', vw - 72, vh * .665, 19, 1, R[0]], ['weed', vw - 18, vh * .7, 46, -.4 - w, P.pad]]
-      : [['fan', vw - 18, vh - 40, 66, -.5 + w, R[0]], ['brain', vw - 78, vh - 4, 36, 0, R[2]], ['weed', 2, vh * .45, 50, 1.1 + w, P.pad], ['star', 14, vh * .55, 19, .5, R[2]], ['fan', vw + 4, vh * .55, 46, -1.2 - w, R[1]]];
-    for (const [n, x, y, r, a, c] of at) if (!h) A.rock(g, n, x, y, r * z, a, c, dpr); else { g.fillStyle = 'rgba(6,40,110,.2)'; A.ell(g, x + 7, y + 13, r * z * .72, r * z * .6); A.reef(g, n, x, y, r * z, a, c); }
-    for (const o of FIZZ) { const y = vh + 20 - (calm ? o.b : clock * o.v + o.b) % (vh + 40); g.globalAlpha = .6; A.bubble(g, o.a * vw + (calm ? 0 : Math.sin(clock * 1.3 + o.b) * 9), y, o.r); } g.globalAlpha = 1;
-  }
+  const shadeOf = {};
+  function sunburst(x, y, r, a, c) { g.save(); g.globalAlpha = a; g.fillStyle = c; g.beginPath(); for (let i = 0; i < 12; i++) { const q = i * .5236 + .2; A.lens(g, x + Math.cos(q) * r, y + Math.sin(q) * r * .8, r * .42, 7, q); } g.fill(); g.restore(); }
+  const blind = (n, f) => { g.beginPath(); for (let i = 0; i < n; i++) f(i); g.fill(); };
 
+  let tug = 0; const lp = { x: 0, y: 0, r: 60 };
+  function bendWater() { // the sea bends round whatever the rope is holding
+    const L = sim.loop, h = mode === 'home' && gap >= 110 && hero; if (L) { let m = 0; for (const o of L.p) m += Math.hypot(o.x - L.c.x, o.y - L.c.y); lp.x = L.c.x * k + ox; lp.y = L.c.y * k + oy; lp.r = m / L.p.length * k; } else if (h) { lp.x = vw / 2; lp.y = gapY; lp.r = heroR(); }
+    tug += ((L || h ? .8 : 0) - tug) * (dtv ? Math.min(1, dtv * 9) : 0); Water.loop(lp.x, lp.y, lp.r, tug);
+  }
   function draw(alpha) {
-    const P = pond(); g.setTransform(dpr, 0, 0, dpr, 0, 0); if (Water.ok) { g.clearRect(0, 0, vw, vh); Water.draw(P, clock, calm); } else A.water(g, vw, vh, P, clock);
-    scenery(P); const sx = calm ? 0 : (Math.random() - .5) * shake, sy = calm ? 0 : (Math.random() - .5) * shake;
+    const P = pond(); g.setTransform(dpr, 0, 0, dpr, 0, 0); if (Water.ok) { g.clearRect(0, 0, vw, vh); bendWater(); Water.draw(P, clock, calm); } else A.water(g, vw, vh, P, calm ? 0 : clock);
+    A.place(g, P, vw, vh, calm ? 1 : clock, mode === 'home'); const sx = calm ? 0 : (Math.random() - .5) * shake, sy = calm ? 0 : (Math.random() - .5) * shake;
     g.save(); g.translate(ox + sx, oy + sy); g.scale(k, k);
     const L = sim.loop, skin = rope(), V = L ? sim.preview() : null; let heat = 0;
     if (L) { // the pond outside the loop darkens as the stakes rise
       heat = clamp(1 - (sim.danger() - 10) / 115, 0, 1);
-      A.path(g, L.p, true); g.rect(W + 80, -160, -W - 160, H + 320); g.fillStyle = shadeOf[P.deep] || (shadeOf[P.deep] = A.mix(P.deep, '#0b1f4d', .45)); g.globalAlpha = Math.min(.55, .2 + L.n * .014 + heat * .2); g.fill('evenodd'); g.globalAlpha = 1;
-      A.path(g, L.p, true); g.fillStyle = heat > .4 ? 'rgba(255,120,90,.26)' : 'rgba(255,255,255,.2)'; g.fill();
+      A.path(g, L.p, true); g.rect(W + 80, -160, -W - 160, H + 320); g.fillStyle = shadeOf[P.deep] || (shadeOf[P.deep] = A.mix(P.deep, A.INK, .5)); g.globalAlpha = Math.min(.55, .2 + L.n * .014 + heat * .2); g.fill('evenodd'); g.globalAlpha = 1;
+      A.path(g, L.p, true); g.strokeStyle = P.deep; g.lineWidth = 30; g.lineJoin = 'round'; g.stroke(); g.fillStyle = heat > .4 ? '#ffc2ad' : P.pale; g.globalAlpha = .93; g.fill(); g.globalAlpha = 1; // pale water inside, one dark ring outside
     }
     drawFish(sim.fish, alpha);
     if (sim.rope.length > 1) {
       const end = tip ? { x: clamp(tip[0], 2, W - 2), y: clamp(tip[1], 2, H - 2) } : null, rp = end ? sim.rope.concat(end) : sim.rope; A.rope(g, rp, false, skin, 0);
       const s = rp[0], t = rp[rp.length - 1];
       g.strokeStyle = A.MILK; g.lineWidth = 3; g.setLineDash([5, 6]); g.beginPath(); g.arc(s.x, s.y, 15 + Math.sin(clock * 8) * 2, 0, 6.29); g.stroke(); g.setLineDash([]);
-      g.fillStyle = A.INK; A.ell(g, t.x, t.y, 9, 9); g.fillStyle = skin.a; A.ell(g, t.x, t.y, 5.5, 5.5);
+      g.fillStyle = A.INK; A.ell(g, t.x, t.y, 9.5, 9.5); g.fillStyle = A.SUN; A.ell(g, t.x, t.y, 6, 6);
     }
     if (L) { // taut rope: springs on lock, trembles as a pike closes in
       const sp = flash > 0 && !calm ? 1 + Math.sin(flash * 9) * .05 * flash : 1, tr = calm ? 0 : heat * 2.2;
@@ -342,10 +335,10 @@
       p.wr = (p.wr || 6) + ((p.st === 'charge' ? 21 : p.st === 'daze' ? 2 : p.st === 'aim' ? 3 : 6) - (p.wr || 6)) * Math.min(1, dtv * 8); p.ph = (p.ph || 0) + dtv * p.wr;
       const u = p.st === 'aim' ? clamp(1 - p.tm / p.kind.aim, 0, 1) : 0; p.co = u ? 18 * (1 - (1 - u) ** 2) : (p.co || 0) * Math.exp(-dtv * 28); p.ch = Math.max(0, (p.ch || 0) - dtv); // draws back like a spring, then lunges
       const near = L ? sim.danger() : 999, pa = p.a + (calm ? 0 : Math.sin(clock * 40) * .3 * p.ch / .42), body = A.chain('p' + sim.pikes.indexOf(p), p.x - Math.cos(pa) * (44 + p.co), p.y - Math.sin(pa) * (44 + p.co), pa, 96 - p.co * .6, p.ph, p.st === 'charge' ? 11 : 7 + p.co * .35);
-      if (p.st === 'aim' || p.st === 'charge') { g.save(); g.setLineDash([3, 9]); g.lineCap = 'round'; g.lineWidth = 4; g.strokeStyle = A.CORAL; g.globalAlpha = p.st === 'aim' ? .5 : .9; g.beginPath(); g.moveTo(p.x, p.y); g.lineTo(p.tx, p.ty); g.stroke(); g.restore(); }
+      if (p.st === 'aim' || p.st === 'charge') { g.save(); g.setLineDash([3, 9]); g.lineCap = 'round'; g.lineWidth = 4.5; g.strokeStyle = A.WARN; g.globalAlpha = p.st === 'aim' ? .5 : .9; g.beginPath(); g.moveTo(p.x, p.y); g.lineTo(p.tx, p.ty); g.stroke(); g.restore(); }
       A.pike(g, body, p.ph, p.ch > 0 ? 'charge' : p.st === 'daze' ? 'roam' : p.st, p.ch > 0 ? clamp((p.ch - .34) / .08, 0, 1) : p.st === 'charge' ? clamp(1.3 - near / 90, .25, 1) : 0);
-      if (p.st === 'daze') for (let i = 0; i < 3; i++) text('★', p.x + Math.cos(clock * 5 + i * 2.1) * 24, p.y - 18 + Math.sin(clock * 5 + i * 2.1) * 8, 17, A.SUN, 1);
-      if (p.st === 'aim') text('!', p.x, p.y - 34, 30, A.CORAL, 1);
+      if (p.st === 'daze') for (let i = 0; i < 3; i++) A.star(g, p.x + Math.cos(clock * 5 + i * 2.1) * 24, p.y - 18 + Math.sin(clock * 5 + i * 2.1) * 8, 11, A.MILK);
+      if (p.st === 'aim') text('!', p.x, p.y - 34, 36, A.WARN, 1);
     }
     if (gasp > 0) { g.fillStyle = `rgba(6,12,32,${.7 * gasp})`; g.fillRect(-600, -600, W + 1200, H + 1200); } // cinched it: for a beat there is only the rope
     for (const f of fx) {
@@ -356,46 +349,58 @@
       const T = o => { const x = (o.x - f.c.x) * e, y = (o.y - f.c.y) * e; return { x: f.c.x + x * c - y * z, y: f.c.y + x * z + y * c }; };
       if (t < .27) for (const b of f.fish) { const o = T(b); A.fish(g, o.x, o.y, b.a + sp, b.s * (.5 + e * .5), A.look(b.sid), clock * 30); }
       g.save(); g.globalAlpha = t < .3 ? 1 : 1 - (t - .3) / .14; A.rope(g, f.p.map(T).filter((_, i) => t < .2 || i % 3 === 0), true, skin, clock * 8, 8.5 + Math.min(1, t / .26) * 3); g.restore();
-      if (t > .26) { const u = (t - .26) / (f.d - .26); g.globalAlpha = 1 - u; A.glow(g, f.c.x, f.c.y, 60 + u * 70, f.close ? '#ff8a5a' : '#fff6b0'); g.strokeStyle = '#ffffff'; for (const [z, w] of [[1, 9], [.62, 5]]) { g.lineWidth = w * (1 - u) + 1; g.beginPath(); g.arc(f.c.x, f.c.y, 14 + u * 92 * z, 0, 6.29); g.stroke(); } g.lineCap = 'round'; g.lineWidth = 6 * (1 - u) + 1; g.beginPath(); for (let i = 0; i < 11; i++) { const a = i * .571 + f.c.x, z = 40 + u * (70 + i % 3 * 22); g.moveTo(f.c.x + Math.cos(a) * z, f.c.y + Math.sin(a) * z); g.lineTo(f.c.x + Math.cos(a) * (z + 16 * (1 - u)), f.c.y + Math.sin(a) * (z + 16 * (1 - u))); } g.stroke(); g.globalAlpha = 1; } // the splash
+      if (t > .26) { const u = (t - .26) / (f.d - .26), col = f.close ? A.CORAL : A.MILK; g.save(); g.globalAlpha = 1 - u * u; g.strokeStyle = col; g.lineWidth = 11 * (1 - u) + 1; g.beginPath(); g.arc(f.c.x, f.c.y, 16 + u * 84, 0, 6.29); g.stroke(); g.fillStyle = f.close ? A.CORAL : A.SUN; g.beginPath(); for (let i = 0; i < 10; i++) { const a = i * .6283 + f.c.x, z = 34 + u * (86 + i % 3 * 24); A.lens(g, f.c.x + Math.cos(a) * z, f.c.y + Math.sin(a) * z, 40 * (1 - u) + 4, 8 * (1 - u) + 1, a); } g.fill(); g.restore(); } // the splash: strands thrown out from the knot
     }
     for (const b of fly) { if (b.t < 0) continue; const q = b.t / b.d, e = q * q * (3 - 2 * q), x = b.x + (W / 2 - b.x) * e + Math.sin(q * 3.1) * b.o, y = b.y + (-oy / k + 30 - b.y) * e; A.fish(g, x, y, -1.57 + Math.sin(q * 9) * .4, .95 - q * .4, A.look(b.k), clock * 26); }
     for (const p of parts) { g.globalAlpha = 1 - p.t / p.d; if (p.look === 'b') { A.bubble(g, p.x, p.y, p.r + 1.5); continue; } if (p.look === 's') { A.star(g, p.x, p.y, p.r * 2.1, p.c); continue; } g.fillStyle = p.c; g.beginPath(); g.arc(p.x, p.y, p.r, 0, 6.29); g.fill(); } g.globalAlpha = 1;
-    for (const b of cash) { if (b.t < 0) continue; const q = b.t / b.d, e = q * q * (3 - 2 * q), sq = Math.abs(Math.cos(b.t * 11 + b.x)) * .75 + .25, x = b.x + (till[0] - b.x) * e, y = b.y + (till[1] - b.y) * e - Math.sin(q * 3.14) * 34; g.fillStyle = A.INK; A.ell(g, x, y, 11 * sq + 1.5, 12.5); g.fillStyle = '#f08c00'; A.ell(g, x, y, 11 * sq, 11); g.fillStyle = '#ffd93b'; A.ell(g, x - 1, y - 1, 8.4 * sq, 8.4); g.fillStyle = '#fffbd0'; A.ell(g, x - 3 * sq, y - 3.5, 2.2 * sq, 2.2); }
+    for (const b of cash) { if (b.t < 0) continue; const q = b.t / b.d, e = q * q * (3 - 2 * q), sq = Math.abs(Math.cos(b.t * 11 + b.x)) * .75 + .25, x = b.x + (till[0] - b.x) * e, y = b.y + (till[1] - b.y) * e - Math.sin(q * 3.14) * 34; g.fillStyle = A.INK; A.ell(g, x, y, 11 * sq + 1.5, 12.5); g.fillStyle = A.SUN; A.ell(g, x, y, 10 * sq, 10.5); g.fillStyle = A.INK; g.beginPath(); A.lens(g, x, y, 13, 3.4 * sq, 1.571); g.fill(); }
     if (L && L.n) { // the count sits beside the loop, never over the catch
       let a = 1e9, b = -1e9; for (const o of L.p) { a = Math.min(a, o.y); b = Math.max(b, o.y); }
-      const y = a > 78 ? a - 52 : b < H - 80 ? b + 44 : L.c.y, x = clamp(L.c.x, 80, W - 80), z = (44 + Math.min(22, L.n * 2)) * (1 + bump * .28);
-      text(String(L.n), x, y, z, heat > .5 ? '#ff8a72' : A.MILK, 1); text('+' + fmt(V.pts), x, y + 33, 20, A.SUN, 1);
-      if (V.close || V.same) text(V.close ? `Nerve x${sim.T.closeMul}` : 'One colour x2', clamp(L.c.x, 110, W - 110), a > 78 && b < H - 30 ? b + 24 : L.c.y, 25 + Math.sin(clock * 18) * 2, V.close ? '#ff8a72' : A.MILK, 1);
+      const y = a > 78 ? a - 52 : b < H - 80 ? b + 44 : L.c.y, x = clamp(L.c.x, 80, W - 80), z = (40 + Math.min(16, L.n * 1.5)) * (1 + bump * .28);
+      text(String(L.n), x, y, z, heat > .5 ? '#ff9c85' : A.MILK, 1); text('+' + fmt(V.pts), x, y + 32, 21, A.SUN, 1);
+      if (V.close || V.same) text(V.close ? `Nerve x${sim.T.closeMul}` : 'One colour x2', clamp(L.c.x, 110, W - 110), a > 78 && b < H - 30 ? b + 24 : L.c.y, 25 + Math.sin(clock * 18) * 2, V.close ? '#ff9c85' : A.MILK, 1);
     }
     if (mode === 'play' && run.teach && sim.state === 'idle') ghost();
-    if (!reveal) for (const t of texts) if (t.t > 0) { const q = t.t / t.d, pop = q < .1 ? .4 + q / .1 * .82 : 1.22 - .22 * Math.min(1, (q - .1) / .1); if (t.rays) { const a = q > .7 ? (1 - q) / .3 : 1; sunburst(t.x, t.y - q * 34, 120 * Math.min(1, q * 9), a * .2, '#fff6b0'); g.globalAlpha = a * .75; A.glow(g, t.x, t.y - q * 34, 95, '#ffb52e'); g.globalAlpha = 1; } text(t.s, t.x, t.y - q * 34, t.z * pop, t.c, q > .7 ? (1 - q) / .3 : 1); }
+    if (!reveal) for (const t of texts) if (t.t > 0) { const q = t.t / t.d, pop = q < .1 ? .4 + q / .1 * .82 : 1.22 - .22 * Math.min(1, (q - .1) / .1); if (t.rays) { const a = q > .7 ? (1 - q) / .3 : 1; if (t.band) { const h = 46 * Math.min(1, q * 9) * Math.min(1, (1 - q) * 6), y = t.y - q * 34; g.fillStyle = A.INK; A.swell(g, -ox / k - 20, W + ox / k + 20, y, h); g.fill(); } else sunburst(t.x, t.y - q * 34, 104 * Math.min(1, q * 9), a, A.SUN); } text(t.s, t.x, t.y - q * 34, t.z * pop, t.c, q > .7 ? (1 - q) / .3 : 1); }
     g.restore();
-    g.globalAlpha = 1 - .7 * gasp; const pl = mode === 'home' ? 1 : .8; A.pad(g, 4, mode === 'home' ? vh * .12 : vh * .3, 36 * pl, 3.6, P, false); A.pad(g, 6, vh - 18, 66 * pl, 2 + Math.sin(clock * .3) * .05, P, true); A.pad(g, vw + 4, vh * .17, 56 * pl, .6 + Math.sin(clock * .4) * .05, P, mode === 'home');
+    g.globalAlpha = 1 - .7 * gasp; 
     if (P.air) for (const o of AIR) {
       const x = (o.a / 390 * vw + clock * o.v * (P.air === 'fly' ? .3 : 1) + Math.sin(clock * .7 + o.b) * 22) % (vw + 40) - 20, y = P.air === 'fly' ? o.b / 700 * vh + Math.sin(clock * .5 + o.a) * 30 : (o.b / 700 * vh + clock * o.v * .7) % (vh + 40) - 20;
-      if (P.air === 'fly') { const l = Math.max(0, Math.sin(clock * 1.4 + o.a)); g.fillStyle = `rgba(255,240,150,${l * .22})`; A.ell(g, x, y, 9, 9); g.fillStyle = `rgba(255,250,200,${l})`; A.ell(g, x, y, 2, 2); }
-      else { g.fillStyle = 'rgba(4,22,40,.18)'; A.ell(g, x + 4, y + 8, 5 * o.s, 3 * o.s, clock * .4 + o.a); g.fillStyle = P.bloom; A.ell(g, x, y, 5.4 * o.s, 3.2 * o.s, clock * .4 + o.a); g.fillStyle = 'rgba(255,255,255,.5)'; A.ell(g, x - 1, y - 1, 2 * o.s, 1.1 * o.s, clock * .4 + o.a); }
+      if (P.air === 'fly') { const l = Math.max(0, Math.sin(clock * 1.4 + o.a)); g.globalAlpha = l * (1 - .7 * gasp); A.star(g, x, y, 7, '#ffe27a'); }
+      else { g.fillStyle = P.bloom; g.beginPath(); A.lens(g, x, y, 13 * o.s, 4.4 * o.s, clock * .4 + o.a); g.fill(); }
     }
-    g.globalAlpha = 1; if (mode === 'home') { star(); title(); }
-    if (veil > 0 && !calm) for (let i = 0; i < 28; i++) { const q = 1 - veil, y = vh * 1.12 + (i * 53 % 100) * vh * .006 - q * vh * 2.05 * (.8 + i % 5 * .09); g.globalAlpha = Math.min(1, veil * 3); A.bubble(g, (i * 61 % 100) / 100 * vw + Math.sin(q * 9 + i) * 10, y, 10 + i * 37 % 26); } g.globalAlpha = 1; // a curtain of bubbles between screens
+    g.globalAlpha = 1; if (mode === 'home') { star(); band(); title(); }
+    if (veil > 0 && !calm) { const n = 9, h = vh / n; g.fillStyle = A.INK; blind(n + 1, i => { const v = clamp(veil * 1.5 - (i % 3) * .14, 0, 1), q = h * .72 * v * v; if (q > .3) { const y = i * h; g.moveTo(0, y - q * .7); g.quadraticCurveTo(vw / 2, y - q * 1.3, vw, y - q * .7); g.lineTo(vw, y + q * .7); g.quadraticCurveTo(vw / 2, y + q * 1.3, 0, y + q * .7); g.closePath(); } }); } // dark strands part between screens
     if (reveal) { g.save(); g.translate(ox, oy); g.scale(k, k); drawReveal(); g.restore(); }
     if (count > 0) { g.save(); g.translate(vw / 2 - W / 2, vh * .42 - H * .4); text(String(Math.ceil(count / .5)), W / 2, H * .4, 96, A.SUN, 1); g.restore(); }
   }
-  /* the title is your own rope, and Play cinches it shut */
-  let logo = null;
-  let gap = 0, gapY = 0, hero = null, box = null;
-  function room() { if ($('home').hidden) return; const a = document.querySelector('.tag'), b = $('b-play'), t = a.offsetTop + a.offsetHeight; gap = b.offsetTop - t; gapY = t + gap / 2; const l = document.querySelector('.logo'); box = { x: l.offsetLeft, y: l.offsetTop, w: l.offsetWidth }; } // measured when the menu changes, never while drawing
+  /* the title is spelt in your own rope, hung from the top of the screen, and Play hauls it in */
+  let gap = 0, gapY = 0, hero = null, box = null, big = null;
+  function room() { if ($('home').hidden) return; const a = document.querySelector('.tag'), b = $('b-play'), t = a.offsetTop + a.offsetHeight; gap = b.offsetTop - t; gapY = t + gap / 2; big = { y: b.offsetTop + b.offsetHeight / 2, h: b.offsetHeight / 2 }; const l = document.querySelector('.logo'); box = { x: l.offsetLeft, y: l.offsetTop, w: l.offsetWidth }; } // measured when the menu changes, never while drawing
   if (document.fonts) document.fonts.ready.then(() => room());
-  function star() { // your best catch, or a goldfish, takes the middle of the menu when there is room
-    if (gap < 110 || !hero) return; const k = A.LOOKS[hero], s = Math.min(3, gap / 62, vw * .62 / (A.longOf(1, k) + 21 * (k.tail || 1) + (k.sword ? 21 : 0))), t = calm ? 1.4 : clock, x = vw / 2 + s * 5 + Math.sin(t * .5) * 12, y = gapY + Math.sin(t * .9) * 6, p = A.straight(x, y, -.12 + Math.sin(t * .7) * .06, A.longOf(s, k), t * 5, 4.5 * s);
-    g.globalAlpha = .75; A.glow(g, x, y, gap * .62, '#eaffff'); g.globalAlpha = 1; A.shadow(g, p, s, k); A.koi(g, p, s, k, t * 5, pond().print, false);
+  const heroR = () => Math.min(gap * .42, vw * .29);
+  function star() { // your best catch, or a goldfish, is held in the middle of the menu when there is room
+    if (gap < 110 || !hero) return; const K = A.LOOKS[hero], P = pond(), R = heroR(), q = pull > 0 ? 1 - pull / PULL : 0, r = R * (1 - q * q * .9), tl = 21 * (K.tail || 1), s = Math.min(3, R * 1.62 / (A.longOf(1, K) + tl * .5 + (K.sword ? 21 : 0))) * (1 - q * q * .7), t = calm ? 1.4 : clock, L = [];
+    for (let i = 0; i < 40; i++) { const a = i * .15708; L.push({ x: vw / 2 + Math.cos(a) * r * (1.04 + .02 * Math.sin(t + a * 3)), y: gapY + Math.sin(a) * r * (.96 + .02 * Math.cos(t * .8 + a * 2)) }); }
+    A.path(g, L, true); g.strokeStyle = P.deep; g.lineWidth = 26; g.lineJoin = 'round'; g.stroke(); g.fillStyle = P.pale; g.fill();
+    const p = A.straight(vw / 2 + s * tl * .3 + Math.sin(t * .5) * 5, gapY + Math.sin(t * .9) * 4, -.12 + Math.sin(t * .7) * .06, A.longOf(s, K), t * 5, 4.5 * s); A.shadow(g, p, s, K); A.koi(g, p, s, K, t * 5, P.print, false); A.rope(g, L, true, rope(), clock, 11);
   }
+  const cap = (x, y, a, w) => { g.save(); g.translate(x, y); g.rotate(a); g.fillStyle = A.INK; g.fillRect(-w * .24 - 3, -w * .5 - 3, w * .48 + 6, w + 6); g.fillStyle = A.SUN; g.fillRect(-w * .24, -w * .5, w * .48, w); g.restore(); }; // the gold binding on every cut end
+  const ARC = (x, y, r, a, b) => Array.from({ length: 17 }, (_, i) => ({ x: x + Math.cos(a + (b - a) * i / 16) * r, y: y + Math.sin(a + (b - a) * i / 16) * r })), UP = (x, a, b) => Array.from({ length: 7 }, (_, i) => ({ x, y: a + (b - a) * i / 6 }));
+  const WORD = [ARC(37, 92, 26, -.8, -5.48), UP(85, 67, 118), ARC(137, 87, 20, -3.05, 0).concat(UP(157, 92, 118)), UP(117, 67, 118), ARC(208, 92, 26, -.8, -5.48), ARC(276, 87, 20, -3.05, 0).concat(UP(296, 92, 118)), UP(256, 0, 118)];
   function title() {
-    if (!box || !box.w) return;
-    if (!logo) { const q = document.querySelector('.logo .a'), n = 74, l = q.getTotalLength(); logo = Array.from({ length: n }, (_, i) => { const o = q.getPointAtLength(l * i / (n - 1)); return { x: o.x, y: o.y }; }); }
-    const z = box.w / 340, q = pull > 0 ? 1 - pull / PULL : 0, e = 1 - .86 * q * q * q, up = Math.min(1, clock / .9), n = calm ? logo.length : Math.max(3, Math.ceil(logo.length * (1 - (1 - up) ** 3)));
-    A.rope(g, logo.slice(0, n).map((o, i) => ({ x: box.x + (186 + (o.x - 186) * e + (calm ? 0 : Math.sin(clock * 1.3 + i * .3) * 1.3)) * z, y: box.y + (108 + (o.y - 108) * e + (calm ? 0 : Math.cos(clock * 1.1 + i * .26) * 1.5)) * z })), false, rope(), clock, 13.5 * z);
+    if (!box || !box.w) return; const z = box.w / 310, q = pull > 0 ? 1 - pull / PULL : 0, e = 1 - q * q * .8, off = q * q * q * (box.y + 150 * z), t = calm ? 0 : clock, X = (x, y) => box.x + (256 + (x - 256) * e) * z, Y = (x, y) => box.y + (y * e + Math.sin(t * 1.1 + x * .017) * 2.2) * z - off, w = 17 * z, ink = 23 * z;
+    for (const [i, a] of WORD.entries()) { const p = a.map(o => ({ x: X(o.x, o.y), y: Y(o.x, i === 6 && o.y === 0 ? -(box.y + 20) / z : o.y) })), n = p.length, d = (a, b) => Math.atan2(b.y - a.y, b.x - a.x); if (i === 6) for (let j = 1; j < 6; j++) p[j].y = p[0].y + (p[6].y - p[0].y) * j / 6;
+      g.save(); g.lineCap = 'butt'; g.lineJoin = 'round'; g.strokeStyle = A.INK; g.lineWidth = ink; g.beginPath(); p.forEach(o => g.lineTo(o.x, o.y)); g.stroke(); g.restore(); A.rope(g, p, false, rope(), clock, w);
+      if (i !== 2 && i !== 5 && i !== 6) cap(p[0].x, p[0].y, d(p[0], p[1]), ink); cap(p[n - 1].x, p[n - 1].y, d(p[n - 2], p[n - 1]), ink); }
+    const x = X(85, 41), y = Y(85, 41) + (calm ? 0 : Math.sin(clock * 2.2) * 2 * z); g.fillStyle = A.INK; A.ell(g, x, y, 14.5 * z, 14.5 * z); g.fillStyle = A.ORANGE; A.ell(g, x, y, 11.5 * z, 11.5 * z);
   }
+  function band() { // Play is one band that swells from edge to edge, with your rope along its lower side
+    if (!big || !big.h) return; const q = pull > 0 ? 1 - pull / PULL : 0, h = big.h * (1 - q * q * q) * (calm ? 1 : 1 + Math.sin(clock * 1.7) * .018), x0 = -26, x1 = vw + 26; if (h < 2) return;
+    g.fillStyle = pond().deep; A.swell(g, x0, x1, big.y + 9, h * 1.12); g.fill(); g.fillStyle = A.SUN; A.swell(g, x0, x1, big.y, h); g.fill(); g.strokeStyle = A.INK; g.lineWidth = 5; g.lineJoin = 'round'; g.stroke(); A.rope(g, A.edge(x0, x1, big.y, h, false), false, rope(), clock, 15);
+  }
+  let dressed = '';
+  function dress() { const R = rope(); if (dressed === R.id) return; dressed = R.id; const s = A.strip(R, 13), e = $('app').style; e.setProperty('--rope', `url(${s.url})`); e.setProperty('--rw', s.w + 'px'); e.setProperty('--rh', s.h + 'px'); } // your rope runs through every screen
   const PULL = .3;
   function play() {
     if (pull > 0 || mode !== 'home') return; Sfx.init(); if (calm) return start();
@@ -432,7 +437,7 @@
     if (reveal) { if (run) run.hold += dt; } else { // a legend holds the whole scene, so the catch still lands afterwards
     for (const f of fx) if (f.cinch && !f.hit && f.t >= .26) { // everything lands on the crunch
       f.hit = true; if (f.close && !calm && (!run.gasp || clock - run.gasp > 12)) { gasp = 1; run.gasp = clock; } // rare enough to stay special
-          if (f.n >= 6) shake = Math.min(9, f.n * .7); wave(f.c.x, f.c.y, 1.4); burst(f.c.x, f.c.y, 10 + Math.min(20, f.n * 2), [A.MILK, '#c9f4ff'], 210); burst(f.c.x, f.c.y, 5 + Math.min(9, f.n), [A.SUN, '#fff6b0', '#ff9f0a'], 260, 's'); burst(f.c.x, f.c.y, 6, [A.MILK], 120, 'b');
+          if (f.n >= 6) shake = Math.min(9, f.n * .7); wave(f.c.x, f.c.y, 1.4); burst(f.c.x, f.c.y, 10 + Math.min(20, f.n * 2), [A.MILK, '#c4f5ea'], 210); burst(f.c.x, f.c.y, 5 + Math.min(9, f.n), [A.SUN, A.MILK, A.ORANGE], 260, 's'); burst(f.c.x, f.c.y, 6, [A.MILK], 120, 'b');
       f.fish.slice(0, 9).forEach((b, i) => fly.push({ t: -i * .045, d: .5, x: f.c.x, y: f.c.y, o: (i % 2 ? 1 : -1) * (16 + i * 5), k: b.sid, i, v: f.pts / Math.min(9, f.fish.length) }));
     }
     for (let i = fly.length; i--;) if ((fly[i].t += dt) >= fly[i].d) { const b = fly.splice(i, 1)[0]; shown = Math.min(sim.score, shown + b.v); if (mode === 'play') { Sfx.play('pay', b.i); popScore(); } } // every fish pays as it lands
@@ -521,20 +526,20 @@
   let blob = null;
   function poster() { // a catch print: your five best loops, rope shapes and all
     const c = document.createElement('canvas'), p = c.getContext('2d'), P = pond(); c.width = 720; c.height = 1000; p.scale(2, 2);
-    p.fillStyle = '#ffffff'; p.fillRect(0, 0, 360, 500); p.fillStyle = P.deep; p.fillRect(12, 12, 336, 404); p.save(); p.beginPath(); p.rect(12, 12, 336, 404); p.clip();
-    p.strokeStyle = P.light; p.globalAlpha = .13; p.lineWidth = 1.4; for (let y = 0; y < 21; y++) for (let x = -1; x < 9; x++) for (const q of [21, 14, 7]) { p.beginPath(); p.arc(12 + x * 44 + (y % 2) * 22, 30 + y * 20, q, Math.PI, 0); p.stroke(); } p.globalAlpha = 1;
+    p.fillStyle = A.MILK; p.fillRect(0, 0, 360, 500); p.fillStyle = P.deep; p.fillRect(12, 12, 336, 404); p.save(); p.beginPath(); p.rect(12, 12, 336, 404); p.clip();
+    p.translate(12, 12); A.water(p, 336, 404, P, 3); p.translate(-12, -12);
     const top = sim.banks.filter(b => b.k >= 0).sort((a, b) => b.n - a.n).slice(0, 5), slot = [[180, 138, 98], [84, 262, 60], [276, 262, 60], top.length === 4 ? [180, 352, 50] : [98, 360, 46], [262, 360, 46]];
     if (top.length < 4) { slot[0] = [180, 150, 105]; slot[1] = [100, 318, 74]; slot[2] = [262, 318, 74]; }
     top.forEach((b, j) => {
       const [x, y, r] = slot[j], m = b.p.reduce((q, v) => [q[0] + v.x / b.p.length, q[1] + v.y / b.p.length], [0, 0]), far = Math.max(...b.p.map(v => Math.hypot(v.x - m[0], v.y - m[1]))), z = r / far, poly = b.p.map(v => ({ x: x + (v.x - m[0]) * z, y: y + (v.y - m[1]) * z }));
-      A.path(p, poly, true); p.fillStyle = P.water; p.fill(); p.save(); p.clip(); const ks = b.ks.slice(0, 16), fs = clamp(r / 62 / Math.pow(ks.length / 5, .3), .5, 1.25);
+      A.path(p, poly, true); p.strokeStyle = P.deep; p.lineWidth = j ? 12 : 18; p.stroke(); p.fillStyle = P.pale; p.fill(); p.save(); p.clip(); const ks = b.ks.slice(0, 16), fs = clamp(r / 62 / Math.pow(ks.length / 5, .3), .5, 1.25);
       ks.forEach((q, i) => { const a = i * 2.4, d = r * .72 * Math.sqrt((i + .3) / ks.length); A.fish(p, x + Math.cos(a) * d, y + Math.sin(a) * d, a + 1.9, fs, A.look(q), i); }); p.restore();
-      A.rope(p, poly, true, rope(), .5, j ? 5 : 7); p.fillStyle = A.INK; A.ell(p, x + r * .72, y - r * .66, j ? 17 : 24, j ? 17 : 24); p.fillStyle = A.SUN; p.textAlign = 'center'; p.textBaseline = 'middle'; p.font = `${j ? 18 : 27}px Titan, sans-serif`; p.fillText(b.n, x + r * .72, y - r * .66 + 1);
+      A.rope(p, poly, true, rope(), .5, j ? 5 : 7); p.fillStyle = A.INK; A.ell(p, x + r * .72, y - r * .66, j ? 17 : 24, j ? 17 : 24); p.fillStyle = A.SUN; p.textAlign = 'center'; p.textBaseline = 'middle'; p.font = `${j ? 16 : 24}px Chango, sans-serif`; p.fillText(b.n, x + r * .72, y - r * .66 + 1);
     });
-    if (!top.length) { p.fillStyle = A.MILK; p.textAlign = 'center'; p.font = '24px Titan, sans-serif'; p.fillText('An empty net', 180, 215); }
-    p.restore(); p.fillStyle = A.INK; p.textAlign = 'left'; p.textBaseline = 'alphabetic'; p.font = '38px Titan, sans-serif'; p.fillText(fmt(sim.score), 16, 459); p.font = '800 14px Nunito, sans-serif'; p.fillText(run.daily ? `Daily pond ${dayNo(run.daily)}` : !sim.score || run.lesson ? `Biggest loop ${sim.stats.best}` : `Friend code ${Code.make(run.seed, run.revived ? run.fair : sim.score)}`, 17, 482);
+    if (!top.length) { p.fillStyle = A.MILK; p.textAlign = 'center'; p.font = '24px Chango, sans-serif'; p.fillText('An empty net', 180, 215); }
+    p.restore(); p.fillStyle = A.INK; p.textAlign = 'left'; p.textBaseline = 'alphabetic'; p.font = `${sim.score > 99999 ? 28 : 33}px Chango, sans-serif`; p.fillText(fmt(sim.score), 16, 457); p.font = '700 15px Barlow, sans-serif'; p.fillText(run.daily ? `Daily pond ${dayNo(run.daily)}` : !sim.score || run.lesson ? `Biggest loop ${sim.stats.best}` : `Friend code ${Code.make(run.seed, run.revived ? run.fair : sim.score)}`, 17, 482);
     try { $('poster').src = c.toDataURL('image/png'); } catch (e) { /* poster is decorative */ } // on screen the seal is stamped on after
-    p.save(); p.translate(306, 456); p.rotate(-.07); p.fillStyle = '#ff7a18'; p.beginPath(); if (p.roundRect) p.roundRect(-40, -23, 80, 46, 9); else p.rect(-40, -23, 80, 46); p.fill(); p.fillStyle = '#ffffff'; p.textAlign = 'center'; p.textBaseline = 'middle'; p.font = '23px Titan, sans-serif'; p.fillText('Cinch', 0, 1); p.restore();
+    p.save(); p.translate(306, 456); p.rotate(-.07); p.fillStyle = A.ORANGE; p.fillRect(-40, -23, 80, 46); p.fillStyle = A.MILK; p.textAlign = 'center'; p.textBaseline = 'middle'; p.font = '20px Chango, sans-serif'; p.fillText('Cinch', 0, 1); p.restore();
     blob = null; const pr = $('poster').parentElement; pr.classList.remove('new'); void pr.offsetWidth; pr.classList.add('new'); try { c.toBlob(b => { blob = b; }); } catch (e) { /* poster is decorative */ }
   }
   function shareText() {
@@ -555,7 +560,7 @@
   function closeModal(quiet) { $('modal').hidden = true; buying = ''; for (const i of ['home', 'over']) $(i).inert = false; const f = onX; onX = null; if (!quiet && f) f(); if (mode === 'home') home(); if ($('modal').hidden && back && back.isConnected && back !== document.body) back.focus({ preventScroll: true }); }
   function home() {
     if (mode !== 'home') { if (mode) veil = 1; mode = 'home'; cash = []; sim = new Sim({ seed: (Math.random() * 2 ** 32) >>> 0, tutorial: true }); fx = []; parts = []; texts = []; fly = []; freeze = acc = shake = 0; reveal = null; toasts = []; A.forget(); }
-    hero = S.catches.length ? S.catches[0].id : 'goldfish'; show('home'); hint(''); layout(); $('app').style.background = pond().deep;
+    hero = S.catches.length ? S.catches[0].id : 'goldfish'; dress(); show('home'); hint(''); layout(); $('app').style.background = pond().deep;
     const lv = level(S.xp); $('b-level').innerHTML = `<u>${icon('star')}<b>${lv.l}</b></u>Level ${lv.l}<i><b style="width:${lv.xp / lv.need * 100}%"></b></i>`; $('b-coins').textContent = S.coins > 99999 ? fmt(Math.floor(S.coins / 1000)) + 'k' : fmt(S.coins); $('best').textContent = S.best ? `Best ${fmt(S.best)}` : 'One thumb. 75 seconds';
     const d = dailyDone(), wd = week(today());
     const tw = TWISTS[twistOf(today())]; $('d-t').textContent = d ? `Daily: ${fmt(S.daily.score)}` : `Daily: ${tw.name}`; $('d-s').textContent = d ? `Tap to share. Tomorrow: ${TWISTS[twistOf(new Date(Date.now() + 864e5).toISOString().slice(0, 10))].name}` : `${tw.note}. One try`; $('b-daily').classList.toggle('done', d);
@@ -564,25 +569,18 @@
     const n = Object.keys(S.feats).length - S.seen + Math.max(0, Object.keys(S.dex).length - S.dexSeen); $('n-album').textContent = n > 0 ? n : ''; room();
   }
   let live = [];
-  function paint(c) {
-    const w = 100, h = 58, p = c.getContext('2d'), [t, id] = c.dataset.a.split(':'), sky = (a, b) => { const l = p.createLinearGradient(0, 0, 0, h); l.addColorStop(0, a); l.addColorStop(1, b); p.fillStyle = l; p.fillRect(0, 0, w, h); }; p.setTransform(3, 0, 0, 3, 0, 0);
-    const shine = (c, a) => { p.fillStyle = c; p.globalAlpha = a; p.beginPath(); for (let i = 0; i < 12; i++) { const q = i * .5236 + .1; p.moveTo(50, 29); p.lineTo(50 + Math.cos(q) * 80, 29 + Math.sin(q) * 80); p.lineTo(50 + Math.cos(q + .25) * 80, 29 + Math.sin(q + .25) * 80); } p.fill(); p.globalAlpha = 1; };
-    if (t === 'pond') { const q = A.PONDS.find(x => x.id === id); sky(q.water, q.deep); A.reef(p, 'fan', 11, 45, 19, .2, q.reef[0]); A.reef(p, 'star', 60, 48, 7, .4, q.reef[2]); A.pad(p, 88, 14, 17, .5, q, true); A.fish(p, 50, 26, -.25, .95, A.LOOKS.goldfish || A.KINDS[2], 1); for (const [x, y, r] of [[30, 14, 3], [37, 8, 2], [78, 42, 2.6]]) A.bubble(p, x, y, r); return; }
-    const dark = c.dataset.dark, R = t === 'rope' && A.ROPES.find(x => x.id === id);
-    if (R) {
-      if (R.price >= 10000) { sky('#3c3fc4', '#10154f'); shine('#ffdc55', .16); p.globalAlpha = .7; A.glow(p, 50, 29, 46, '#7f8bff'); p.globalAlpha = 1; } else { sky('#6fe6f2', '#1187f0'); for (const [x, y, r] of [[14, 12, 3], [88, 44, 3.6], [80, 9, 2.2]]) A.bubble(p, x, y, r); }
-      const pts = []; for (let i = 0; i <= 26; i++) pts.push({ x: 9 + i * 3.15, y: 29 + Math.sin(i * .34 + .3) * 12 }); A.rope(p, pts, false, R, .8, 9); return;
-    }
-    const f = t === 'fish' ? FEATS.find(x => x.id === id) : SP.find(x => x.id === id), k = t === 'fish' ? f.k : A.LOOKS[id], s = Math.min(1.45 * Math.min(1.2, f.s || 1), 74 / A.longOf(1, k)), z = A.straight(54, 28, .06, A.longOf(s, k), 1.4, 5 * s), n = t === 'fish' ? 0 : f.tier;
-    if (dark) { // a shape to wonder about
-      sky('#b9cfe6', '#7f9fc4'); const o = document.createElement('canvas'); o.width = w * 3; o.height = h * 3; const q = o.getContext('2d'); q.scale(3, 3); A.koi(q, z, s, k, 1.4, false, false); q.globalCompositeOperation = 'source-in'; q.fillStyle = '#34507f'; q.fillRect(0, 0, w, h); p.drawImage(o, 0, 0, w, h); return;
-    }
-    sky(...[['#7fecf2', '#2aa8ee'], ['#a5f0b0', '#1fa67c'], ['#8fdcff', '#1c70ea'], ['#cfa6ff', '#6a35d6'], ['#2f7bf0', '#12228a'], ['#7a3ff0', '#1d0f66']][n]);
-    if (n > 2) shine(n > 4 ? '#ff8fe4' : n > 3 ? '#ffd23f' : '#fff', n > 3 ? .42 : .22); if (n > 3) { p.globalAlpha = .8; A.glow(p, 50, 29, 40, A.RARITY[n]); p.globalAlpha = 1; } else for (const [x, y, r] of [[12, 12, 3], [90, 46, 3.4], [84, 8, 2]]) A.bubble(p, x, y, r);
-    A.shadow(p, z, s, k); A.koi(p, z, s, k, 1.4, false, true); if (n > 3) for (const [x, y, r] of [[12, 12, 5], [88, 14, 4], [18, 47, 3.4], [84, 48, 5]]) A.star(p, x, y, r, '#fff');
+  const SEA = ['#a5ece3', '#b0ebc6', '#b3dbff', '#d9c7ff', '#ffcf5c', '#ffbde6'];
+  function paint(c) { // every picture is flat: one pale pool, one strand of shade
+    const p = c.getContext('2d'), [t, id] = c.dataset.a.split(':'), w = c.width / 3, h = c.height / 3; p.setTransform(3, 0, 0, 3, 0, 0); p.clearRect(0, 0, w, h);
+    if (t === 'pond') { const q = A.PONDS.find(x => x.id === id); A.water(p, w, h, q, 1); p.save(); p.scale(.3, .3); A.place(p, q, w / .3, h / .3, 1, false); p.restore(); A.fish(p, 42, 24, -.25, .62, A.LOOKS.goldfish, 1); A.fish(p, 66, 40, .3, .56, A.LOOKS.minnow, 2); return; }
+    if (t === 'rope') { const R = A.ROPES.find(x => x.id === id), z = c.dataset.big ? 17 : 9.5, pts = []; for (let i = -1; i <= 45; i++) pts.push({ x: i * w / 44, y: h / 2 + Math.sin(i * .2 + .3) * (c.dataset.big ? 4 : 2) }); A.rope(p, pts, false, R, .8, z); return; }
+    const f = t === 'fish' ? FEATS.find(x => x.id === id) : SP.find(x => x.id === id), k = t === 'fish' ? f.k : A.LOOKS[id], s = Math.min(1.45 * Math.min(1.2, f.s || 1), 74 / A.longOf(1, k)), z = A.straight(54, 28, .06, A.longOf(s, k), 1.4, 5 * s), n = t === 'fish' ? 0 : f.tier, dark = c.dataset.dark;
+    p.fillStyle = dark ? '#0f4585' : SEA[n]; p.fillRect(0, 0, w, h); p.fillStyle = dark ? '#0d3b74' : A.mix(SEA[n], n > 3 ? A.ORANGE : A.PONDS[0].bed, .28); A.swell(p, -12, w + 12, h * .82, h * .3); p.fill(); p.beginPath(); A.lens(p, w * .9, h * .16, w * .7, 5, 0); p.fill();
+    if (dark) { const o = document.createElement('canvas'); o.width = w * 3; o.height = h * 3; const q = o.getContext('2d'); q.scale(3, 3); A.koi(q, z, s, k, 1.4, false, false); q.globalCompositeOperation = 'source-in'; q.fillStyle = '#06204a'; q.fillRect(0, 0, w, h); p.drawImage(o, 0, 0, w, h); return; } // a shape to wonder about
+    A.shadow(p, z, s, k); A.koi(p, z, s, k, 1.4, false, true);
   }
   function cellArt(root) {
-    const all = [...root.querySelectorAll('canvas')]; all.forEach(c => { c.width = 300; c.height = 174; paint(c); });
+    const all = [...root.querySelectorAll('canvas')]; all.forEach(c => { const q = /^rope/.test(c.dataset.a); c.width = q ? 900 : 300; c.height = q ? c.dataset.big ? 156 : 84 : 174; paint(c); });
     live = calm ? [] : all.filter(c => /^rope:/.test(c.dataset.a) && A.ROPES.find(x => x.id === c.dataset.a.slice(5)).live);
   }
   function album(tab) {
@@ -599,7 +597,7 @@
   let buying = '', buyAt = 0;
   function shop(msg) {
     const at = document.activeElement && (document.activeElement.dataset.rope || document.activeElement.dataset.pond), l = level(S.xp).l, top = $('modal').hidden ? 0 : $('modal').firstElementChild.scrollTop, was = buying;
-    modal('Shop', `<p class="purse">${coin}${fmt(S.coins)} coins <span class="err" role="alert">${msg || ''}</span></p><h3>Ropes <small>${A.ROPES.filter(has).length}/${A.ROPES.length} owned</small></h3><div class="grid w">${A.ROPES.map(r => { const o = has(r); return `<button class="cell ${r.price >= 10000 ? 'lux' : ''} ${S.rope === r.id ? 'on' : ''} ${was === r.id ? 'ask' : ''}" data-rope="${r.id}"><canvas data-a="rope:${r.id}"></canvas>${r.price >= 10000 ? '<span class="rib">Premium</span>' : ''}${r.name}<em>${r.perk ? `+${r.perk}% coins` : 'Free'}</em><span class="tagb ${S.rope === r.id ? 'eq' : o ? 'own' : S.coins >= r.price ? 'can' : ''}">${S.rope === r.id ? 'Equipped' : o ? 'Owned. Use' : was === r.id ? `Buy for ${fmt(r.price)}?` : S.coins >= r.price ? `${coin}Buy: ${fmt(r.price)}` : `${coin}${fmt(r.price)}`}</span></button>`; }).join('')}</div><h3>Ponds</h3><div class="grid w">${A.PONDS.map(p => `<button class="cell ${S.pond === p.id ? 'on' : ''}" data-pond="${p.id}"><canvas data-a="pond:${p.id}"></canvas>${p.name}<span class="tagb ${S.pond === p.id ? 'eq' : l < p.level ? '' : 'own'}">${S.pond === p.id ? 'In use' : l < p.level ? icon('lock') + 'Reach level ' + p.level : 'Use'}</span></button>`).join('')}</div><p class="note">Coins only come from playing. Better ropes earn a few more coins after each run, but never change your score.</p>`);
+    modal('Shop', `<p class="purse">${coin}${fmt(S.coins)} coins <span class="err" role="alert">${msg || ''}</span></p><h3>Ropes <small>${A.ROPES.filter(has).length}/${A.ROPES.length} owned</small></h3><div class="grid ropes">${A.ROPES.map(r => { const o = has(r); return `<button class="cell ${r.price >= 10000 ? 'lux' : ''} ${S.rope === r.id ? 'on' : ''} ${was === r.id ? 'ask' : ''}" data-rope="${r.id}"><canvas data-a="rope:${r.id}" ${S.rope === r.id || was === r.id ? 'data-big="1"' : ''}></canvas>${r.price >= 10000 ? '<span class="rib">Premium</span>' : ''}${r.name}<em>${r.perk ? `+${r.perk}% coins` : 'Yours from the start'}</em><span class="tagb ${S.rope === r.id ? 'eq' : o ? 'own' : S.coins >= r.price ? 'can' : ''}">${S.rope === r.id ? 'Equipped' : o ? 'Owned. Use' : was === r.id ? `Buy for ${fmt(r.price)}?` : S.coins >= r.price ? `${coin}Buy: ${fmt(r.price)}` : `${coin}${fmt(r.price)}`}</span></button>`; }).join('')}</div><h3>Ponds</h3><div class="grid w">${A.PONDS.map(p => `<button class="cell ${S.pond === p.id ? 'on' : ''}" data-pond="${p.id}"><canvas data-a="pond:${p.id}"></canvas>${p.name}<span class="tagb ${S.pond === p.id ? 'eq' : l < p.level ? '' : 'own'}">${S.pond === p.id ? 'In use' : l < p.level ? icon('lock') + 'Reach level ' + p.level : 'Use'}</span></button>`).join('')}</div><p class="note">Coins only come from playing. Better ropes earn a few more coins after each run, but never change your score.</p>`);
     buying = was; cellArt($('m-b')); $('modal').firstElementChild.scrollTop = top; const c = at && $('m-b').querySelector(`[data-rope="${at}"],[data-pond="${at}"]`); if (c) c.focus({ preventScroll: true });
   }
   function records() {
@@ -613,7 +611,7 @@
     if (b.dataset.rope) {
       const r = A.ROPES.find(x => x.id === b.dataset.rope);
       if (!has(r)) { if (S.coins >= r.price && buying !== r.id) { buying = r.id; buyAt = performance.now(); return shop(); } if (S.coins >= r.price && performance.now() - buyAt < 400) return; buying = ''; if (S.coins < r.price) return shop(`${fmt(r.price - S.coins)} more needed`); S.coins -= r.price; S.ropes.push(r.id); Sfx.play('win'); }
-      buying = ''; S.rope = r.id; save(); shop();
+      buying = ''; S.rope = r.id; save(); dress(); shop();
     } else if (b.dataset.pond) {
       buying = ''; const p = A.PONDS.find(x => x.id === b.dataset.pond); if (level(S.xp).l < p.level) return shop(`Reach level ${p.level} first`);
       S.pond = p.id; save(); shop();
@@ -650,7 +648,7 @@
   setInterval(() => { if (mode === 'home' && $('modal').hidden) home(); }, 60000); // roll the daily over at midnight UTC
 
   for (const s in S.set) Sfx.set(s, S.set[s]);
-  settle(); home(); if (document.fonts) document.fonts.load('20px Titan').catch(() => {});
+  settle(); home(); if (document.fonts) for (const q of ['20px Chango', '700 16px Barlow']) document.fonts.load(q).catch(() => {});
   Native.restore(KEY).then(v => { if (v && bare && !S.runs && mode === 'home') { S = load(v); settle(); home(); } });
   requestAnimationFrame(frame);
   window.__cinch = { get sim() { return sim; }, get mode() { return mode; }, get S() { return S; }, get run() { return run; }, get reveal() { return reveal; }, view: () => ({ k, ox, oy }) }; // read-only handle for tests
