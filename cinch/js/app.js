@@ -114,6 +114,7 @@
     cv.width = Math.round(vw * dpr); cv.height = Math.round(vh * dpr); Water.size(vw, vh, wq);
     const top = $('hud').hidden ? 100 : $('hud').offsetHeight - 26, av = vh - top - 6;
     k = Math.min(vw / W, av / H); ox = (vw - W * k) / 2; oy = top + (av - H * k) / 2;
+    room();
     if (!$('hud').hidden) till = [(vw - 62 - ox) / k, ($('purse').offsetTop + 13 - oy) / k]; // where won coins fly to
   }
   addEventListener('resize', () => { layout(); if (paused || mode === 'over') draw(0); }); // resizing clears the canvas
@@ -176,7 +177,7 @@
         if (e.next > e.combo) texts.push({ s: `Combo x${e.next}!`, c: A.SUN, x: clamp(x, 110, W - 110), y: y > 150 ? y - 98 : y + 80, z: 22 + e.next * 2.4, rays: e.next > 2, t: -.32, d: 1.2 });
         if (tag) texts.push({ s: tag, c: e.close ? A.CORAL : A.MILK, x: clamp(x, 152, W - 152), y: clamp(y + 46, 0, H - 24), z: e.close ? 31 : 22, t: -.32, d: 1.2 });
         const star = collect(e);
-        if (star && star.q.tier < 4) { texts.push({ s: `${star.had ? '' : 'New! '}${star.q.name} +${fmt(star.v)}`, c: A.RARITY[star.q.tier], x: clamp(x, 130, W - 130), y: clamp(y + 46, 0, H - 24) + (tag ? 27 : 0) - (y > H - 100 ? 54 : 0), z: star.q.tier > 1 ? 23 : 18, t: -.32, d: star.q.tier > 1 ? 1.7 : 1.2 }); if (star.q.tier === 3) Sfx.play('epic'); }
+        if (star && star.q.tier < 4) { texts.push({ s: `${star.had ? '' : 'New! '}${star.q.name} +${fmt(star.v)}`, c: A.RARITY[star.q.tier], x: clamp(x, 130, W - 130), y: clamp(y + 46, 0, H - 24), z: star.q.tier > 1 ? 25 : 19, t: tag ? -1.35 : -.5, /* waits its turn: one message at a time */ d: star.q.tier > 1 ? 1.7 : 1.2 }); if (star.q.tier === 3) Sfx.play('epic'); }
         else if (star) { const m = star.q.tier > 4; hush(); reveal = { t: 0, d: m ? 3 : 1.7, ...star }; freeze = reveal.d; finger = null; $('told').textContent = `${TIERS[star.q.tier].name} catch: ${star.q.name}, ${fmt(star.v)} points`; Sfx.play(m ? 'myth' : 'legend'); buzz(m ? [40, 80, 40, 80, 40, 200, 160] : [30, 60, 90]); }
         if (e.dazed && !S.feats.pike) toast('The pike is dazed. Loop it!');
         if (!e.nerve && e.n >= 3 && S.runs < 4 && !run.nudge && !run.lesson) { run.nudge = 1; toast('Lure 2 more fish in to grow your combo'); }
@@ -285,7 +286,7 @@
   function drawFish(list, alpha) {
     const pets = mode === 'home' ? looks() : [], ink = pond().print;
     const at = list.map((f, i) => {
-      const pet = pets[i], s = pet ? (pet.s || 1) * 1.3 * (1 + .16 * grown(pet.id)) : (f.gold ? 1.3 : f.s) * 1.06;
+      const pet = pets[i], s = pet ? (pet.s || 1) * 1.3 * (1 + .16 * grown(pet.id)) : (f.gold ? 1.3 : f.s) * 1.17;
       const K = pet ? pet.k : A.look(f.sid);
       f.ph = (f.ph == null ? f.id * 1.7 : f.ph) + dtv * (4.5 + f.v * .085);
       const x = f.x + Math.cos(f.a) * f.v * DT * alpha, y = f.y + Math.sin(f.a) * f.v * DT * alpha;
@@ -367,7 +368,7 @@
       if (V.close || V.same) text(V.close ? `Nerve x${sim.T.closeMul}` : 'One colour x2', clamp(L.c.x, 110, W - 110), a > 78 && b < H - 30 ? b + 24 : L.c.y, 25 + Math.sin(clock * 18) * 2, V.close ? '#ff8a72' : A.MILK, 1);
     }
     if (mode === 'play' && run.teach && sim.state === 'idle') ghost();
-    if (!reveal) for (const t of texts) if (t.t > 0) { const q = t.t / t.d, pop = q < .1 ? .4 + q / .1 * .82 : 1.22 - .22 * Math.min(1, (q - .1) / .1); if (t.rays) { const a = q > .7 ? (1 - q) / .3 : 1; sunburst(t.x, t.y - q * 34, 120 * Math.min(1, q * 9), a * .3, '#fff6b0'); g.globalAlpha = a * .75; A.glow(g, t.x, t.y - q * 34, 95, '#ffb52e'); g.globalAlpha = 1; } text(t.s, t.x, t.y - q * 34, t.z * pop, t.c, q > .7 ? (1 - q) / .3 : 1); }
+    if (!reveal) for (const t of texts) if (t.t > 0) { const q = t.t / t.d, pop = q < .1 ? .4 + q / .1 * .82 : 1.22 - .22 * Math.min(1, (q - .1) / .1); if (t.rays) { const a = q > .7 ? (1 - q) / .3 : 1; sunburst(t.x, t.y - q * 34, 120 * Math.min(1, q * 9), a * .2, '#fff6b0'); g.globalAlpha = a * .75; A.glow(g, t.x, t.y - q * 34, 95, '#ffb52e'); g.globalAlpha = 1; } text(t.s, t.x, t.y - q * 34, t.z * pop, t.c, q > .7 ? (1 - q) / .3 : 1); }
     g.restore();
     g.globalAlpha = 1 - .7 * gasp; const pl = mode === 'home' ? 1 : .8; A.pad(g, 4, mode === 'home' ? vh * .12 : vh * .3, 36 * pl, 3.6, P, false); A.pad(g, 6, vh - 18, 66 * pl, 2 + Math.sin(clock * .3) * .05, P, true); A.pad(g, vw + 4, vh * .17, 56 * pl, .6 + Math.sin(clock * .4) * .05, P, mode === 'home');
     if (P.air) for (const o of AIR) {
@@ -375,13 +376,20 @@
       if (P.air === 'fly') { const l = Math.max(0, Math.sin(clock * 1.4 + o.a)); g.fillStyle = `rgba(255,240,150,${l * .22})`; A.ell(g, x, y, 9, 9); g.fillStyle = `rgba(255,250,200,${l})`; A.ell(g, x, y, 2, 2); }
       else { g.fillStyle = 'rgba(4,22,40,.18)'; A.ell(g, x + 4, y + 8, 5 * o.s, 3 * o.s, clock * .4 + o.a); g.fillStyle = P.bloom; A.ell(g, x, y, 5.4 * o.s, 3.2 * o.s, clock * .4 + o.a); g.fillStyle = 'rgba(255,255,255,.5)'; A.ell(g, x - 1, y - 1, 2 * o.s, 1.1 * o.s, clock * .4 + o.a); }
     }
-    g.globalAlpha = 1; if (mode === 'home') title();
+    g.globalAlpha = 1; if (mode === 'home') { star(); title(); }
     if (veil > 0 && !calm) for (let i = 0; i < 28; i++) { const q = 1 - veil, y = vh * 1.12 + (i * 53 % 100) * vh * .006 - q * vh * 2.05 * (.8 + i % 5 * .09); g.globalAlpha = Math.min(1, veil * 3); A.bubble(g, (i * 61 % 100) / 100 * vw + Math.sin(q * 9 + i) * 10, y, 10 + i * 37 % 26); } g.globalAlpha = 1; // a curtain of bubbles between screens
     if (reveal) { g.save(); g.translate(ox, oy); g.scale(k, k); drawReveal(); g.restore(); }
     if (count > 0) { g.save(); g.translate(vw / 2 - W / 2, vh * .42 - H * .4); text(String(Math.ceil(count / .5)), W / 2, H * .4, 96, A.SUN, 1); g.restore(); }
   }
   /* the title is your own rope, and Play cinches it shut */
   let logo = null;
+  let gap = 0, gapY = 0, hero = null;
+  function room() { if ($('home').hidden) return; const a = document.querySelector('.tag'), b = $('b-play'), t = a.offsetTop + a.offsetHeight; gap = b.offsetTop - t; gapY = t + gap / 2; } // measured when the menu changes, never while drawing
+  if (document.fonts) document.fonts.ready.then(() => room());
+  function star() { // your best catch, or a goldfish, takes the middle of the menu when there is room
+    if (gap < 110 || !hero) return; const k = A.LOOKS[hero], s = Math.min(3, gap / 62, vw * .62 / (A.longOf(1, k) + 21 * (k.tail || 1) + (k.sword ? 21 : 0))), t = calm ? 1.4 : clock, x = vw / 2 + s * 5 + Math.sin(t * .5) * 12, y = gapY + Math.sin(t * .9) * 6, p = A.straight(x, y, -.12 + Math.sin(t * .7) * .06, A.longOf(s, k), t * 5, 4.5 * s);
+    g.globalAlpha = .75; A.glow(g, x, y, gap * .62, '#eaffff'); g.globalAlpha = 1; A.shadow(g, p, s, k); A.koi(g, p, s, k, t * 5, pond().print, false);
+  }
   function title() {
     const el = document.querySelector('.logo'); if (!el || !el.offsetWidth) return;
     if (!logo) { const q = el.querySelector('.a'), n = 74, l = q.getTotalLength(); logo = Array.from({ length: n }, (_, i) => { const o = q.getPointAtLength(l * i / (n - 1)); return { x: o.x, y: o.y }; }); }
@@ -487,7 +495,7 @@
     const sc = $('o-score'); sc.textContent = fmt(s);
     if (!calm && s) { const t0 = performance.now(), me = run; (function up(n) { if (run !== me || mode !== 'over') return; const q = clamp((n - t0) / 700, 0, 1); sc.textContent = fmt(s * (1 - Math.pow(1 - q, 3))); if (q < 1) requestAnimationFrame(up); else { sc.classList.remove('land'); void sc.offsetWidth; sc.classList.add('land'); } })(t0); }
     $('o-line').textContent = run.daily && S.week.last ? `This week ${fmt(S.week.sum)}. Last week ${fmt(S.week.last)}` : run.daily ? `This week ${fmt(S.week.sum)}` : ''; if (!run.daily) $('o-line').innerHTML = `<span>Fish<b>${st.fish}</b></span><span>Biggest loop<b>${st.best}</b></span>`; $('over').classList.toggle('best', !!(beat && wasBest || run.beat));
-    if (!calm && R.coins) setTimeout(() => { if (mode !== 'over' || $('over').hidden) return; const b = $('o-coins'); for (let i = 0; i < 9; i++) { const c = document.createElement('i'); c.className = 'cn spill'; c.style.cssText = `--x:${Math.cos(i * 2.4) * (60 + i * 6)}px;--y:${-40 - Math.abs(Math.sin(i * 2.4)) * 70}px;animation-delay:${i * 45}ms`; c.onanimationend = () => c.remove(); b.append(c); } Sfx.play('pay', 5); }, 700);
+    if (!calm && R.coins) setTimeout(() => { if (mode !== 'over' || $('over').hidden) return; const b = $('o-coins'); for (let i = 0; i < 9; i++) { const c = document.createElement('i'); c.className = 'cn spill'; c.style.cssText = `--x:${(i - 3) * 19}px;--y:${26 + i % 3 * 13}px;animation-delay:${i * 45}ms`; c.onanimationend = () => c.remove(); b.append(c); } Sfx.play('pay', 5); }, 700);
     $('o-near').textContent = run.target ? (s > run.target ? `Ahead by ${fmt(s - run.target)}` : `Short by ${fmt(run.target - s + 1)}`) : run.lost > Math.max(300, wasBest * .04) ? `Your snapped loop was worth ${fmt(run.lost)}` : !beat && s >= wasBest * .75 && s > 0 ? `So close! ${fmt(wasBest - s + 1)} off a new best` : beat ? (wasBest ? `Old best: ${fmt(wasBest)}` : 'Your first score to beat') : `Best: ${fmt(S.best)}`;
     const extra = R.bonus + R.goal + run.extra, why = 'from ' + [R.bonus && 'daily', R.goal && 'goals', run.extra && 'fish'].filter(Boolean).join(', ').replace(/, ([^,]*)$/, ' and $1'); $('o-coins').innerHTML = `${coin}+${R.coins}${extra ? `<small>+${fmt(extra)} ${why}</small>` : ''}`;
     $('x-l').textContent = `Level ${L1.l}`; $('x-r').textContent = `${fmt(L1.xp)}/${fmt(L1.need)}`; $('x-b').style.width = '0'; requestAnimationFrame(() => requestAnimationFrame(() => { $('x-b').style.width = L1.xp / L1.need * 100 + '%'; }));
@@ -543,13 +551,13 @@
   function closeModal(quiet) { $('modal').hidden = true; buying = ''; for (const i of ['home', 'over']) $(i).inert = false; const f = onX; onX = null; if (!quiet && f) f(); if (mode === 'home') home(); if ($('modal').hidden && back && back.isConnected && back !== document.body) back.focus({ preventScroll: true }); }
   function home() {
     if (mode !== 'home') { if (mode) veil = 1; mode = 'home'; cash = []; sim = new Sim({ seed: (Math.random() * 2 ** 32) >>> 0, tutorial: true }); fx = []; parts = []; texts = []; fly = []; freeze = acc = shake = 0; reveal = null; toasts = []; A.forget(); }
-    show('home'); hint(''); layout(); $('app').style.background = pond().deep;
+    hero = S.catches.length ? S.catches[0].id : 'goldfish'; show('home'); hint(''); layout(); $('app').style.background = pond().deep;
     const lv = level(S.xp); $('b-level').innerHTML = `<u>${icon('star')}<b>${lv.l}</b></u>Level ${lv.l}<i><b style="width:${lv.xp / lv.need * 100}%"></b></i>`; $('b-coins').textContent = S.coins > 99999 ? fmt(Math.floor(S.coins / 1000)) + 'k' : fmt(S.coins); $('best').textContent = S.best ? `Best ${fmt(S.best)}` : 'One thumb. 75 seconds';
     const d = dailyDone(), wd = week(today());
     const tw = TWISTS[twistOf(today())]; $('d-t').textContent = d ? `Daily: ${fmt(S.daily.score)}` : `Daily: ${tw.name}`; $('d-s').textContent = d ? `Tap to share. Tomorrow: ${TWISTS[twistOf(new Date(Date.now() + 864e5).toISOString().slice(0, 10))].name}` : `${tw.note}. One try`; $('b-daily').classList.toggle('done', d);
     const gs = goals(), gd = gs.filter(q => q.got >= q.need).length; $('b-goals').innerHTML = icon('goal') + (gd === 3 ? 'Goals done' : `Goals ${gd}/3`);
     $('moons').innerHTML = Array.from({ length: 7 }, (_, i) => `<i class="${S.week.mask >> i & 1 ? 'on' : ''}${i === wd ? ' now' : ''}"></i>`).join('');
-    const n = Object.keys(S.feats).length - S.seen + Math.max(0, Object.keys(S.dex).length - S.dexSeen); $('n-album').textContent = n > 0 ? n : '';
+    const n = Object.keys(S.feats).length - S.seen + Math.max(0, Object.keys(S.dex).length - S.dexSeen); $('n-album').textContent = n > 0 ? n : ''; room();
   }
   let live = [];
   function paint(c) {

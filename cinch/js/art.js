@@ -141,7 +141,7 @@
         for (let i = 2; i < 8; i++) for (let h = 0; h < 2; h++) for (let o = -2; o <= 2; o++) { const m = p[i], d = n[i], v = (o + h * .5) * 3 * s, x = m.x - d.y * v + d.x * h * 2.9 * s, y = m.y + d.x * v + d.y * h * 2.9 * s, b = Math.atan2(d.y, d.x); g.moveTo(x + Math.cos(b + 1.25) * 1.7 * s, y + Math.sin(b + 1.25) * 1.7 * s); g.arc(x, y, 1.7 * s, b + 1.25, b + 5.03); }
         g.stroke();
       }
-      g.strokeStyle = 'rgba(40,10,90,.2)'; g.lineWidth = 7 * s; along(5.2 * s, 6.2 * s);
+      g.strokeStyle = 'rgba(40,10,90,.17)'; g.lineWidth = 9 * s; along(5.4 * s, 6.4 * s); g.lineWidth = 5 * s; along(5.6 * s, 6.6 * s); g.strokeStyle = 'rgba(190,240,255,.5)'; g.lineWidth = 1.1 * s; along(3.9 * s, 4.7 * s);
       g.strokeStyle = 'rgba(255,255,255,.24)'; g.lineWidth = 4.6 * s; along(-1.7 * s, -2.2 * s); g.strokeStyle = 'rgba(255,255,255,.78)'; g.lineWidth = 1.5 * s; g.beginPath(); g.moveTo(p[1].x - 2 * s, p[1].y - 2.4 * s); for (let i = 2; i < 6; i++) g.lineTo(p[i].x - 2 * s, p[i].y - 2.4 * s); g.stroke();
       { const m = p[1], d = n[1]; g.strokeStyle = 'rgba(70,10,50,.26)'; g.lineWidth = .8 * s; g.beginPath(); for (const o of [1, -1]) { g.moveTo(m.x - d.x * 3.6 * s - d.y * 6.6 * o * s, m.y - d.y * 3.6 * s + d.x * 6.6 * o * s); g.quadraticCurveTo(m.x - d.x * 5.6 * s - d.y * 4 * o * s, m.y - d.y * 5.6 * s + d.x * 4 * o * s, m.x - d.x * 4 * s - d.y * 1.6 * o * s, m.y - d.y * 4 * s + d.x * 1.6 * o * s); } g.stroke(); } // gill plates
     }
@@ -151,11 +151,11 @@
     g.strokeStyle = k.fin || k.p; g.lineWidth = .75 * s; g.beginPath(); for (const o of [1, -1]) { const x = p[0].x + d.x * 3 * s - d.y * 2.2 * o * s, y = p[0].y + d.y * 3 * s + d.x * 2.2 * o * s; g.moveTo(x, y); g.quadraticCurveTo(x + d.x * 2 * s - d.y * 1.6 * o * s, y + d.y * 2 * s + d.x * 1.6 * o * s, x + d.x * .4 * s - d.y * 3 * o * s, y + d.y * .4 * s + d.x * 3 * o * s); } g.stroke();
     if (k.barbel > 1 || k.sword || k.horns || k.crest || k.jaw) over(g, p, n, s, k, wag);
     const ew = Math.max(3.4, (B[1] - 1.8)) * .98;
-    for (const o of [1, -1]) { const x = h.x + ax - d.y * ew * o * s, y = h.y + ay + d.x * ew * o * s; g.fillStyle = line; ell(g, x, y, 2.9 * s, 2.9 * s); g.fillStyle = k.eye || '#fff'; ell(g, x, y, 2.3 * s, 2.3 * s); g.fillStyle = INK; ell(g, x + d.x * .5 * s, y + d.y * .5 * s, 1.5 * s, 1.5 * s); g.fillStyle = '#fff'; ell(g, x - .45 * s, y - .6 * s, .65 * s, .65 * s); }
+    for (const o of [1, -1]) { const x = h.x + ax - d.y * ew * o * s, y = h.y + ay + d.x * ew * o * s; g.fillStyle = line; ell(g, x, y, 3.3 * s, 3.3 * s); g.fillStyle = k.eye || '#fff'; ell(g, x, y, 2.65 * s, 2.65 * s); g.fillStyle = INK; ell(g, x + d.x * .5 * s, y + d.y * .5 * s, 1.7 * s, 1.7 * s); g.fillStyle = '#fff'; ell(g, x - .45 * s, y - .6 * s, .65 * s, .65 * s); }
     if (k.crown) { const c = p[2]; g.save(); g.translate(c.x, c.y); g.rotate(Math.atan2(n[2].y, n[2].x)); g.fillStyle = '#ffd84d'; g.strokeStyle = INK; g.lineWidth = 1 * s; g.beginPath(); g.moveTo(-3 * s, -5 * s); g.lineTo(5 * s, -5.5 * s); g.lineTo(1.4 * s, -2.6 * s); g.lineTo(6.5 * s, 0); g.lineTo(1.4 * s, 2.6 * s); g.lineTo(5 * s, 5.5 * s); g.lineTo(-3 * s, 5 * s); g.closePath(); g.fill(); g.stroke(); g.restore(); }
     g.restore();
   }
-  function shade(g, p, s, w, dx, dy) { g.save(); g.translate(dx, dy); g.fillStyle = 'rgba(6,40,110,.22)'; const n = normals(p); hull(g, p, n, w, s, 1); g.fill(); tail(g, p, n, s, 15, .5, 0); g.fill(); g.restore(); }
+  function shade(g, p, s, w, dx, dy) { g.save(); g.translate(dx, dy); g.fillStyle = 'rgba(6,34,104,.3)'; const n = normals(p); hull(g, p, n, w, s, 1); g.fill(); tail(g, p, n, s, 15, .5, 0); g.fill(); g.restore(); }
   const mix = (a, b, q) => '#' + [1, 3, 5].map(i => Math.round(parseInt(a.substr(i, 2), 16) * (1 - q) + parseInt(b.substr(i, 2), 16) * q).toString(16).padStart(2, '0')).join('');
   /* ---- soft light, bubbles and reef: each is painted once, then stamped ---- */
   const stamps = new Map();

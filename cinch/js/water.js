@@ -25,7 +25,7 @@ void main(){
   c=mix(c,mix(cM,vec3(1.),.30)*mix(vec3(1.),cB,.45),shal*(.62+.2*ns(q*.05)));  // sunlit sand glowing through the shallows
   c=mix(c,mix(cM,cL,.18+.3*fract(st.y*9.))*(1.1-.7*st.z),peb*(.22+.26*shal)); // a few smooth pebbles
   float ca=caustic(q/310.,t*.4+20.); ca=smoothstep(.10,.62,ca)*.75+ca*.35; // light drawn as crisp ribbons
-  c+=cL*ca*mix(.44,.15,depth)*N;
+  c+=cL*ca*mix(.25,.12,depth)*N;
   c+=cL*(max(0.,crest)*.62)+min(0.,crest)*.12;
   float sh=ns(vec2(u.x*.012+t*.05,u.y*.045-t*.12)); c+=cL*smoothstep(.74,.95,sh)*.10; // sky sheen
   float ray=ns(vec2((u.x-u.y*.62)*.013+t*.05,t*.07))*.6+ns(vec2((u.x-u.y*.62)*.034-t*.04,5.))*.4; c+=cL*smoothstep(.48,.86,ray)*(1.-u.y*S/R.y)*.24*N; // light shafts from the top left
