@@ -64,7 +64,7 @@
       S.catches = S.catches.concat({ id: q.id, v }).sort((a, b) => b.v - a.v).slice(0, 3);
       if (!star || (q.tier - star.q.tier || !had - !star.had || v - star.v) > 0) star = { q, v, had: !!had };
     }
-    if (fresh) TIERS.forEach((t, i) => { if (!S.sets[i] && SP.every(q => q.tier !== i || S.dex[q.id])) { S.sets[i] = 1; S.coins += SETS[i]; run.extra += SETS[i]; toast(`Every ${t.name} fish found! +${fmt(SETS[i])} coins`); Sfx.play('win'); } });
+    if (fresh) TIERS.forEach((t, i) => { if (!S.sets[i] && SP.every(q => q.tier !== i || S.dex[q.id])) { S.sets[i] = 1; S.coins += SETS[i]; run.extra += SETS[i]; (run.sets = run.sets || []).push(i); toast(`Every ${t.name} fish found! +${fmt(SETS[i])} coins`); Sfx.play('win'); } });
     if (fresh && SP.every(q => S.dex[q.id])) feat('dex');
     if (star) { star.fresh = fresh; if (!run.star || star.v > run.star.v) run.star = star; }
     return star;
@@ -112,8 +112,8 @@
   function layout() {
     const r = $('app').getBoundingClientRect(); vw = r.width; vh = r.height; dpr = Math.min(sharp, window.devicePixelRatio || 1);
     cv.width = Math.round(vw * dpr); cv.height = Math.round(vh * dpr); Water.size(vw, vh, wq);
-    const top = $('hud').hidden ? 100 : $('hud').offsetHeight - 26, av = vh - top - 6;
-    k = Math.min(vw / W, av / H); ox = (vw - W * k) / 2; oy = top + (av - H * k) / 2;
+    const top = $('hud').hidden ? 100 : $('hud').offsetHeight - 51, av = vh - top - 6; // the pond keeps its original size on every screen: checked against the first release
+    k = Math.min(vw / W, av / H, 4 / 3); ox = (vw - W * k) / 2; oy = top + (av - H * k) / 2;
     room();
     if (!$('hud').hidden) till = [(vw - 62 - ox) / k, ($('purse').offsetTop + 13 - oy) / k]; // where won coins fly to
   }
@@ -159,7 +159,7 @@
   function toast(s, now) { // now: advice that is only useful this second goes first, and the message it displaces comes back after it
     if (now && toastT) { clearTimeout(toastT); toastT = 0; const d = $('toast').firstChild; if (d) toasts.unshift(d.textContent); }
     if (toastT || reveal) { if (toasts.length < 3) toasts.push(s); return; } const d = document.createElement('div'); d.textContent = s; $('toast').replaceChildren(d); setTimeout(() => d.remove(), 2400); toastT = setTimeout(() => { toastT = 0; if (toasts.length) toast(toasts.shift()); }, 1300); }
-  const burst = (x, y, n, cs, v, look) => { for (let i = 0; i < n && parts.length < 160; i++) { const a = Math.random() * 6.28, s = (v || 120) * (.3 + Math.random()); parts.push({ x, y, vx: Math.cos(a) * s, vy: Math.sin(a) * s, r: 2 + Math.random() * 5, c: cs[i % cs.length], look, t: 0, d: .4 + Math.random() * .5 }); } };
+  const burst = (x, y, n, cs, v, look) => { if (calm) return; for (let i = 0; i < n && parts.length < 160; i++) { const a = Math.random() * 6.28, s = (v || 120) * (.3 + Math.random()); parts.push({ x, y, vx: Math.cos(a) * s, vy: Math.sin(a) * s, r: 2 + Math.random() * 5, c: cs[i % cs.length], look, t: 0, d: .4 + Math.random() * .5 }); } };
   const payout = (n, x, y) => { const m = Math.min(8, Math.ceil(n / 3)); for (let i = 0; i < m; i++) cash.push({ x: x + (Math.random() - .5) * 50, y: y + (Math.random() - .5) * 40, t: -.4 - i * .06, d: .6, v: n / m }); }; // coins already in the purse, flown there for show
 
   function onEvent(e) {
@@ -286,7 +286,7 @@
   function drawFish(list, alpha) {
     const pets = mode === 'home' ? looks() : [], ink = pond().print;
     const at = list.map((f, i) => {
-      const pet = pets[i], s = pet ? (pet.s || 1) * 1.3 * (1 + .16 * grown(pet.id)) : (f.gold ? 1.3 : f.s) * 1.17;
+      const pet = pets[i], s = pet ? (pet.s || 1) * 1.3 * (1 + .16 * grown(pet.id)) : (f.gold ? 1.3 : f.s) * 1.06;
       const K = pet ? pet.k : A.look(f.sid);
       f.ph = (f.ph == null ? f.id * 1.7 : f.ph) + dtv * (4.5 + f.v * .085);
       const x = f.x + Math.cos(f.a) * f.v * DT * alpha, y = f.y + Math.sin(f.a) * f.v * DT * alpha;
@@ -383,18 +383,18 @@
   }
   /* the title is your own rope, and Play cinches it shut */
   let logo = null;
-  let gap = 0, gapY = 0, hero = null;
-  function room() { if ($('home').hidden) return; const a = document.querySelector('.tag'), b = $('b-play'), t = a.offsetTop + a.offsetHeight; gap = b.offsetTop - t; gapY = t + gap / 2; } // measured when the menu changes, never while drawing
+  let gap = 0, gapY = 0, hero = null, box = null;
+  function room() { if ($('home').hidden) return; const a = document.querySelector('.tag'), b = $('b-play'), t = a.offsetTop + a.offsetHeight; gap = b.offsetTop - t; gapY = t + gap / 2; const l = document.querySelector('.logo'); box = { x: l.offsetLeft, y: l.offsetTop, w: l.offsetWidth }; } // measured when the menu changes, never while drawing
   if (document.fonts) document.fonts.ready.then(() => room());
   function star() { // your best catch, or a goldfish, takes the middle of the menu when there is room
     if (gap < 110 || !hero) return; const k = A.LOOKS[hero], s = Math.min(3, gap / 62, vw * .62 / (A.longOf(1, k) + 21 * (k.tail || 1) + (k.sword ? 21 : 0))), t = calm ? 1.4 : clock, x = vw / 2 + s * 5 + Math.sin(t * .5) * 12, y = gapY + Math.sin(t * .9) * 6, p = A.straight(x, y, -.12 + Math.sin(t * .7) * .06, A.longOf(s, k), t * 5, 4.5 * s);
     g.globalAlpha = .75; A.glow(g, x, y, gap * .62, '#eaffff'); g.globalAlpha = 1; A.shadow(g, p, s, k); A.koi(g, p, s, k, t * 5, pond().print, false);
   }
   function title() {
-    const el = document.querySelector('.logo'); if (!el || !el.offsetWidth) return;
-    if (!logo) { const q = el.querySelector('.a'), n = 74, l = q.getTotalLength(); logo = Array.from({ length: n }, (_, i) => { const o = q.getPointAtLength(l * i / (n - 1)); return { x: o.x, y: o.y }; }); }
-    const z = el.offsetWidth / 340, q = pull > 0 ? 1 - pull / PULL : 0, e = 1 - .86 * q * q * q, up = Math.min(1, clock / .9), n = calm ? logo.length : Math.max(3, Math.ceil(logo.length * (1 - (1 - up) ** 3)));
-    A.rope(g, logo.slice(0, n).map((o, i) => ({ x: el.offsetLeft + (186 + (o.x - 186) * e + (calm ? 0 : Math.sin(clock * 1.3 + i * .3) * 1.3)) * z, y: el.offsetTop + (108 + (o.y - 108) * e + (calm ? 0 : Math.cos(clock * 1.1 + i * .26) * 1.5)) * z })), false, rope(), clock, 13.5 * z);
+    if (!box || !box.w) return;
+    if (!logo) { const q = document.querySelector('.logo .a'), n = 74, l = q.getTotalLength(); logo = Array.from({ length: n }, (_, i) => { const o = q.getPointAtLength(l * i / (n - 1)); return { x: o.x, y: o.y }; }); }
+    const z = box.w / 340, q = pull > 0 ? 1 - pull / PULL : 0, e = 1 - .86 * q * q * q, up = Math.min(1, clock / .9), n = calm ? logo.length : Math.max(3, Math.ceil(logo.length * (1 - (1 - up) ** 3)));
+    A.rope(g, logo.slice(0, n).map((o, i) => ({ x: box.x + (186 + (o.x - 186) * e + (calm ? 0 : Math.sin(clock * 1.3 + i * .3) * 1.3)) * z, y: box.y + (108 + (o.y - 108) * e + (calm ? 0 : Math.cos(clock * 1.1 + i * .26) * 1.5)) * z })), false, rope(), clock, 13.5 * z);
   }
   const PULL = .3;
   function play() {
@@ -410,7 +410,7 @@
   }
 
   /* ---- main loop: fixed 60 Hz simulation, any display rate ---- */
-  let bad = 0, late = 0;
+  let bad = 0, late = 0, turn = 0;
   function frame(now) { // one bad frame must never freeze the game or lose the run
     requestAnimationFrame(frame);
     try { tick(now); bad = 0; } catch (e) {
@@ -429,6 +429,7 @@
     // softer water before slower play
     dtv = freeze > 0 ? 0 : dt; clock += dt; veil = Math.max(0, veil - dt / .7); if (!calm) A.tick(clock); Water.step(dt); if (live.length && !$('modal').hidden) live.forEach(paint); shake *= Math.pow(.002, dt); flash = Math.max(0, flash - dt / .22); bump = Math.max(0, bump - dt / .16); gasp = Math.max(0, gasp - dt / .26);
     if (pull > 0 && (pull -= dt) <= 0) { pull = 0; start(); }
+    if (reveal) { if (run) run.hold += dt; } else { // a legend holds the whole scene, so the catch still lands afterwards
     for (const f of fx) if (f.cinch && !f.hit && f.t >= .26) { // everything lands on the crunch
       f.hit = true; if (f.close && !calm && (!run.gasp || clock - run.gasp > 12)) { gasp = 1; run.gasp = clock; } // rare enough to stay special
           if (f.n >= 6) shake = Math.min(9, f.n * .7); wave(f.c.x, f.c.y, 1.4); burst(f.c.x, f.c.y, 10 + Math.min(20, f.n * 2), [A.MILK, '#c9f4ff'], 210); burst(f.c.x, f.c.y, 5 + Math.min(9, f.n), [A.SUN, '#fff6b0', '#ff9f0a'], 260, 's'); burst(f.c.x, f.c.y, 6, [A.MILK], 120, 'b');
@@ -437,6 +438,7 @@
     for (let i = fly.length; i--;) if ((fly[i].t += dt) >= fly[i].d) { const b = fly.splice(i, 1)[0]; shown = Math.min(sim.score, shown + b.v); if (mode === 'play') { Sfx.play('pay', b.i); popScore(); } } // every fish pays as it lands
     for (let i = cash.length; i--;) if ((cash[i].t += dt) >= cash[i].d) { cash.splice(i, 1); const el = $('purse'); el.classList.remove('pop'); void el.offsetWidth; el.classList.add('pop'); }
     for (const l of [fx, parts, texts]) { for (const p of l) { p.t += dt; if (p.vx) { p.x += p.vx * dt; p.y += p.vy * dt; const m = Math.pow(.046, dt); p.vx *= m; p.vy *= m; } } for (let i = l.length; i--;) if (l[i].t >= l[i].d) l.splice(i, 1); }
+    }
     if (mode === 'ending') { if (!reveal && (banner -= dt) <= 0) ended(); }
     else if (freeze > 0) freeze -= dt;
     else {
@@ -449,6 +451,7 @@
     if (reveal && (reveal.t += dt) >= reveal.d) reveal = null;
     if (!reveal && !toastT && toasts.length) toast(toasts.shift());
     if (mode === 'play') hud();
+    if (mode === 'home' && !$('modal').hidden && turn++ % 2) return; // a covered pond needs only half the frames
     draw(freeze > 0 ? 0 : acc / DT);
   }
 
@@ -505,6 +508,7 @@
     R.grew.forEach(id => nw.push(`<button data-go="album">${FEATS.find(f => f.id === id).n} has grown<span>Album</span></button>`));
     if (R.prize) nw.unshift('<button data-go="goals">Five dailies this week: +200 coins<span>Week</span></button>');
     const nx = A.ROPES.find(q => !has(q)); if (nx && !nw.length && s && (S.coins < nx.price || R.c0 < nx.price)) nw.push(`<button data-go="shop" class="soft">${nx.name} rope: ${S.coins >= nx.price ? 'ready to buy' : fmt(nx.price - S.coins) + ' coins to go'}<span>Shop</span></button>`);
+    for (const i of run.sets || []) nw.unshift(`<button data-go="album">Every ${TIERS[i].name} fish found: +${fmt(SETS[i])} coins<span>Album</span></button>`);
     $('o-new').innerHTML = nw.slice(0, 2).join(''); $('o-goals').innerHTML = run.lesson ? '' : goalRows(); // one thing at a time after the lesson
     if (run.found.length) nw.unshift(`<button data-go="album">${run.found.length > 1 ? run.found.length + ' new fish found' : 'New fish: ' + SP[run.found[0]].name}<span>${Object.keys(S.dex).length}/${SP.length}</span></button>`), $('o-new').innerHTML = nw.slice(0, 2).join('');
     if (run.dared) nw.unshift(`<button data-go="shop">Dare done: ${run.dared.text}<span>+${run.dared.pay}</span></button>`), $('o-new').innerHTML = nw.slice(0, 2).join('');
