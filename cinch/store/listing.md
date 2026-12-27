@@ -1,13 +1,13 @@
 # Store listing (draft)
-**Name (30 max):** Cinch: Loop the Koi
+**Name (30 max):** Cinch: Loop the Fish
 **Subtitle, Apple (30 max):** Hold your nerve. Let go.
-**Short description, Google (80 max):** Draw a loop around the koi, lure in more, and let go before the pike bites.
-**Keywords, Apple (100 max):** koi,fish,loop,lasso,rope,pond,arcade,one thumb,daily,reflex,relaxing,offline,score,catch,pike
+**Short description, Google (80 max):** Draw a loop around the fish, lure in more, and let go before the pike bites.
+**Keywords, Apple (100 max):** fish,koi,loop,lasso,rope,pond,arcade,one thumb,daily,reflex,relaxing,offline,score,catch,pike
 
 **Description**
 Draw a loop. Hold your nerve. Let go.
 
-Circle the koi with your rope and keep holding: more fish swim in, and every extra fish is worth more than the last. But the pike have seen your rope. Let go in time and the catch is yours. Wait too long and it snaps.
+Circle the fish with your rope and keep holding: more fish swim in, and every extra fish is worth more than the last. But the pike have seen your rope. Let go in time and the catch is yours. Wait too long and it snaps.
 
 - One thumb, about 75 seconds a run
 - Five living ponds, from morning light to a woodblock print

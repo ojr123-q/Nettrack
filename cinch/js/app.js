@@ -170,7 +170,7 @@
       case 'empty': Sfx.play('empty'); fx.push({ t: 0, d: .3, p: e.p, sink: true, closed: true }); texts.push({ s: 'Empty', c: A.MILK, x: e.c.x, y: e.c.y, z: 26, t: 0, d: .8 }); if (run.teach) hint('No fish in there. Try a bigger loop'); break;
       case 'bank': {
         Sfx.play('bank', e.n); buzz([12, 248, 30]); run.hold = clock + .62; const purse = S.coins;
-        fx.push({ t: 0, d: .44, cinch: true, n: e.n, pts: e.pts, close: e.close, p: e.p, c: e.c, pike: e.pike, fish: e.fish.map(f => ({ ...f })) });
+        fx.push({ t: 0, d: .44, cinch: true, n: e.n, pts: e.pts, close: e.close, p: e.p, c: e.c, pike: e.pike, fish: e.fish.map(f => ({ ...f, ...(f.lay ? { x: f.lay.x, y: f.lay.y, a: f.ra, s: f.s * f.lay.z } : {}) })) });
         const x = clamp(e.c.x, 90, W - 90), y = clamp(e.c.y, 90, H - 60);
         texts.push({ s: '+' + fmt(e.pts), c: A.SUN, x, y: y - 54, z: clamp(26 + e.n * 2, 28, 52), t: -.32, d: 1.15 }); if (!e.fish.length) popScore();
         const tag = e.pike ? 'Pike caught! +3' : e.close ? `Cinched it! x${sim.T.closeMul}` : e.same ? 'All one colour! x2' : e.n >= 12 ? 'Colossal!' : e.n >= 8 ? 'Big haul!' : e.sec ? '+3 seconds' : '';
@@ -195,7 +195,7 @@
         fx.push({ t: 0, d: .7, p: e.p, snap: true, cut: e.cut, x: e.x, y: e.y }); burst(e.x, e.y, 18, [rope().a, A.CORAL], 210);
         texts.push({ s: e.why === 'inside' ? 'Pike in the loop!' : e.why === 'shock' ? 'Zapped!' : 'Snapped!', c: A.CORAL, x: clamp(e.x, 130, W - 130), y: clamp(e.y, 80, H - 60), z: 32, t: 0, d: 1.2 }); if (e.why === 'shock') toast('Let go before the eel sparks'); else if (S.runs < 3) toast(e.why === 'inside' ? 'Draw your loop clear of the pike' : e.closed ? 'Let go sooner, before it hits the rope' : 'Pike bite the rope while you draw too'); break;
       case 'pike': toast(sim.pikes[sim.pikes.length - 1].kind.id === 'darter' ? 'A darter! Watch for its charge' : sim.pikes[sim.pikes.length - 1].kind.id === 'lurker' ? 'A lurker. Slow, but sneaky' : S.runs < 3 ? 'Pike! Let go before it hits your rope' : 'Pike in the pond!'); break;
-      case 'trait': { const id = SP[e.sid].id; if (run.told[id] || (S.dex[id] || [0])[0] > 4) break; run.told[id] = 1; toast(HABIT[id][0], true); break; }
+      case 'trait': { const id = SP[e.sid].id; if (!HABIT[id] || run.told[id] || (S.dex[id] || [0])[0] > 4) break; run.told[id] = 1; toast(HABIT[id][0], true); break; }
       case 'eaten': Sfx.play('empty'); wave(e.x, e.y, .6); burst(e.x, e.y, 9, [A.CORAL, A.MILK], 90); texts.push({ s: 'Chomp!', c: '#ff9c85', x: clamp(e.x, 60, W - 60), y: e.y, z: 20, t: 0, d: .8 }); break;
       case 'leap': Sfx.play('join', 6); wave(e.x, e.y, .8); wave(e.tx, e.ty, .9); burst(e.tx, e.ty, 9, [A.MILK], 110, 'b'); texts.push({ s: 'It leapt out!', c: A.MILK, x: clamp(e.tx, 90, W - 90), y: clamp(e.ty - 20, 60, H - 40), z: 20, t: 0, d: 1 }); break;
       case 'spark': if (!sim.loop) break; Sfx.play('charge'); buzz([20, 40, 20]); texts.push({ s: 'Let go!', c: A.SUN, x: clamp(sim.loop.c.x, 90, W - 90), y: sim.loop.c.y, z: 30, t: 0, d: .9 }); break;
@@ -253,14 +253,15 @@
   const AIR = Array.from({ length: 12 }, (_, i) => ({ a: (i * 137) % 390, b: (i * 211) % 700, s: .7 + (i % 4) * .22, v: 9 + (i % 5) * 4 }));
   let dtv = 0;
   function habit(f) { // a ring that runs down for the fish on a timer
-    if (f.trait === 'calls') { if (!calm) { const q = clock * .8 % 1; g.save(); g.strokeStyle = A.PINK; g.globalAlpha = .8 * (1 - q); g.lineWidth = 3; g.beginPath(); g.arc(f.x, f.y, 14 + q * 120, 0, 6.29); g.stroke(); g.restore(); } return; }
+    const at = spot(f), R = 36 * (at.z || 1);
+    if (f.trait === 'calls') { if (!calm) { const q = clock * .8 % 1; g.save(); g.strokeStyle = A.PINK; g.globalAlpha = .8 * (1 - q); g.lineWidth = 3; g.beginPath(); g.arc(at.x, at.y, 14 + q * 120, 0, 6.29); g.stroke(); g.restore(); } return; }
     const left = f.trait === 'shocks' ? 1 - f.in / Cinch.FUSE : f.trait === 'leaps' ? 1 - f.in / 2.8 : f.trait === 'eats' ? 1 - f.in % 2.2 / 2.2 : 0; if (left <= 0) return;
-    g.save(); g.lineCap = 'round'; g.lineWidth = 5.5; g.strokeStyle = A.INK; g.globalAlpha = .75; g.beginPath(); g.arc(f.x, f.y, 36, 0, 6.29); g.stroke(); g.globalAlpha = 1; g.lineWidth = 3.4; g.strokeStyle = left < .32 ? A.CORAL : f.trait === 'shocks' ? A.SUN : A.MILK; g.beginPath(); g.arc(f.x, f.y, 36, -1.571, -1.571 + 6.283 * left); g.stroke(); g.restore();
+    g.save(); g.lineCap = 'round'; g.lineWidth = 5.5; g.strokeStyle = A.INK; g.globalAlpha = .75; g.beginPath(); g.arc(at.x, at.y, R, 0, 6.29); g.stroke(); g.globalAlpha = 1; g.lineWidth = 3.4; g.strokeStyle = left < .32 ? A.CORAL : f.trait === 'shocks' ? A.SUN : A.MILK; g.beginPath(); g.arc(at.x, at.y, R, -1.571, -1.571 + 6.283 * left); g.stroke(); g.restore();
   }
   function halo(f, tier) { // rarity shows before the catch: the rarer the fish, the more strands turn round it
-    const big = tier > 3, n = [0, 0, 5, 8, 11, 14][tier], z = f.s * (big ? 38 : 31), ck = calm ? 1 : clock, on = big && f.life != null ? Math.ceil(clamp(f.life / 20, 0, 1) * n) : n; g.save(); g.fillStyle = A.RARITY[tier];
-    g.globalAlpha = on < n && f.life < 5 && !calm ? .6 + .4 * Math.sin(clock * 14) : .95; g.beginPath(); for (let i = 0; i < on; i++) { const a = i * 6.2832 / n + ck * (big ? .5 : .25); A.lens(g, f.x + Math.cos(a) * z, f.y + Math.sin(a) * z, z * 3.4 / n + 4, big ? 5 : 3.4, a + 1.571 + .35); } g.fill(); // a visitor's strands go out one by one: that is how long it will stay
-    if (tier === 5) { const q = ck * .5 % 1; g.globalAlpha = .8 * (1 - q); g.strokeStyle = A.MILK; g.lineWidth = 3; g.beginPath(); g.arc(f.x, f.y, z * (.9 + q), 0, 6.29); g.stroke(); } g.restore();
+    const at = spot(f), big = tier > 3, n = [0, 0, 5, 8, 11, 14][tier], z = f.s * (big ? 38 : 31) * (at.z || 1), ck = calm ? 1 : clock, on = big && f.life != null ? Math.ceil(clamp(f.life / 20, 0, 1) * n) : n; g.save(); g.fillStyle = A.RARITY[tier];
+    g.globalAlpha = on < n && f.life < 5 && !calm ? .6 + .4 * Math.sin(clock * 14) : .95; g.beginPath(); for (let i = 0; i < on; i++) { const a = i * 6.2832 / n + ck * (big ? .5 : .25); A.lens(g, at.x + Math.cos(a) * z, at.y + Math.sin(a) * z, z * 3.4 / n + 4, big ? 5 : 3.4, a + 1.571 + .35); } g.fill(); // a visitor's strands go out one by one: that is how long it will stay
+    if (tier === 5) { const q = ck * .5 % 1; g.globalAlpha = .8 * (1 - q); g.strokeStyle = A.MILK; g.lineWidth = 3; g.beginPath(); g.arc(at.x, at.y, z * (.9 + q), 0, 6.29); g.stroke(); } g.restore();
   }
   /* a legend gets its own moment. The pond stands still, so it never costs the player time */
   const wide = () => ox / k;
@@ -278,20 +279,49 @@
     if (!calm && on > 0 && t - k0 < .2) { g.globalAlpha = (1 - (t - k0) / .2) * .5; g.fillStyle = A.MILK; g.fillRect(-900, -900, W + 1800, H + 1800); }
     g.restore();
   }
+  /* the catch, tidied for the eye only: held fish circle one way, spread out, and shrink a little when it is crowded. The rules never read any of this */
+  const spot = f => f.lay || f, SPOTS = [[.29, .6], [0, .82], [-.3, .62]];
+  function school(list, alpha) {
+    const L = sim.loop, on = []; let room = 0;
+    for (const f of list) {
+      const x = f.x + Math.cos(f.a) * f.v * DT * alpha, y = f.y + Math.sin(f.a) * f.v * DT * alpha, o = f.lay;
+      if (L && f.on) { const q = f.lay = o || { x, y, z: 1 }, K = A.look(f.sid), n = A.longOf((f.gold ? 1.3 : f.s) * 1.06, K); q.n = n; q.h = A.girth(K) * n; q.fx = x; q.fy = y; room += n * q.h * 1.25; on.push(f); }
+      else if (o) { if (Math.hypot(x - o.fx, y - o.fy) > 50) { f.lay = null; continue; } const e = Math.exp(-9 * dtv); o.x = x + (o.x - o.fx) * e; o.y = y + (o.y - o.fy) * e; o.z = 1 + (o.z - 1) * e; o.fx = x; o.fy = y; if (o.z > .99 && Math.hypot(o.x - x, o.y - y) < 1) f.lay = null; } // let go: back to where it really is
+    }
+    if (!on.length || !dtv) return;
+    const fit = clamp(Math.sqrt(3.14 * L.r * L.r * .8 / room), .5, 1), ease = 1 - Math.exp(-7 * dtv), push = 1 - Math.exp(-16 * dtv), P = L.p, c = L.c, discs = [];
+    for (const f of on) {
+      const o = f.lay, dx = o.x - c.x, dy = o.y - c.y, d = Math.hypot(dx, dy) || 1, w = f.trait || SP[f.sid].tier > 2 ? Math.max(fit, .8) : fit; o.z += (w - o.z) * ease; o.mx = o.my = 0;
+      if (!calm) { const v = 20 * Math.min(1, d / 24) * dtv; o.x -= dy / d * v; o.y += dx / d * v; }
+      const a = f.ra == null ? f.a : f.ra, to = d > 9 ? Math.atan2(dx, -dy) : a; f.ra = a + Math.atan2(Math.sin(to - a), Math.cos(to - a)) * ease;
+    }
+    for (let turn = 0; turn < 3; turn++) {
+      discs.length = 0; for (const f of on) { const o = f.lay, ca = Math.cos(f.ra), sa = Math.sin(f.ra); for (const [u, m] of SPOTS) discs.push([o.x + ca * u * o.n * o.z, o.y + sa * u * o.n * o.z, Math.max(o.h * m, o.n * .1) * o.z, o]); o.mx = o.my = 0; }
+      for (let i = 0; i < discs.length; i++) for (let j = i - i % 3 + 3; j < discs.length; j++) { const p = discs[i], q = discs[j], x = q[0] - p[0], y = q[1] - p[1], z = p[2] + q[2], e = x * x + y * y; if (e >= z * z) continue; const d = Math.sqrt(e) || .01, m = (z - d) / d * .3, u = d < .1 ? .3 : x * m, v = d < .1 ? (i % 2 ? .3 : -.3) : y * m; p[3].mx -= u; p[3].my -= v; q[3].mx += u; q[3].my += v; }
+      for (const p of discs) { // and every one stays inside the rope
+        let best = 1e9, bx = 0, by = 0, inn = false; for (let i = 0, j = P.length - 1; i < P.length; j = i++) { const a = P[j], b = P[i], ex = b.x - a.x, ey = b.y - a.y, t = clamp(((p[0] - a.x) * ex + (p[1] - a.y) * ey) / (ex * ex + ey * ey || 1), 0, 1), x = a.x + ex * t, y = a.y + ey * t, d = (p[0] - x) ** 2 + (p[1] - y) ** 2; if (d < best) { best = d; bx = x; by = y; } if (a.y > p[1] !== b.y > p[1] && p[0] < a.x + (p[1] - a.y) * ex / ey) inn = !inn; }
+        const d = Math.sqrt(best) || .01, want = Math.min(p[2] + 7, L.r * .6), go = inn ? want - d : want + d; if (go > 0) { const m = go / d * (inn ? .6 : -.6); p[3].mx += (p[0] - bx) * m; p[3].my += (p[1] - by) * m; }
+      }
+      for (const f of on) { const o = f.lay, m = Math.hypot(o.mx, o.my), z = m > 14 ? 14 / m : 1; o.x += o.mx * z * push; o.y += o.my * z * push; }
+    }
+  }
+  const label = () => { const L = sim.loop; let a = 1e9, b = -1e9; for (const o of L.p) { a = Math.min(a, o.y); b = Math.max(b, o.y); } return { a, b, x: clamp(L.c.x, 80, W - 80), y: a > 78 ? a - 52 : b < H - 80 ? b + 44 : L.c.y }; }; // the count sits beside the loop, never over the catch
   function drawFish(list, alpha) {
     const pets = mode === 'home' ? looks() : [], ink = pond().print;
     let up = 0, dn = 1; if (mode === 'home') { list = list.slice(0, 5); const a = (gapY - gap / 2 + 30 - oy) / k, b = (big ? big.y - big.h - 26 - oy : 500) / k; up = a; dn = Math.max(.12, (b - a) / H); } // on the menu they keep to the open water above Play
+    if (mode !== 'home') school(list, alpha);
     const at = list.map((f, i) => {
-      const pet = pets[i], s = pet ? (pet.s || 1) * 1.3 * (1 + .16 * grown(pet.id)) : (f.gold ? 1.3 : f.s) * 1.06;
+      const o = f.lay, pet = pets[i], s = pet ? (pet.s || 1) * 1.3 * (1 + .16 * grown(pet.id)) : (f.gold ? 1.3 : f.s) * 1.06 * (o ? o.z : 1);
       const K = pet ? pet.k : A.look(f.sid);
       f.ph = (f.ph == null ? f.id * 1.7 : f.ph) + dtv * (4.5 + f.v * .085);
-      const x = f.x + Math.cos(f.a) * f.v * DT * alpha, y = up + dn * (f.y + Math.sin(f.a) * f.v * DT * alpha), fa = dn === 1 ? f.a : Math.atan2(Math.sin(f.a) * dn, Math.cos(f.a));
-      if (f.ra == null) f.ra = fa; f.ra += Math.atan2(Math.sin(fa - f.ra), Math.cos(fa - f.ra)) * (1 - Math.exp(-10 * dtv)); // steady heads against a tight rope
+      const x = o ? o.x + Math.cos(f.ra) * o.n * o.z * .14 : f.x + Math.cos(f.a) * f.v * DT * alpha, y = o ? o.y + Math.sin(f.ra) * o.n * o.z * .14 : up + dn * (f.y + Math.sin(f.a) * f.v * DT * alpha), fa = dn === 1 ? f.a : Math.atan2(Math.sin(f.a) * dn, Math.cos(f.a));
+      if (f.ra == null) f.ra = fa; if (!o || !f.on) f.ra += Math.atan2(Math.sin(fa - f.ra), Math.cos(fa - f.ra)) * (1 - Math.exp(-10 * dtv)); // steady heads against a tight rope
       return { f, s, k: K, p: A.chain(f.id, x, y, f.ra, A.longOf(s, K), f.ph, (3.4 + f.v * .035) * s) };
     });
     const pale = pond().pale; for (const q of at) { q.p.rim = q.f.on ? pale : ''; if (!q.f.on) A.shadow(g, q.p, q.s, q.k); }
     at.sort((a, b) => !!a.f.on - !!b.f.on || (a.f.on && a.f.trait ? 1 : 0) - (b.f.on && b.f.trait ? 1 : 0) || (a.f.on ? b.s - a.s : 0)); // in the loop small fish lie on top, and anything on a timer lies over them all
-    for (const q of at) { const tier = mode === 'home' ? 0 : SP[q.f.sid].tier; if (tier > 1 && !q.f.gold) halo(q.f, tier); if (q.f.gold) { g.fillStyle = '#ffd35c'; g.beginPath(); for (let i = 0; i < 7; i++) { const a = i * .8976 + (calm ? 0 : clock * .8); A.lens(g, q.f.x + Math.cos(a) * 41, q.f.y + Math.sin(a) * 41, 17, 4.6, a + 1.9); } g.fill(); } A.koi(g, q.p, q.s, q.k, q.f.ph, ink); }
+    const lb = sim.loop && sim.loop.n && mode !== 'home' ? label() : null; // a loose fish passing under the count fades, so the number and the fish never fight
+    for (const q of at) { g.globalAlpha = lb && !q.f.on && Math.abs(q.f.x - lb.x) < 82 && q.f.y > lb.y - 46 && q.f.y < lb.y + 56 ? .32 : 1; const tier = mode === 'home' ? 0 : SP[q.f.sid].tier; const c = spot(q.f); if (tier > 1 && !q.f.gold) halo(q.f, tier); if (q.f.gold) { g.fillStyle = '#ffd35c'; g.beginPath(); for (let i = 0; i < 7; i++) { const a = i * .8976 + (calm ? 0 : clock * .8); A.lens(g, c.x + Math.cos(a) * 41 * (c.z || 1), c.y + Math.sin(a) * 41 * (c.z || 1), 17 * (c.z || 1), 4.6, a + 1.9); } g.fill(); } A.koi(g, q.p, q.s, q.k, q.f.ph, ink); } g.globalAlpha = 1;
   }
   function text(s, x, y, z, c, a) { // flat letters with one dark edge
     z *= .84; g.save(); g.globalAlpha = a; g.font = `${z}px Chango, sans-serif`; g.textAlign = 'center'; g.textBaseline = 'middle'; g.lineJoin = 'round';
@@ -356,9 +386,8 @@
     for (const b of fly) { if (b.t < 0) continue; const q = b.t / b.d, e = q * q * (3 - 2 * q), x = b.x + (W / 2 - b.x) * e + Math.sin(q * 3.1) * b.o, y = b.y + (-oy / k + 30 - b.y) * e; A.fish(g, x, y, -1.57 + Math.sin(q * 9) * .4, .95 - q * .4, A.look(b.k), clock * 26); }
     for (const p of parts) { g.globalAlpha = 1 - p.t / p.d; if (p.look === 'b') { A.bubble(g, p.x, p.y, p.r + 1.5); continue; } if (p.look === 's') { A.star(g, p.x, p.y, p.r * 2.1, p.c); continue; } g.fillStyle = p.c; g.beginPath(); g.arc(p.x, p.y, p.r, 0, 6.29); g.fill(); } g.globalAlpha = 1;
     for (const b of cash) { if (b.t < 0) continue; const q = b.t / b.d, e = q * q * (3 - 2 * q), sq = Math.abs(Math.cos(b.t * 11 + b.x)) * .75 + .25, x = b.x + (till[0] - b.x) * e, y = b.y + (till[1] - b.y) * e - Math.sin(q * 3.14) * 34; A.coin(g, x, y, 11, sq); }
-    if (L && L.n) { // the count sits beside the loop, never over the catch
-      let a = 1e9, b = -1e9; for (const o of L.p) { a = Math.min(a, o.y); b = Math.max(b, o.y); }
-      const y = a > 78 ? a - 52 : b < H - 80 ? b + 44 : L.c.y, x = clamp(L.c.x, 80, W - 80), z = (40 + Math.min(16, L.n * 1.5)) * (1 + bump * .28);
+    if (L && L.n) {
+      const { a, b, x, y } = label(), z = (40 + Math.min(16, L.n * 1.5)) * (1 + bump * .28);
       text(String(L.n), x, y, z, heat > .5 ? '#ff9c85' : A.MILK, 1); text('+' + fmt(V.pts), x, y + 32, 21, A.SUN, 1);
       if (V.close || V.same) text(V.close ? `Nerve x${sim.T.closeMul}` : 'One colour x2', clamp(L.c.x, 110, W - 110), a > 78 && b < H - 30 ? b + 24 : L.c.y, 25 + Math.sin(clock * 18) * 2, V.close ? '#ff9c85' : A.MILK, 1);
     }
@@ -509,7 +538,7 @@
     $('o-near').textContent = run.target ? (s > run.target ? `Ahead by ${fmt(s - run.target)}` : `Short by ${fmt(run.target - s + 1)}`) : run.lost > Math.max(300, wasBest * .04) ? `Your snapped loop was worth ${fmt(run.lost)}` : !beat && s >= wasBest * .75 && s > 0 ? `So close! ${fmt(wasBest - s + 1)} off a new best` : beat ? (wasBest ? `Old best: ${fmt(wasBest)}` : 'Your first score to beat') : `Best: ${fmt(S.best)}`;
     const extra = R.bonus + R.goal + run.extra, why = 'from ' + [R.bonus && 'daily', R.goal && 'goals', run.extra && 'fish'].filter(Boolean).join(', ').replace(/, ([^,]*)$/, ' and $1'); $('o-coins').innerHTML = `${coin}+${R.coins}${extra ? `<small>+${fmt(extra)} ${why}</small>` : ''}`;
     $('x-l').textContent = `Level ${L1.l}`; $('x-r').textContent = `${fmt(L1.xp)}/${fmt(L1.need)}`; $('x-b').style.width = '0'; requestAnimationFrame(() => requestAnimationFrame(() => { $('x-b').style.width = L1.xp / L1.need * 100 + '%'; }));
-    if (run.star && !run.daily) $('o-line').innerHTML += `<span class="star" style="--r:${A.RARITY[run.star.q.tier]}">Best catch<b>${run.star.q.name}</b></span>`;
+    if (run.star && !run.daily) $('o-line').innerHTML += `<span class="star" style="--r:${A.RARITY[run.star.q.tier]}"><canvas data-a="sp:${run.star.q.id}" width="300" height="174"></canvas><em>Best catch</em><b>${run.star.q.name}</b></span>`; $('o-line').querySelectorAll('canvas').forEach(paint);
     const nw = won.map(f => `<button data-go="album">${f.n} joined your pond<span>Album</span></button>`);
     if (ups) { nw.unshift(`<button data-go="records">Level ${L1.l}! +${ups * 50} coins<span>Records</span></button>`); A.PONDS.filter(p => p.level > R.l0 && p.level <= R.l1).forEach(p => nw.unshift(`<button data-go="shop">New pond: ${p.name}<span>Shop</span></button>`)); }
     R.grew.forEach(id => nw.push(`<button data-go="album">${FEATS.find(f => f.id === id).n} has grown<span>Album</span></button>`));
@@ -590,8 +619,8 @@
     const n = S.dexSeen, tabs = `<div class="tabs" role="tablist"><button role="tab" data-tab="fish" aria-selected="${tab === 'fish'}">Fish ${n}/${SP.length}</button><button role="tab" data-tab="friends" aria-selected="${tab !== 'fish'}">Pond friends ${S.seen}/${FEATS.length}</button></div>`;
     if (tab === 'friends') modal('Album', tabs + `<p>Each feat brings a new fish to your pond. Some grow as you keep playing.</p><div class="grid">${FEATS.map(f => `<div class="cell ${S.feats[f.id] ? '' : 'no'}"><canvas data-a="fish:${f.id}"></canvas>${S.feats[f.id] ? f.n : '???'}<span>${!S.feats[f.id] || !GROW[f.id] ? f.d : grown(f.id) > 1 ? 'Fully grown' : `${fmt(S.life[GROW[f.id][0]])}/${fmt(GROW[f.id][1 + grown(f.id)])} to grow`}</span></div>`).join('')}</div>`);
     else modal('Album', tabs + `<div class="dexbar"><i><b style="width:${n / SP.length * 100}%"></b></i><span>${n === SP.length ? 'Collection complete!' : `${SP.length - n} still to find`}</span></div>`
-      + (S.catches.length ? `<h3>Best catches</h3><ol class="top5">${S.catches.map(q => { const f = SP.find(x => x.id === q.id); return `<li><b><u style="--r:${A.RARITY[f.tier]}"></u>${f.name}</b><span>+${fmt(q.v)}</span></li>`; }).join('')}</ol>` : '')
-      + TIERS.map((t, i) => { const l = SP.filter(f => f.tier === i), got = l.filter(f => S.dex[f.id]).length; return `<h3 class="tier" style="--r:${A.RARITY[i]}"><u></u>${t.name}<span>${got}/${l.length}. ${S.sets[i] ? 'Set bonus won' : `Find all for ${fmt(SETS[i])} coins`}</span></h3><div class="grid ${i > 4 ? 'w' : ''}">${l.map(f => { const d = S.dex[f.id]; return `<div class="cell sp ${['', '', '', '', 'top', 'myth'][i]} ${d ? '' : 'un'}" style="--r:${A.RARITY[i]}"><canvas data-a="sp:${f.id}" ${d ? '' : 'data-dark="1"'}></canvas>${d ? '' : icon('lock').replace('"i"', '"i lk"')}${d ? f.name : '???'}<span>${d ? `${fmt(f.val)} points<br>Caught ${fmt(d[0])}<br>Best +${fmt(d[1])}${HABIT[f.id] ? `<i>${HABIT[f.id][1]}</i>` : ''}` : `${fmt(f.val)} points`}</span></div>`; }).join('')}</div>`; }).join('')
+      + (S.catches.length ? `<h3>Best catches</h3><ol class="top5">${S.catches.map(q => { const f = SP.find(x => x.id === q.id); return `<li><canvas data-a="sp:${f.id}"></canvas><b>${f.name}</b><span>+${fmt(q.v)}</span></li>`; }).join('')}</ol>` : '')
+      + TIERS.map((t, i) => { const l = SP.filter(f => f.tier === i), got = l.filter(f => S.dex[f.id]).length; return `<h3 class="tier" style="--r:${A.RARITY[i]}"><u></u>${t.name}<span>${got}/${l.length}. ${S.sets[i] ? 'Set bonus won' : `Find all for ${fmt(SETS[i])} coins`}</span></h3><div class="grid ${i > 4 ? 'w' : ''}">${l.map(f => { const d = S.dex[f.id]; return `<div class="cell sp ${['', '', '', '', 'top', 'myth'][i]} ${d ? '' : 'un'}" style="--r:${A.RARITY[i]}"><canvas data-a="sp:${f.id}" ${d ? '' : 'data-dark="1"'}></canvas>${d ? '' : icon('lock').replace('"i"', '"i lk"')}${d ? f.name : '???'}${d ? `<u class="pt">+${fmt(f.val)}</u>` : ''}<span>${d ? `Caught ${fmt(d[0])}<br>Best +${fmt(d[1])}${HABIT[f.id] ? `<i>${HABIT[f.id][1]}</i>` : ''}` : `${fmt(f.val)} points`}</span></div>`; }).join('')}</div>`; }).join('')
       + '<p class="note">Points are added to your loop, then multiplied by your combo. Legendary and mythical fish only visit for a while, ignore the lure, and match any colour. Each pond holds only some species, so try another.</p>');
     cellArt($('m-b'));
   }

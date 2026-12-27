@@ -2,7 +2,7 @@
 
 **Loop the fish. Hold your nerve. Let go.** A one-thumb arcade game for iOS and Android.
 
-Draw a rope around koi. The loop locks, and while you hold it lures more fish in. Each extra fish is worth far more than the last (score = (fish² × 10 + the value of each fish) × combo), but pike are coming to bite the rope. Lift your finger to bank the catch. Your combo only grows if you hold on for at least two more fish. Bigger loops call fish from further away, but give the pike more rope to bite.
+Draw a rope around fish. The loop locks, and while you hold it lures more fish in. Each extra fish is worth far more than the last (score = (fish² × 10 + the value of each fish) × combo), but pike are coming to bite the rope. Lift your finger to bank the catch. Your combo only grows if you hold on for at least two more fish. Bigger loops call fish from further away, but give the pike more rope to bite.
 
 ## Run it
 Open `index.html`, or serve the folder: `npx serve cinch`. The browser version needs no build step, has no runtime dependencies and works offline.

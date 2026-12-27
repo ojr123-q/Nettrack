@@ -131,7 +131,7 @@
     dots(g, y, INK, r * .56, t === 2 ? r * .42 : .5); if (t === 1 || t === 5) for (const k of [1, -1]) { at(y[0], y[1] * k); const x = RX, z = RY; at(y[0] + 1, y[1] * k); const a = Math.atan2(RY - z, RX - x) + (t === 5 ? .75 : 1.571) * -k * (t === 5 ? 1 : 0) + (t === 1 ? Math.PI : 0); g.fillStyle = INK; g.beginPath(); g.arc(x, z, (r + .4) * sc, a - 1.18, a + 1.18); g.closePath(); g.fill(); } // a lid from behind looks sleepy, one drawn down in front looks cross
   }
   function koi(g, p, s, k, wag, ink, scales) {
-    const f = ready(p, s, k), col = q => q === 'c' ? k.c : q === 'q' ? k.q || INK : k.p, w = Math.max(3.6, Math.min(8, 4.6 * sc)); g.save(); g.lineJoin = g.lineCap = 'round'; g.strokeStyle = INK;
+    const f = ready(p, s, k), col = q => q === 'c' ? k.c : q === 'q' ? k.q || INK : k.p, w = Math.max(p.rim ? 2.6 : 3.6, Math.min(8, 4.6 * sc)); g.save(); g.lineJoin = g.lineCap = 'round'; g.strokeStyle = INK;
     if (f.wh) { const q = shape(f.wh); g.lineWidth = w; g.stroke(q); g.strokeStyle = k.f || k.c; g.lineWidth = 2 * sc; g.stroke(q); g.strokeStyle = INK; }
     if (p.rim) { g.strokeStyle = p.rim; g.lineWidth = w + 3.4; g.stroke(p.fins); g.stroke(p.body); g.strokeStyle = INK; } // in a full loop a pale edge keeps every fish its own shape
     g.lineWidth = w; g.stroke(p.fins); g.fillStyle = k.f || k.c; g.fill(p.fins); g.lineWidth = w * .62; g.stroke(p.body); g.fillStyle = k.c; g.fill(p.body);
@@ -174,7 +174,37 @@
   function lens(g, x, y, l, w, a) { const c = Math.cos(a) * l / 2, s = Math.sin(a) * l / 2, u = -Math.sin(a) * w, v = Math.cos(a) * w; g.moveTo(x - c, y - s); g.quadraticCurveTo(x + u, y + v, x + c, y + s); g.quadraticCurveTo(x - u, y - v, x - c, y - s); } // the strand: every leaf, petal and glint is one of these
   function star(g, x, y, r, c) { g.fillStyle = c; g.beginPath(); lens(g, x, y, r * 2, r * .42, 0); lens(g, x, y, r * 2, r * .42, Math.PI / 2); g.fill(); }
   /* ---- five places, held to the edges and always under the fish ---- */
+  /* what lies under the surface: big quiet shapes, two tones at most, so every pond is a place and the fish still stand out */
+  function floor(g, P, w, h, t, home) {
+    const L = (c, a, f) => { g.fillStyle = c; g.globalAlpha = a; g.beginPath(); f(); g.fill(); }, sw = Math.sin(t * .5) * .05, blob = (x, y, r, q, n, z) => { for (let i = 0; i <= n; i++) { const a = i * TAU / n, b = a - TAU / n / 2, m = r * (1 + .16 * Math.sin(i * 2.3 + z)), o = r * (1.1 + .1 * Math.sin(i * 1.7 + z)); if (!i) g.moveTo(x + Math.cos(0) * r * (1 + .16 * Math.sin(z)), y); else g.quadraticCurveTo(x + Math.cos(b) * o * 1.08, y + Math.sin(b) * o * 1.08 * q, x + Math.cos(a) * (i === n ? r * (1 + .16 * Math.sin(z)) : m), y + Math.sin(a) * (i === n ? 0 : m) * q); } };
+    const weed = (x, y, n, z, d) => { for (let i = 0; i < n; i++) { const a = -1.571 + (i - (n - 1) / 2) * .3 + (d || 0) + sw * (1 + i % 2), l = z * (1 - Math.abs(i - (n - 1) / 2) / n * .7); lens(g, x + Math.cos(a) * l / 2, y + Math.sin(a) * l / 2, l, z * .13, a); } };
+    if (P.id === 'lagoon') { // a sandbar crossing the shallows, with coral and seagrass along it
+      const bar = o => { g.moveTo(-20, h * .70 - o); g.bezierCurveTo(w * .3, h * .60 - o, w * .42, h * .50 - o, w * .72, h * .45 - o); g.bezierCurveTo(w * .9, h * .42 - o, w, h * .36 - o, w + 20, h * .33 - o); g.lineTo(w + 20, h * .52 + o); g.bezierCurveTo(w * .8, h * .56 + o, w * .62, h * .66 + o, w * .46, h * .76 + o); g.bezierCurveTo(w * .3, h * .85 + o, w * .1, h * .84 + o, -20, h * .88 + o); g.closePath(); };
+      L(P.light, .13, () => bar(16)); L('#f3cf86', .24, () => bar(0)); L('#f3cf86', .2, () => { for (let i = 0; i < 6; i++) lens(g, w * (.1 + i * .15), h * (.76 - i * .058), 58, 4, -.35); });
+      L(P.deep, .42, () => { weed(w * .84, h * .30, 5, 78); weed(w * .14, h * .56, 5, 66); weed(w * .68, h * .86, 7, 84); });
+      L('#ff8f7a', .42, () => { for (const [x, y, z] of [[.8, .315, 1], [.74, .875, 1.15], [.2, .575, .8]]) for (let i = 0; i < 5; i++) { const a = -1.571 + (i - 2) * .42; lens(g, w * x + Math.cos(a) * 17 * z, h * y + Math.sin(a) * 17 * z, 36 * z, 9 * z, a); } });
+    } else if (P.id === 'blossom') { // stepping stones under a garden pond, and rafts of petals
+      const S = [[.02, .33, 44], [.25, .41, 38], [.44, .52, 42], [.66, .60, 36], [.84, .71, 43], [1.02, .80, 38]];
+      L(P.deep, .34, () => S.forEach(([x, y, r], i) => blob(w * x + 6, h * y + 11, r, .74, 7, i))); L('#8fd6bd', .5, () => S.forEach(([x, y, r], i) => blob(w * x, h * y, r, .74, 7, i))); L('#c2f0dc', .34, () => S.forEach(([x, y, r], i) => blob(w * x - 5, h * y - 6, r * .62, .7, 7, i + .4)));
+      L(P.bloom, .5, () => { for (let i = 0; i < 22; i++) { const a = i * 2.4, r = Math.sqrt(i) * 11, k = i % 2; lens(g, w * (k ? .15 : .72) + Math.cos(a) * r * 1.5, h * (k ? .66 : .36) + Math.sin(a) * r * .7 + Math.sin(t * .6 + i) * 2, 13, 6, a * 1.3); } }); L(P.deep, .36, () => { weed(w * .1, h * .97, 7, 88); weed(w * .93, h * .5, 5, 66); });
+    } else if (P.id === 'sunset') { // an old rowing boat asleep on the bottom
+      const x = w * .33, y = h * .67, c = Math.cos(-.62), s = Math.sin(-.62), at2 = (u, v) => [x + c * u - s * v, y + s * u + c * v], hull = (l, b) => { const a = at2(l, 0), q1 = at2(l * .45, -b * 1.5), q2 = at2(-l * .5, -b * 1.25), e = at2(-l * .92, -b * .5), e2 = at2(-l * .92, b * .5), q3 = at2(-l * .5, b * 1.25), q4 = at2(l * .45, b * 1.5); g.moveTo(...a); g.bezierCurveTo(...q1, ...q2, ...e); g.lineTo(...e2); g.bezierCurveTo(...q3, ...q4, ...a); };
+      L(P.deep, .38, () => { g.save(); g.translate(9, 15); hull(126, 44); g.restore(); }); L('#3d2b78', .72, () => hull(126, 44)); L('#a07ac4', .5, () => hull(114, 36)); L('#5a3f98', .8, () => hull(104, 29));
+      L('#a07ac4', .5, () => { for (const [u, b] of [[-66, 24], [-14, 31], [40, 27]]) { const A = at2(u, -b), B = at2(u + 14, -b), C = at2(u + 14, b), E = at2(u, b); g.moveTo(...A); g.lineTo(...B); g.lineTo(...C); g.lineTo(...E); g.closePath(); } });
+      L(P.deep, .5, () => { weed(w * .1, h * .60, 5, 84, .2); weed(w * .56, h * .80, 7, 92); weed(w * .9, h * .93, 5, 90); weed(w * .22, h * .3, 5, 70); });
+    } else if (P.id === 'moonlit') { // the moon itself, lying on the water in slices
+      const x = w * .56, y = h * .43, r = Math.min(118, w * .3); L(P.light, .07, () => g.arc(x, y, r * 1.42, 0, TAU)); L(P.light, .24, () => { const n = 9, d = r * 2 / n; for (let i = 0; i < n; i++) { const a = -r + i * d, b = a + d * (.9 - i * .055), o = Math.sin(t * .9 + i * .9) * (1 + i * .8), e = i / n * 7; const xa = Math.sqrt(Math.max(0, r * r - a * a)) + e, xb = Math.sqrt(Math.max(0, r * r - b * b)) + e; g.moveTo(x - xa + o, y + a); g.quadraticCurveTo(x - Math.max(xa, xb) - 5 + o, y + (a + b) / 2, x - xb + o, y + b); g.lineTo(x + xb + o, y + b); g.quadraticCurveTo(x + Math.max(xa, xb) + 5 + o, y + (a + b) / 2, x + xa + o, y + a); g.closePath(); } });
+      L(P.deep, .55, () => { weed(w * .9, h * .72, 7, 96); weed(w * .34, h * .93, 5, 84); weed(w * .08, h * .34, 5, 76); }); L('#2f8f8a', .55, () => { for (const [a, b, z] of [[.80, .90, 24], [.90, .95, 17], [.70, .955, 14], [.16, .24, 18], [.27, .215, 12]]) { g.moveTo(w * a, h * b); g.arc(w * a, h * b, z, a * 9 + .3, a * 9 + TAU - .3); g.closePath(); } });
+    } else { // printed wave scales rolling in from two corners, and a whirl between them
+      const fan = (x, y, r) => { for (const [c, a, q] of [[P.deep, .5, 1], [P.light, .3, .86], [P.deep, .5, .74], [P.light, .3, .5], [P.deep, .5, .38]]) L(c, a, () => { g.arc(x, y, r * q, Math.PI, TAU); g.closePath(); }); }, R = 40;
+      for (let j = 0; j < 4; j++) for (let i = 0; i <= 4 - j; i++) fan(i * R * 2 + (j % 2 ? R : 0) - 8, h * .87 + 74 - (3 - j) * 4 - j * R * .62 + Math.sin(t * .7 + i + j) * 2, R);
+      for (let j = 0; j < 3; j++) for (let i = 0; i <= 2 - j; i++) fan(w - i * R * 2 - (j % 2 ? R : 0) + 8, h * .33 - j * R * .62 + Math.sin(t * .7 + i * 2 + j) * 2, R);
+      g.strokeStyle = P.light; g.globalAlpha = .3; g.lineCap = 'round'; for (const [q, z] of [[0, 5], [2.1, 3.5], [4.2, 5]]) { g.lineWidth = z; g.beginPath(); for (let i = 0; i < 26; i++) { const a = q + i * .2 + t * .12, r = 12 + i * 3.7; g.lineTo(w * .42 + Math.cos(a) * r * 1.15, h * .55 + Math.sin(a) * r * .8); } g.stroke(); }
+    }
+    g.globalAlpha = 1;
+  }
   function place(g, P, w, h, t, home) {
+    if (!home) { g.save(); floor(g, P, w, h, t); g.restore(); }
     const L = (c, a, f) => { g.fillStyle = c; g.globalAlpha = a; g.beginPath(); f(); g.fill(); }, sway = Math.sin(t * .7) * .06; g.save();
     const reeds = (x, y, d, n, z) => L(P.pad, 1, () => { for (let i = 0; i < n; i++) { const a = -1.571 + d * (.25 + i * .24) + sway * (1 + i * .3), l = z * (1 - i * .1); lens(g, x + Math.cos(a) * l / 2, y + Math.sin(a) * l / 2, l, 7, a); } });
     if (P.id === 'lagoon') { // one sandy corner, with the wash curling along it
