@@ -280,15 +280,17 @@
   }
   function drawFish(list, alpha) {
     const pets = mode === 'home' ? looks() : [], ink = pond().print;
+    let up = 0, dn = 1; if (mode === 'home') { list = list.slice(0, 5); const a = (gapY - gap / 2 + 30 - oy) / k, b = (big ? big.y - big.h - 26 - oy : 500) / k; up = a; dn = Math.max(.12, (b - a) / H); } // on the menu they keep to the open water above Play
     const at = list.map((f, i) => {
       const pet = pets[i], s = pet ? (pet.s || 1) * 1.3 * (1 + .16 * grown(pet.id)) : (f.gold ? 1.3 : f.s) * 1.06;
       const K = pet ? pet.k : A.look(f.sid);
       f.ph = (f.ph == null ? f.id * 1.7 : f.ph) + dtv * (4.5 + f.v * .085);
-      const x = f.x + Math.cos(f.a) * f.v * DT * alpha, y = f.y + Math.sin(f.a) * f.v * DT * alpha;
-      if (f.ra == null) f.ra = f.a; f.ra += Math.atan2(Math.sin(f.a - f.ra), Math.cos(f.a - f.ra)) * (1 - Math.exp(-10 * dtv)); // steady heads against a tight rope
+      const x = f.x + Math.cos(f.a) * f.v * DT * alpha, y = up + dn * (f.y + Math.sin(f.a) * f.v * DT * alpha), fa = dn === 1 ? f.a : Math.atan2(Math.sin(f.a) * dn, Math.cos(f.a));
+      if (f.ra == null) f.ra = fa; f.ra += Math.atan2(Math.sin(fa - f.ra), Math.cos(fa - f.ra)) * (1 - Math.exp(-10 * dtv)); // steady heads against a tight rope
       return { f, s, k: K, p: A.chain(f.id, x, y, f.ra, A.longOf(s, K), f.ph, (3.4 + f.v * .035) * s) };
     });
-    for (const q of at) A.shadow(g, q.p, q.s, q.k);
+    const pale = pond().pale; for (const q of at) { q.p.rim = q.f.on ? pale : ''; if (!q.f.on) A.shadow(g, q.p, q.s, q.k); }
+    at.sort((a, b) => !!a.f.on - !!b.f.on || (a.f.on && a.f.trait ? 1 : 0) - (b.f.on && b.f.trait ? 1 : 0) || (a.f.on ? b.s - a.s : 0)); // in the loop small fish lie on top, and anything on a timer lies over them all
     for (const q of at) { const tier = mode === 'home' ? 0 : SP[q.f.sid].tier; if (tier > 1 && !q.f.gold) halo(q.f, tier); if (q.f.gold) { g.fillStyle = '#ffd35c'; g.beginPath(); for (let i = 0; i < 7; i++) { const a = i * .8976 + (calm ? 0 : clock * .8); A.lens(g, q.f.x + Math.cos(a) * 41, q.f.y + Math.sin(a) * 41, 17, 4.6, a + 1.9); } g.fill(); } A.koi(g, q.p, q.s, q.k, q.f.ph, ink); }
   }
   function text(s, x, y, z, c, a) { // flat letters with one dark edge
@@ -353,7 +355,7 @@
     }
     for (const b of fly) { if (b.t < 0) continue; const q = b.t / b.d, e = q * q * (3 - 2 * q), x = b.x + (W / 2 - b.x) * e + Math.sin(q * 3.1) * b.o, y = b.y + (-oy / k + 30 - b.y) * e; A.fish(g, x, y, -1.57 + Math.sin(q * 9) * .4, .95 - q * .4, A.look(b.k), clock * 26); }
     for (const p of parts) { g.globalAlpha = 1 - p.t / p.d; if (p.look === 'b') { A.bubble(g, p.x, p.y, p.r + 1.5); continue; } if (p.look === 's') { A.star(g, p.x, p.y, p.r * 2.1, p.c); continue; } g.fillStyle = p.c; g.beginPath(); g.arc(p.x, p.y, p.r, 0, 6.29); g.fill(); } g.globalAlpha = 1;
-    for (const b of cash) { if (b.t < 0) continue; const q = b.t / b.d, e = q * q * (3 - 2 * q), sq = Math.abs(Math.cos(b.t * 11 + b.x)) * .75 + .25, x = b.x + (till[0] - b.x) * e, y = b.y + (till[1] - b.y) * e - Math.sin(q * 3.14) * 34; g.fillStyle = A.INK; A.ell(g, x, y, 11 * sq + 1.5, 12.5); g.fillStyle = A.SUN; A.ell(g, x, y, 10 * sq, 10.5); g.fillStyle = A.INK; g.beginPath(); A.lens(g, x, y, 13, 3.4 * sq, 1.571); g.fill(); }
+    for (const b of cash) { if (b.t < 0) continue; const q = b.t / b.d, e = q * q * (3 - 2 * q), sq = Math.abs(Math.cos(b.t * 11 + b.x)) * .75 + .25, x = b.x + (till[0] - b.x) * e, y = b.y + (till[1] - b.y) * e - Math.sin(q * 3.14) * 34; A.coin(g, x, y, 11, sq); }
     if (L && L.n) { // the count sits beside the loop, never over the catch
       let a = 1e9, b = -1e9; for (const o of L.p) { a = Math.min(a, o.y); b = Math.max(b, o.y); }
       const y = a > 78 ? a - 52 : b < H - 80 ? b + 44 : L.c.y, x = clamp(L.c.x, 80, W - 80), z = (40 + Math.min(16, L.n * 1.5)) * (1 + bump * .28);
@@ -385,14 +387,14 @@
     A.path(g, L, true); g.strokeStyle = P.deep; g.lineWidth = 26; g.lineJoin = 'round'; g.stroke(); g.fillStyle = P.pale; g.fill();
     const p = A.straight(vw / 2 + s * tl * .3 + Math.sin(t * .5) * 5, gapY + Math.sin(t * .9) * 4, -.12 + Math.sin(t * .7) * .06, A.longOf(s, K), t * 5, 4.5 * s); A.shadow(g, p, s, K); A.koi(g, p, s, K, t * 5, P.print, false); A.rope(g, L, true, rope(), clock, 11);
   }
-  const cap = (x, y, a, w) => { g.save(); g.translate(x, y); g.rotate(a); g.fillStyle = A.INK; g.fillRect(-w * .24 - 3, -w * .5 - 3, w * .48 + 6, w + 6); g.fillStyle = A.SUN; g.fillRect(-w * .24, -w * .5, w * .48, w); g.restore(); }; // the gold binding on every cut end
+  const cap = (x, y, a, w, o) => { g.save(); g.translate(x, y); g.rotate(a); g.translate(o * w * .24, 0); g.fillStyle = A.INK; g.fillRect(-w * .24 - 3, -w * .5 - 3, w * .48 + 6, w + 6); g.fillStyle = A.SUN; g.fillRect(-w * .24, -w * .5, w * .48, w); g.restore(); }; // the gold binding on every cut end
   const ARC = (x, y, r, a, b) => Array.from({ length: 17 }, (_, i) => ({ x: x + Math.cos(a + (b - a) * i / 16) * r, y: y + Math.sin(a + (b - a) * i / 16) * r })), UP = (x, a, b) => Array.from({ length: 7 }, (_, i) => ({ x, y: a + (b - a) * i / 6 }));
   const WORD = [ARC(37, 92, 26, -.8, -5.48), UP(85, 67, 118), ARC(137, 87, 20, -3.05, 0).concat(UP(157, 92, 118)), UP(117, 67, 118), ARC(208, 92, 26, -.8, -5.48), ARC(276, 87, 20, -3.05, 0).concat(UP(296, 92, 118)), UP(256, 0, 118)];
   function title() {
     if (!box || !box.w) return; const z = box.w / 310, q = pull > 0 ? 1 - pull / PULL : 0, e = 1 - q * q * .8, off = q * q * q * (box.y + 150 * z), t = calm ? 0 : clock, X = (x, y) => box.x + (256 + (x - 256) * e) * z, Y = (x, y) => box.y + (y * e + Math.sin(t * 1.1 + x * .017) * 2.2) * z - off, w = 17 * z, ink = 23 * z;
     for (const [i, a] of WORD.entries()) { const p = a.map(o => ({ x: X(o.x, o.y), y: Y(o.x, i === 6 && o.y === 0 ? -(box.y + 20) / z : o.y) })), n = p.length, d = (a, b) => Math.atan2(b.y - a.y, b.x - a.x); if (i === 6) for (let j = 1; j < 6; j++) p[j].y = p[0].y + (p[6].y - p[0].y) * j / 6;
       g.save(); g.lineCap = 'butt'; g.lineJoin = 'round'; g.strokeStyle = A.INK; g.lineWidth = ink; g.beginPath(); p.forEach(o => g.lineTo(o.x, o.y)); g.stroke(); g.restore(); A.rope(g, p, false, rope(), clock, w);
-      if (i !== 2 && i !== 5 && i !== 6) cap(p[0].x, p[0].y, d(p[0], p[1]), ink); cap(p[n - 1].x, p[n - 1].y, d(p[n - 2], p[n - 1]), ink); }
+      if (i !== 2 && i !== 5 && i !== 6) cap(p[0].x, p[0].y, d(p[0], p[1]), ink, -1); cap(p[n - 1].x, p[n - 1].y, d(p[n - 2], p[n - 1]), ink, 1); }
     const x = X(85, 41), y = Y(85, 41) + (calm ? 0 : Math.sin(clock * 2.2) * 2 * z); g.fillStyle = A.INK; A.ell(g, x, y, 14.5 * z, 14.5 * z); g.fillStyle = A.ORANGE; A.ell(g, x, y, 11.5 * z, 11.5 * z);
   }
   function band() { // Play is one band that swells from edge to edge, with your rope along its lower side
@@ -400,7 +402,7 @@
     g.fillStyle = pond().deep; A.swell(g, x0, x1, big.y + 9, h * 1.12); g.fill(); g.fillStyle = A.SUN; A.swell(g, x0, x1, big.y, h); g.fill(); g.strokeStyle = A.INK; g.lineWidth = 5; g.lineJoin = 'round'; g.stroke(); A.rope(g, A.edge(x0, x1, big.y, h, false), false, rope(), clock, 15);
   }
   let dressed = '';
-  function dress() { const R = rope(); if (dressed === R.id) return; dressed = R.id; const s = A.strip(R, 13), e = $('app').style; e.setProperty('--rope', `url(${s.url})`); e.setProperty('--rw', s.w + 'px'); e.setProperty('--rh', s.h + 'px'); } // your rope runs through every screen
+  function dress() { const R = rope(); if (dressed === R.id) return; dressed = R.id; const s = A.strip(R, 13), e = $('app').style; e.setProperty('--rope', `url(${s.url})`); e.setProperty('--rw', s.w + 'px'); e.setProperty('--rh', s.h + 'px'); e.setProperty('--plate', `url(${A.plate(R, Math.min(680, innerWidth), 112)})`); } // your rope runs through every screen
   const PULL = .3;
   function play() {
     if (pull > 0 || mode !== 'home') return; Sfx.init(); if (calm) return start();
@@ -539,7 +541,7 @@
     if (!top.length) { p.fillStyle = A.MILK; p.textAlign = 'center'; p.font = '24px Chango, sans-serif'; p.fillText('An empty net', 180, 215); }
     p.restore(); p.fillStyle = A.INK; p.textAlign = 'left'; p.textBaseline = 'alphabetic'; p.font = `${sim.score > 99999 ? 28 : 33}px Chango, sans-serif`; p.fillText(fmt(sim.score), 16, 457); p.font = '700 15px Barlow, sans-serif'; p.fillText(run.daily ? `Daily pond ${dayNo(run.daily)}` : !sim.score || run.lesson ? `Biggest loop ${sim.stats.best}` : `Friend code ${Code.make(run.seed, run.revived ? run.fair : sim.score)}`, 17, 482);
     try { $('poster').src = c.toDataURL('image/png'); } catch (e) { /* poster is decorative */ } // on screen the seal is stamped on after
-    p.save(); p.translate(306, 456); p.rotate(-.07); p.fillStyle = A.ORANGE; p.fillRect(-40, -23, 80, 46); p.fillStyle = A.MILK; p.textAlign = 'center'; p.textBaseline = 'middle'; p.font = '20px Chango, sans-serif'; p.fillText('Cinch', 0, 1); p.restore();
+    p.save(); p.translate(306, 456); p.rotate(-.07); p.fillStyle = A.ORANGE; p.fillRect(-40, -23, 80, 46); p.fillStyle = A.MILK; p.textAlign = 'center'; p.textBaseline = 'middle'; p.font = '17px Chango, sans-serif'; p.fillText('Cinch', 0, 1); p.restore();
     blob = null; const pr = $('poster').parentElement; pr.classList.remove('new'); void pr.offsetWidth; pr.classList.add('new'); try { c.toBlob(b => { blob = b; }); } catch (e) { /* poster is decorative */ }
   }
   function shareText() {
@@ -574,7 +576,7 @@
     const p = c.getContext('2d'), [t, id] = c.dataset.a.split(':'), w = c.width / 3, h = c.height / 3; p.setTransform(3, 0, 0, 3, 0, 0); p.clearRect(0, 0, w, h);
     if (t === 'pond') { const q = A.PONDS.find(x => x.id === id); A.water(p, w, h, q, 1); p.save(); p.scale(.3, .3); A.place(p, q, w / .3, h / .3, 1, false); p.restore(); A.fish(p, 42, 24, -.25, .62, A.LOOKS.goldfish, 1); A.fish(p, 66, 40, .3, .56, A.LOOKS.minnow, 2); return; }
     if (t === 'rope') { const R = A.ROPES.find(x => x.id === id), z = c.dataset.big ? 17 : 9.5, pts = []; for (let i = -1; i <= 45; i++) pts.push({ x: i * w / 44, y: h / 2 + Math.sin(i * .2 + .3) * (c.dataset.big ? 4 : 2) }); A.rope(p, pts, false, R, .8, z); return; }
-    const f = t === 'fish' ? FEATS.find(x => x.id === id) : SP.find(x => x.id === id), k = t === 'fish' ? f.k : A.LOOKS[id], s = Math.min(1.45 * Math.min(1.2, f.s || 1), 74 / A.longOf(1, k)), z = A.straight(54, 28, .06, A.longOf(s, k), 1.4, 5 * s), n = t === 'fish' ? 0 : f.tier, dark = c.dataset.dark;
+    const f = t === 'fish' ? FEATS.find(x => x.id === id) : SP.find(x => x.id === id), k = t === 'fish' ? f.k : A.LOOKS[id], s = Math.min(1.45 * Math.min(1.2, f.s || 1), 72 / A.longOf(1, k), 25 / (A.longOf(1, k) * A.girth(k))), z = A.straight(53, 28.5, .06, A.longOf(s, k), 1.4, 5 * s), n = t === 'fish' ? 0 : f.tier, dark = c.dataset.dark;
     p.fillStyle = dark ? '#0f4585' : SEA[n]; p.fillRect(0, 0, w, h); p.fillStyle = dark ? '#0d3b74' : A.mix(SEA[n], n > 3 ? A.ORANGE : A.PONDS[0].bed, .28); A.swell(p, -12, w + 12, h * .82, h * .3); p.fill(); p.beginPath(); A.lens(p, w * .9, h * .16, w * .7, 5, 0); p.fill();
     if (dark) { const o = document.createElement('canvas'); o.width = w * 3; o.height = h * 3; const q = o.getContext('2d'); q.scale(3, 3); A.koi(q, z, s, k, 1.4, false, false); q.globalCompositeOperation = 'source-in'; q.fillStyle = '#06204a'; q.fillRect(0, 0, w, h); p.drawImage(o, 0, 0, w, h); return; } // a shape to wonder about
     A.shadow(p, z, s, k); A.koi(p, z, s, k, 1.4, false, true);
@@ -630,9 +632,9 @@
     $('f-go').onclick = go; $('f-in').onkeydown = e => { if (e.key === 'Enter') go(); };
   }
   function pause() {
-    if (mode !== 'play' || (paused && count <= 0)) return; paused = true; count = shake = 0; dtv = 0; if (finger !== null) { finger = null; if (sim.state === 'draw') { sim.up(); sim.events.length = 0; } } draw(0); stash();
-    modal('Paused', `<button class="btn big" id="p-go">Resume</button>${switches()}<button class="lnk" id="p-end">End this run</button>`, () => { count = 1.5; last = performance.now(); });
-    $('p-go').onclick = () => closeModal(); $('p-end').onclick = () => { closeModal(true); paused = false; if (sim.state === 'held') sim.up(); const ev = sim.events; sim.events = []; ev.forEach(onEvent); reveal = null; freeze = 0; sim.over = true; run.why = 'quit'; results(); };
+    if (mode !== 'play' || (paused && count <= 0)) return; paused = true; count = shake = 0; dtv = 0; if (finger !== null) { finger = null; if (sim.state === 'draw') { sim.up(); sim.events.length = 0; } } draw(0); stash(); $('toast').hidden = true; // pond messages wait behind the pause sheet
+    modal('Paused', `<button class="btn big" id="p-go">Resume</button>${switches()}<button class="lnk" id="p-end">End this run</button>`, () => { $('toast').hidden = false; count = 1.5; last = performance.now(); });
+    $('p-go').onclick = () => closeModal(); $('p-end').onclick = () => { closeModal(true); $('toast').hidden = false; paused = false; if (sim.state === 'held') sim.up(); const ev = sim.events; sim.events = []; ev.forEach(onEvent); reveal = null; freeze = 0; sim.over = true; run.why = 'quit'; results(); };
   }
   function resumeNow() { paused = false; count = acc = 0; last = performance.now(); if (sim.state === 'held' && finger === null) sim.up(); else if (finger !== null && sim.state === 'idle' && tip) sim.down(...tip); } // no finger on the glass, so a held loop banks
 

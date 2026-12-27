@@ -9,36 +9,36 @@ const srv = require('http').createServer((q, r) => { if (q.url === '/art') { r.w
     for (const [f, size, mode] of [['icon-only', 1024, 'icon'], ['icon-foreground', 1024, 'fg'], ['icon-background', 1024, 'bg'], ['splash', 2732, 'splash'], ['splash-dark', 2732, 'splash']]) {
       const d = await p.evaluate(([size, mode]) => {
         const A = Art, c = document.createElement('canvas'), g = c.getContext('2d'); c.width = c.height = size; g.scale(size / 400, size / 400);
-        if (mode === 'splash') { g.fillStyle = '#0a72dc'; g.fillRect(0, 0, 400, 400); } else if (mode !== 'fg') { const w = document.createElement('canvas'); Water.init(w); Water.size(400, 400, 2.56); Water.ripple(200, 200, .8); Water.step(.9); Water.draw(A.PONDS[0], 14); g.drawImage(w, 0, 0, 400, 400); }
+        if (mode === 'splash') { g.fillStyle = A.INK; g.fillRect(0, 0, 400, 400); } else if (mode !== 'fg') { const w = document.createElement('canvas'); Water.init(w); Water.size(400, 400, 2.56); Water.loop(200, 200, 150, .8); Water.draw(A.PONDS[0], 14); g.drawImage(w, 0, 0, 400, 400); }
         if (mode === 'bg') return c.toDataURL('image/png');
         const z = mode === 'icon' ? 1 : mode === 'fg' ? .66 : .3; g.translate(200, 200); g.scale(z, z);
         const L = []; for (let i = 0; i < 60; i++) { const a = i / 60 * 6.283; L.push({ x: Math.cos(a) * (146 + Math.sin(a * 2) * 5), y: Math.sin(a) * (143 + Math.cos(a * 3) * 4) }); }
-        A.path(g, L, true); g.fillStyle = 'rgba(255,250,225,.16)'; g.fill();
+        A.path(g, L, true); g.strokeStyle = A.PONDS[0].deep; g.lineWidth = 62; g.stroke(); g.fillStyle = A.PONDS[0].pale; g.fill();
         const swim = (x, y, a, turn, s, k, w) => { let q; for (let j = 40; j >= 0; j--) q = A.chain(k + '' + x, x - Math.cos(a - turn * j) * j * 3, y - Math.sin(a - turn * j) * j * 3, a - turn * j, A.longOf(s, A.LOOKS[k]), w, 3 * s); A.shadow(g, q, s, A.LOOKS[k]); A.koi(g, q, s, A.LOOKS[k], w); };
-        swim(56, -30, 1.15, .026, 3.9, 'goldfish', 1); swim(-56, 30, 4.29, .026, 3.6, 'gourami', 1);
+        swim(92, -66, -.62, .004, 3.25, 'goldfish', 1);
         A.rope(g, L, true, A.ROPES[0], .5, 27); return c.toDataURL('image/png');
       }, [size, mode]); fs.writeFileSync(`${root}/assets/${f}.png`, Buffer.from(d.split(',')[1], 'base64'));
     }
     // Google Play feature graphic
-    await p.addStyleTag({ content: '@font-face{font-family:Titan;src:url(/fonts/titan-one.woff2)}' }); await p.evaluate(() => document.fonts.load('80px Titan'));
+    await p.addStyleTag({ content: '@font-face{font-family:Chango;src:url(/fonts/chango.woff2)}' }); await p.evaluate(() => document.fonts.load('80px Chango'));
     const d = await p.evaluate(() => {
-      const A = Art, c = document.createElement('canvas'), g = c.getContext('2d'); c.width = 1024; c.height = 500; const w = document.createElement('canvas'); Water.init(w); Water.size(1024, 500, 1); Water.ripple(760, 250, 1); Water.step(.8); Water.draw(A.PONDS[0], 21); g.drawImage(w, 0, 0);
+      const A = Art, c = document.createElement('canvas'), g = c.getContext('2d'); c.width = 1024; c.height = 500; const w = document.createElement('canvas'); Water.init(w); Water.size(1024, 500, 1); Water.loop(765, 252, 182, .8); Water.draw(A.PONDS[0], 21); g.drawImage(w, 0, 0);
       const swim = (x, y, a, t, s, k, q) => { let z; for (let j = 40; j >= 0; j--) z = A.chain('f' + x + k, x - Math.cos(a - t * j) * j * 3, y - Math.sin(a - t * j) * j * 3, a - t * j, A.longOf(s, A.LOOKS[k]), q, 4 * s); A.shadow(g, z, s, A.LOOKS[k]); A.koi(g, z, s, A.LOOKS[k], q); };
       const L = []; for (let i = 0; i < 60; i++) { const a = i / 60 * 6.283; L.push({ x: 765 + Math.cos(a) * (182 + Math.sin(a * 2) * 6), y: 252 + Math.sin(a) * (178 + Math.cos(a * 3) * 5) }); }
-      A.path(g, L, true); g.rect(1024, 0, -1024, 500); g.fillStyle = 'rgba(8,20,96,.30)'; g.fill('evenodd');
+      A.path(g, L, true); g.rect(1024, 0, -1024, 500); g.fillStyle = 'rgba(10,42,94,.18)'; g.fill('evenodd'); A.path(g, L, true); g.strokeStyle = A.PONDS[0].deep; g.lineWidth = 46; g.stroke(); g.fillStyle = A.PONDS[0].pale; g.fill();
       swim(700, 180, .6, .02, 2.3, 'goldfish', 1); swim(840, 200, 2.4, -.02, 2.3, 'gourami', 2); swim(745, 300, -.3, .02, 2.3, 'sunfish', 3); swim(850, 325, 3.4, .02, 2.2, 'bluegill', 4); swim(690, 350, .9, -.02, 2.1, 'lemon', 5);
       A.rope(g, L, true, A.ROPES[0], .5, 17); g.save(); g.translate(494, 96); g.scale(1.5, 1.5); A.pike(g, A.straight(0, 0, .42, 96, 1, 7), 1, 'charge', .95); g.restore();
-      const t = (s, x, y, z, f) => { g.font = z + 'px Titan'; g.lineJoin = 'round'; g.lineWidth = z * .2; g.strokeStyle = A.INK; g.strokeText(s, x, y + z * .06); g.fillStyle = f; g.fillText(s, x, y); };
-      t('Cinch', 62, 292, 132, A.MILK); t('Loop the fish.', 66, 352, 32, A.SUN); t('Hold your nerve. Let go.', 66, 396, 32, A.SUN); return c.toDataURL('image/png');
+      const t = (s, x, y, z, f) => { g.font = z + 'px Chango'; g.lineJoin = 'round'; g.lineWidth = z * .2; g.strokeStyle = A.INK; g.strokeText(s, x, y + z * .06); g.fillStyle = f; g.fillText(s, x, y); };
+      t('Cinch', 50, 292, 116, A.MILK); t('Loop the fish.', 56, 352, 27, A.SUN); t('Hold your nerve. Let go.', 56, 394, 27, A.SUN); return c.toDataURL('image/png');
     }); fs.writeFileSync(`${root}/store/feature-graphic.png`, Buffer.from(d.split(',')[1], 'base64')); await p.close();
   };
   const CAPTION = { '1-hold-your-nerve': 'Hold your nerve', '2-home': 'Loop. Hold. Let go.', '3-moonlit': 'Lure in the whole shoal', '4-one-colour': 'One colour pays double', '5-album': 'Collect all 26 fish', '6-woodblock': 'Unlock five living ponds', '7-blossom': 'Fool the pike' };
   const frame = async (file, text) => { // the real screenshot under a plain caption, same pixel size
-    const p = await b.newPage(); await p.goto(url + '/art'); await p.addStyleTag({ content: '@font-face{font-family:Titan;src:url(/fonts/titan-one.woff2)}' }); await p.evaluate(() => document.fonts.load('80px Titan'));
+    const p = await b.newPage(); await p.goto(url + '/art'); await p.addStyleTag({ content: '@font-face{font-family:Chango;src:url(/fonts/chango.woff2)}' }); await p.evaluate(() => document.fonts.load('80px Chango'));
     const d = await p.evaluate(async ([src, text]) => {
-      const i = new Image(); i.src = src; await i.decode(); const W = i.width, H = i.height, c = document.createElement('canvas'), g = c.getContext('2d'); c.width = W; c.height = H; g.fillStyle = '#0a3f9f'; g.fillRect(0, 0, W, H);
-      let z = W * .098; g.font = z + 'px Titan'; z *= Math.min(1, W * .88 / g.measureText(text).width); g.font = z + 'px Titan'; g.fillStyle = '#ffcc1f'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText(text, W / 2, H * .072);
-      const s = .86, w = W * s, x = (W - w) / 2, y = H * .14; g.beginPath(); g.roundRect(x, y, w, H, W * .06); g.save(); g.clip(); g.drawImage(i, x, y, w, H * s); g.restore(); g.lineWidth = W * .012; g.strokeStyle = '#ffffff'; g.stroke(); return c.toDataURL('image/png');
+      const i = new Image(); i.src = src; await i.decode(); const W = i.width, H = i.height, c = document.createElement('canvas'), g = c.getContext('2d'); c.width = W; c.height = H; g.fillStyle = '#0a2a5e'; g.fillRect(0, 0, W, H);
+      let z = W * .088; g.font = z + 'px Chango'; z *= Math.min(1, W * .88 / g.measureText(text).width); g.font = z + 'px Chango'; g.fillStyle = '#ffb31a'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText(text, W / 2, H * .072);
+      const s = .86, w = W * s, x = (W - w) / 2, y = H * .14; g.beginPath(); g.rect(x, y, w, H); g.save(); g.clip(); g.drawImage(i, x, y, w, H * s); g.restore(); g.lineWidth = W * .012; g.strokeStyle = '#ffb31a'; g.stroke(); return c.toDataURL('image/png');
     }, ['data:image/png;base64,' + fs.readFileSync(file).toString('base64'), text]); fs.writeFileSync(file, Buffer.from(d.split(',')[1], 'base64')); await p.close();
   };
   const save = JSON.stringify({ v: 1, taught: true, coins: 1240, xp: 2600, best: 41870, runs: 14, dex: { goldfish: [212, 960], shiner: [88, 420], lemon: [140, 380], sunfish: [96, 610], minnow: [71, 300], bluegill: [44, 540], carp: [18, 900], perch: [12, 860], betta: [9, 720], koi: [4, 2400], angel: [3, 1500], sword: [1, 3600] }, dexSeen: 12, catches: [{ id: 'sword', v: 3600 }, { id: 'koi', v: 2400 }], rope: 'classic', ropes: ['classic', 'candy', 'kelp'], feats: { first: 1, match: 1, eight: 1, gold: 1, close: 1, combo: 1, s25: 1, daily: 1, big: 1 }, seen: 9, top: [{ s: 41870, d: '2026-12-24' }], life: { fish: 1204, gold: 31, close: 22, loop: 14 } });
