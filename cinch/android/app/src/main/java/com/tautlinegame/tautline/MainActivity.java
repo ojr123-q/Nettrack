@@ -1,4 +1,4 @@
-package com.example.cinch;
+package com.tautlinegame.tautline;
 
 import com.getcapacitor.BridgeActivity;
 

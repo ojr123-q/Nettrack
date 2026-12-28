@@ -1,6 +1,6 @@
-// Changes the app ID everywhere at once.  npm run set-id -- com.yourname.cinch
+// Changes the app ID everywhere at once.  npm run set-id -- com.yourname.tautline
 const fs = require('fs'), path = require('path'), root = path.resolve(__dirname, '..'), id = process.argv[2] || '';
-if (!/^[a-z][a-z0-9]*(\.[a-z][a-z0-9]*){1,}$/.test(id) || id.startsWith('com.example')) { console.error('Give an ID you own, in lower case, such as com.yourname.cinch'); process.exit(1); }
+if (!/^[a-z][a-z0-9]*(\.[a-z][a-z0-9]*){1,}$/.test(id) || id.startsWith('com.example')) { console.error('Give an ID you own, in lower case, such as com.yourname.tautline'); process.exit(1); }
 const cfg = path.join(root, 'capacitor.config.json'), old = JSON.parse(fs.readFileSync(cfg, 'utf8')).appId, base = path.join(root, 'android/app/src/main/java');
 if (old === id) { console.log('Already ' + id); process.exit(0); }
 const files = ['capacitor.config.json', 'android/app/build.gradle', 'android/app/src/main/res/values/strings.xml', 'ios/App/App.xcodeproj/project.pbxproj', `android/app/src/main/java/${old.replace(/\./g, '/')}/MainActivity.java`];

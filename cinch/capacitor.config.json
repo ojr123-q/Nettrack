@@ -1,6 +1,6 @@
 {
-  "appId": "com.example.cinch",
-  "appName": "Cinch",
+  "appId": "com.tautlinegame.tautline",
+  "appName": "Tautline",
   "webDir": "www",
   "backgroundColor": "#0a2a5e",
   "ios": { "contentInset": "never", "scrollEnabled": false },

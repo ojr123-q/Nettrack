@@ -1,5 +1,5 @@
 # Store listing (draft)
-**Name (30 max):** Cinch: Loop the Fish
+**Name (30 max):** Tautline: Loop the Fish
 **Subtitle, Apple (30 max):** Hold your nerve. Let go.
 **Short description, Google (80 max):** Draw a loop around the fish, lure in more, and let go before the pike bites.
 **Keywords, Apple (100 max):** fish,koi,loop,lasso,rope,pond,arcade,one thumb,daily,reflex,relaxing,offline,score,catch,pike

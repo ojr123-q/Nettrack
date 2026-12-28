@@ -448,13 +448,16 @@
   }
   const cap = (x, y, a, w, o) => { g.save(); g.translate(x, y); g.rotate(a); g.translate(o * w * .24, 0); g.fillStyle = A.INK; g.fillRect(-w * .24 - 3, -w * .5 - 3, w * .48 + 6, w + 6); g.fillStyle = A.SUN; g.fillRect(-w * .24, -w * .5, w * .48, w); g.restore(); }; // the gold binding on every cut end
   const ARC = (x, y, r, a, b) => Array.from({ length: 17 }, (_, i) => ({ x: x + Math.cos(a + (b - a) * i / 16) * r, y: y + Math.sin(a + (b - a) * i / 16) * r })), UP = (x, a, b) => Array.from({ length: 7 }, (_, i) => ({ x, y: a + (b - a) * i / 6 }));
-  const WORD = [ARC(37, 92, 26, -.8, -5.48), UP(85, 67, 118), ARC(137, 87, 20, -3.05, 0).concat(UP(157, 92, 118)), UP(117, 67, 118), ARC(208, 92, 26, -.8, -5.48), ARC(276, 87, 20, -3.05, 0).concat(UP(296, 92, 118)), UP(256, 0, 118)];
+  const OVAL = (x, y, rx, ry, a, b) => ARC(0, 0, 1, a, b).map(o => ({ x: x + o.x * rx, y: y + o.y * ry })), ACROSS = (y, a, b) => UP(0, a, b).map(o => ({ x: o.y, y }));
+  // each stroke: its points, then whether its first and last ends are bound. The l is the taut line, hung from the top of the screen
+  const LINE = 174, WORD = [[UP(19, 44, 118), 1, 1], [ACROSS(72, 6, 32), 0, 0], [OVAL(60, 93, 14, 21, 0, -6.283), 0, 0], [UP(74, 67, 118), 0, 1], [UP(96, 67, 98).concat(ARC(109, 101, 13, 3.14, 0)), 0, 0], [UP(122, 67, 118), 0, 1], [UP(146, 44, 118), 1, 1], [ACROSS(72, 133, 159), 0, 0],
+    [UP(LINE, 0, 118), 0, 1, 1], [UP(196, 67, 118), 1, 1], [ARC(231, 84, 13, -3.05, 0).concat(UP(244, 88, 118)), 0, 1], [UP(218, 67, 118), 0, 1], [ACROSS(93, 268, 294).concat(OVAL(281, 93, 14, 22, 0, -5.3)), 0, 1]];
   function title() {
-    if (!box || !box.w) return; const z = box.w / 310, q = pull > 0 ? 1 - pull / PULL : 0, e = 1 - q * q * .8, off = q * q * q * (box.y + 150 * z), t = calm ? 0 : clock, X = (x, y) => box.x + (256 + (x - 256) * e) * z, Y = (x, y) => box.y + (y * e + Math.sin(t * 1.1 + x * .017) * 2.2) * z - off, w = 17 * z, ink = 23 * z;
-    for (const [i, a] of WORD.entries()) { const p = a.map(o => ({ x: X(o.x, o.y), y: Y(o.x, i === 6 && o.y === 0 ? -(box.y + 20) / z : o.y) })), n = p.length, d = (a, b) => Math.atan2(b.y - a.y, b.x - a.x); if (i === 6) for (let j = 1; j < 6; j++) p[j].y = p[0].y + (p[6].y - p[0].y) * j / 6;
+    if (!box || !box.w) return; const z = box.w / 310, q = pull > 0 ? 1 - pull / PULL : 0, e = 1 - q * q * .8, off = q * q * q * (box.y + 150 * z), t = calm ? 0 : clock, X = (x, y) => box.x + (LINE + (x - LINE) * e) * z, Y = (x, y) => box.y + (y * e + Math.sin(t * 1.1 + x * .017) * 2.2) * z - off, w = 11 * z, ink = 15 * z;
+    for (const [a, c0, c1, hung] of WORD) { const p = a.map(o => ({ x: X(o.x, o.y), y: Y(o.x, hung && o.y === 0 ? -(box.y + 20) / z : o.y) })), n = p.length, d = (a, b) => Math.atan2(b.y - a.y, b.x - a.x); if (hung) for (let j = 1; j < 6; j++) p[j].y = p[0].y + (p[6].y - p[0].y) * j / 6;
       g.save(); g.lineCap = 'butt'; g.lineJoin = 'round'; g.strokeStyle = A.INK; g.lineWidth = ink; g.beginPath(); p.forEach(o => g.lineTo(o.x, o.y)); g.stroke(); g.restore(); A.rope(g, p, false, rope(), clock, w);
-      if (i !== 2 && i !== 5 && i !== 6) cap(p[0].x, p[0].y, d(p[0], p[1]), ink, -1); cap(p[n - 1].x, p[n - 1].y, d(p[n - 2], p[n - 1]), ink, 1); }
-    const x = X(85, 41), y = Y(85, 41) + (calm ? 0 : Math.sin(clock * 2.2) * 2 * z); g.fillStyle = A.INK; A.ell(g, x, y, 14.5 * z, 14.5 * z); g.fillStyle = A.ORANGE; A.ell(g, x, y, 11.5 * z, 11.5 * z);
+      if (c0) cap(p[0].x, p[0].y, d(p[0], p[1]), ink, -1); if (c1) cap(p[n - 1].x, p[n - 1].y, d(p[n - 2], p[n - 1]), ink, 1); }
+    const x = X(196, 45), y = Y(196, 45) + (calm ? 0 : Math.sin(clock * 2.2) * 2 * z); g.fillStyle = A.INK; A.ell(g, x, y, 11 * z, 11 * z); g.fillStyle = A.ORANGE; A.ell(g, x, y, 8.5 * z, 8.5 * z);
   }
   function band() { // Play is one band that swells from edge to edge, with your rope along its lower side
     if (!big || !big.h) return; const q = pull > 0 ? 1 - pull / PULL : 0, h = big.h * (1 - q * q * q) * (calm ? 1 : 1 + Math.sin(clock * 1.7) * .018), x0 = -26, x1 = vw + 26; if (h < 2) return;
@@ -602,12 +605,12 @@
     if (!top.length) { p.fillStyle = A.MILK; p.textAlign = 'center'; p.font = '24px Chango, sans-serif'; p.fillText('An empty net', 180, 215); }
     p.restore(); p.fillStyle = A.INK; p.textAlign = 'left'; p.textBaseline = 'alphabetic'; p.font = `${sim.score > 99999 ? 28 : 33}px Chango, sans-serif`; p.fillText(fmt(sim.score), 16, 457); p.font = '700 15px Barlow, sans-serif'; p.fillText(run.daily ? `Daily pond ${dayNo(run.daily)}` : !sim.score || run.lesson ? `Biggest loop ${sim.stats.best}` : `Friend code ${Code.make(run.seed, run.revived ? run.fair : sim.score)}`, 17, 482);
     try { $('poster').src = c.toDataURL('image/png'); } catch (e) { /* poster is decorative */ } // on screen the seal is stamped on after
-    p.save(); p.translate(306, 456); p.rotate(-.07); p.fillStyle = A.ORANGE; p.fillRect(-40, -23, 80, 46); p.fillStyle = A.MILK; p.textAlign = 'center'; p.textBaseline = 'middle'; p.font = '17px Chango, sans-serif'; p.fillText('Cinch', 0, 1); p.restore();
+    p.save(); p.translate(306, 456); p.rotate(-.07); p.fillStyle = A.ORANGE; p.fillRect(-50, -21, 100, 42); p.fillStyle = A.MILK; p.textAlign = 'center'; p.textBaseline = 'middle'; p.font = '17px Chango, sans-serif'; p.fillText('Tautline', 0, 1); p.restore();
     blob = null; const pr = $('poster').parentElement; pr.classList.remove('new'); void pr.offsetWidth; pr.classList.add('new'); try { c.toBlob(b => { blob = b; }); } catch (e) { /* poster is decorative */ }
   }
   function shareText() {
     const top = sim.banks.map(b => b.k < 0 ? '✕' : b.n), row = (top.length > 14 ? top.slice(0, 14).concat('…') : top).join(' ');
-    return run.daily ? `Cinch daily pond ${dayNo(run.daily)}: ${TWISTS[twistOf(run.daily)].name}\n${fmt(sim.score)} points${medal(run.daily, sim.score) ? `, ${METAL[medal(run.daily, sim.score)].toLowerCase()} medal` : ''}, biggest loop ${sim.stats.best}\n${row}` : `Beat my ${fmt(run.revived ? run.fair : sim.score)} on Cinch.\n${row}\nSame pond, your turn. Friend code: ${Code.make(run.seed, run.revived ? run.fair : sim.score)}`;
+    return run.daily ? `Tautline daily pond ${dayNo(run.daily)}: ${TWISTS[twistOf(run.daily)].name}\n${fmt(sim.score)} points${medal(run.daily, sim.score) ? `, ${METAL[medal(run.daily, sim.score)].toLowerCase()} medal` : ''}, biggest loop ${sim.stats.best}\n${row}` : `Beat my ${fmt(run.revived ? run.fair : sim.score)} on Cinch.\n${row}\nSame pond, your turn. Friend code: ${Code.make(run.seed, run.revived ? run.fair : sim.score)}`;
   }
   async function share(text, pic) {
     const r = await Native.share(text, pic);
@@ -682,9 +685,9 @@
   });
   const switches = () => [['sound', 'Sound effects'], ['music', 'Music'], ['haptics', 'Vibration'], ['lift', 'Draw above my thumb']].filter(x => x[0] !== 'haptics' || Native.canBuzz).map(([s, n]) => `<button class="sw" role="switch" aria-checked="${S.set[s]}" data-set="${s}">${n}<i></i></button>`).join('');
   function settings() {
-    modal('Settings', switches() + '<button class="btn sun" id="s-how">Replay the lesson</button><button class="lnk" id="s-priv">Privacy</button><button class="lnk" id="s-reset">Erase my progress</button><p class="note">Cinch 1.0</p>');
+    modal('Settings', switches() + '<button class="btn sun" id="s-how">Replay the lesson</button><button class="lnk" id="s-priv">Privacy</button><button class="lnk" id="s-reset">Erase my progress</button><p class="note">Tautline 1.0</p>');
     $('s-how').onclick = () => { S.taught = false; save(); closeModal(true); start(); };
-    $('s-priv').onclick = () => modal('Privacy', '<p>Cinch collects no personal data. It has no accounts, no adverts and no tracking.</p><p>Your scores and settings are saved on your device, and in your phone\u2019s own backup if you use one. Erase them in Settings, or by deleting the app.</p><p>Friend codes hold a pond number and a score, nothing about you. You choose when to share one.</p>', settings);
+    $('s-priv').onclick = () => modal('Privacy', '<p>Tautline collects no personal data. It has no accounts, no adverts and no tracking.</p><p>Your scores and settings are saved on your device, and in your phone\u2019s own backup if you use one. Erase them in Settings, or by deleting the app.</p><p>Friend codes hold a pond number and a score, nothing about you. You choose when to share one.</p>', settings);
     $('s-reset').onclick = e => { if (e.target.dataset.sure) { S = fresh(); save(); try { localStorage.setItem(KEY + '.bak', JSON.stringify(S)); } catch (x) { /* blocked */ } for (const s in S.set) Sfx.set(s, S.set[s]); closeModal(); toast('Progress erased'); } else { e.target.dataset.sure = 1; e.target.textContent = 'Tap again to erase everything'; } };
   }
   function friend() {
@@ -700,7 +703,7 @@
   function resumeNow() { paused = false; count = acc = 0; last = performance.now(); if (sim.state === 'held' && finger === null) sim.up(); else if (finger !== null && sim.state === 'idle' && tip) sim.down(...tip); } // no finger on the glass, so a held loop banks
 
   const tap = (id, f) => $(id).addEventListener('click', () => { Sfx.init(); Sfx.play('tap'); f(); });
-  tap('b-play', play); tap('b-daily', () => { if (!dailyDone()) start({ daily: true }); else share(S.daily.share || `Cinch daily pond: ${fmt(S.daily.score)} points`); });
+  tap('b-play', play); tap('b-daily', () => { if (!dailyDone()) start({ daily: true }); else share(S.daily.share || `Tautline daily pond: ${fmt(S.daily.score)} points`); });
   tap('b-again', () => { if (run && run.lesson && due) { const o = due; due = null; return start(o); } start(run && run.target && !run.beat ? { seed: run.seed, target: run.target } : {}); }); tap('b-home', () => { due = null; mode = ''; home(); });
   tap('b-pause', pause); tap('b-album', () => album()); tap('b-level', records); tap('b-goals', goalCard); tap('b-shop', () => shop()); tap('b-coins', () => shop()); tap('b-code', friend); tap('b-set', settings); tap('b-share', () => share(shareText(), blob));
   $('o-new').addEventListener('click', e => { const b = e.target.closest('[data-go]'); if (b) { Sfx.play('tap'); ({ album: () => album(), shop: () => shop(), records, goals: () => goalCard() })[b.dataset.go](); } });

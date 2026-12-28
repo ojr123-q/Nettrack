@@ -1,7 +1,7 @@
 <?xml version='1.0' encoding='utf-8'?>
 <resources>
-    <string name="app_name">Cinch</string>
-    <string name="title_activity_main">Cinch</string>
-    <string name="package_name">com.example.cinch</string>
-    <string name="custom_url_scheme">com.example.cinch</string>
+    <string name="app_name">Tautline</string>
+    <string name="title_activity_main">Tautline</string>
+    <string name="package_name">com.tautlinegame.tautline</string>
+    <string name="custom_url_scheme">com.tautlinegame.tautline</string>
 </resources>

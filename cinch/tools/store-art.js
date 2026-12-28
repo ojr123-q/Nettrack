@@ -29,7 +29,7 @@ const srv = require('http').createServer((q, r) => { if (q.url === '/art') { r.w
       swim(700, 180, .6, .02, 2.3, 'goldfish', 1); swim(840, 200, 2.4, -.02, 2.3, 'gourami', 2); swim(745, 300, -.3, .02, 2.3, 'sunfish', 3); swim(850, 325, 3.4, .02, 2.2, 'bluegill', 4); swim(690, 350, .9, -.02, 2.1, 'lemon', 5);
       A.rope(g, L, true, A.ROPES[0], .5, 17); g.save(); g.translate(494, 96); g.scale(1.5, 1.5); A.pike(g, A.straight(0, 0, .42, 96, 1, 7), 1, 'charge', .95); g.restore();
       const t = (s, x, y, z, f) => { g.font = z + 'px Chango'; g.lineJoin = 'round'; g.lineWidth = z * .2; g.strokeStyle = A.INK; g.strokeText(s, x, y + z * .06); g.fillStyle = f; g.fillText(s, x, y); };
-      t('Cinch', 50, 292, 116, A.MILK); t('Loop the fish.', 56, 352, 27, A.SUN); t('Hold your nerve. Let go.', 56, 394, 27, A.SUN); return c.toDataURL('image/png');
+      t('Tautline', 50, 292, 88, A.MILK); t('Loop the fish.', 56, 352, 27, A.SUN); t('Hold your nerve. Let go.', 56, 394, 27, A.SUN); return c.toDataURL('image/png');
     }); fs.writeFileSync(`${root}/store/feature-graphic.png`, Buffer.from(d.split(',')[1], 'base64')); await p.close();
   };
   const CAPTION = { '1-hold-your-nerve': 'Hold your nerve', '2-home': 'Loop. Hold. Let go.', '3-moonlit': 'Lure in the whole shoal', '4-one-colour': 'One colour pays double', '5-album': 'Collect all 26 fish', '6-woodblock': 'Unlock five living ponds', '7-blossom': 'Fool the pike' };
