@@ -1,4 +1,4 @@
-/* Synthesised sound: no audio files. Starts only after a touch, as phones require. */
+/* Synthesised sound: no audio files. Browsers allow it only after a touch. The apps allow it from the start, so there the opening is heard. */
 (function (root) {
   'use strict';
   let ac = null, out, mus, on = { sound: true, music: true }, next = 0, beat = 0, timer = 0;
@@ -28,7 +28,7 @@
   }
   const BASS = [-15, -15, -20, -17];
   function music() {
-    if (!ac || ac.state !== 'running') return;
+    if (!ac || ac.state !== 'running' || document.getElementById('intro')) return; // the opening has its own sounds
     if (next < ac.currentTime - .3) next = ac.currentTime + .05;
     while (next < ac.currentTime + .3) {
       if (on.music) {
@@ -39,7 +39,10 @@
       beat++; next += .24;
     }
   }
+  const glass = (f, v, wait, long) => [[1, 1], [2.32, .5], [4.25, .28], [6.1, .12]].forEach(([r, a]) => tone(f * r, long / Math.sqrt(r), 'sine', v * a, ac && ac.currentTime + wait));
   const S = {
+    wink: n => { tone(n ? 760 : 480, .13, 'sine', .34, 0, 0, n ? 1750 : 1150); tone(n ? 1520 : 960, .06, 'triangle', .08, ac && ac.currentTime + .07); }, // the big eye, then the small one
+    lid: () => { glass(1480, .2, 0, .6); glass(1320, .24, .32, .5); glass(1390, .11, .4, .3); noise(.03, 5200, .5, .32); }, // it lifts, then lands with a rattle
     tap: () => tone(520, .07, 'triangle', .22),
     lock: n => { noise(.08, 1800, .5); tone(hz(deg(n)), .16, 'triangle', .35); },
     join: n => tone(hz(deg(n + 1)), .18, 'triangle', .32),
@@ -59,5 +62,5 @@
     win: () => [0, 2, 4, 5, 7, 9].forEach((d, i) => tone(hz(deg(d + 2)), .28, 'triangle', .28, ac && ac.currentTime + i * .08)),
     tick: () => tone(880, .05, 'square', .08)
   };
-  root.Sfx = { init, set: (k, v) => { on[k] = v; }, play: (n, a) => { if (ac && on.sound && S[n]) S[n](a || 0); }, suspend: () => ac && ac.suspend().catch(() => {}), resume: () => ac && ac.resume().catch(() => {}) };
+  root.Sfx = { init, get live() { return !!ac && ac.state === 'running'; }, set: (k, v) => { on[k] = v; }, play: (n, a) => { if (ac && on.sound && S[n]) S[n](a || 0); }, suspend: () => ac && ac.suspend().catch(() => {}), resume: () => ac && ac.resume().catch(() => {}) };
 })(window);

@@ -6,7 +6,9 @@
   const calm = matchMedia('(prefers-reduced-motion:reduce)').matches;
   { // the kettle opens the game once per launch, and a tap skips it
     const k = $('intro'), end = () => { k.remove(); }; let seen = false; try { seen = !!sessionStorage.intro; sessionStorage.intro = 1; } catch (e) { /* no storage: show it */ }
-    if (seen) end(); else { k.addEventListener('pointerdown', e => { e.preventDefault(); k.classList.add('go'); setTimeout(end, 200); }); setTimeout(end, 2600); }
+    // each sound starts with its own movement. A browser keeps quiet until the first touch, and must not save the sounds up for later
+    const say = e => { if (!Sfx.live || k.classList.contains('go')) return; if (e.animationName === 'in-blink') Sfx.play('wink', e.target.classList.contains('two') ? 1 : 0); if (e.animationName === 'in-lid') Sfx.play('lid'); };
+    if (seen) end(); else { Sfx.init(); Sfx.resume(); k.addEventListener('animationstart', say); k.addEventListener('pointerdown', e => { e.preventDefault(); k.classList.add('go'); setTimeout(end, 200); }); setTimeout(end, 2600); }
   }
 
   /* ---- save: one versioned key, merged over defaults, never throws ---- */
