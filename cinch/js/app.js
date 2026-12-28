@@ -4,6 +4,10 @@
   const { Sim, DEEP, W, H, DT, TWISTS, hash, rng32, Code } = Cinch, A = Art, $ = id => document.getElementById(id);
   const fmt = n => Math.round(n).toLocaleString('en-GB'), clamp = (v, a, b) => Math.max(a, Math.min(b, v));
   const calm = matchMedia('(prefers-reduced-motion:reduce)').matches;
+  { // the kettle opens the game once per launch, and a tap skips it
+    const k = $('intro'), end = () => { k.remove(); }; let seen = false; try { seen = !!sessionStorage.intro; sessionStorage.intro = 1; } catch (e) { /* no storage: show it */ }
+    if (seen) end(); else { k.addEventListener('pointerdown', e => { e.preventDefault(); k.classList.add('go'); setTimeout(end, 200); }); setTimeout(end, 2600); }
+  }
 
   /* ---- save: one versioned key, merged over defaults, never throws ---- */
   const KEY = 'cinch.v1', SP = Cinch.SPECIES, TIERS = Cinch.TIERS;
@@ -182,6 +186,7 @@
   let toasts = [], toastT = 0, purseT = 0; // two messages at once take turns, so neither is lost
   function toast(s, now) { // now: advice that is only useful this second goes first, and the message it displaces comes back after it
     if (now && toastT) { clearTimeout(toastT); toastT = 0; const d = $('toast').firstChild; if (d) toasts.unshift(d.textContent); }
+    if ($('intro')) return void setTimeout(() => toast(s, now), 300); // never say it behind the opening
     if (toastT || reveal) { if (toasts.length < 3) toasts.push(s); return; } const d = document.createElement('div'); d.textContent = s; $('toast').replaceChildren(d); setTimeout(() => d.remove(), 2400); toastT = setTimeout(() => { toastT = 0; if (toasts.length) toast(toasts.shift()); }, 1300); }
   const burst = (x, y, n, cs, v, look, out = 0) => { if (calm) return; for (let i = 0; i < n && parts.length < 160; i++) { const a = Math.random() * 6.28, s = (v || 120) * (.3 + Math.random()); parts.push({ x: x + Math.cos(a) * out, y: y + Math.sin(a) * out, vx: Math.cos(a) * s, vy: Math.sin(a) * s, r: 2 + Math.random() * 5, c: cs[i % cs.length], look, t: 0, d: .4 + Math.random() * .5 }); } };
   const payout = (n, x, y) => { const s = $('purse'); clearTimeout(purseT); purseT = setTimeout(() => { s.classList.add('on'); purseT = setTimeout(() => s.classList.remove('on'), 2200); }, 600); const m = Math.min(8, Math.ceil(n / 3)); for (let i = 0; i < m; i++) cash.push({ x: x + (Math.random() - .5) * 50, y: y + (Math.random() - .5) * 40, t: -.75 - i * .06, d: .6, v: n / m }); }; // coins already in the purse, flown there for show

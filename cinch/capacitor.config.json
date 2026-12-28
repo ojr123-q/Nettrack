@@ -5,5 +5,5 @@
   "backgroundColor": "#0a2a5e",
   "ios": { "contentInset": "never", "scrollEnabled": false },
   "android": { "allowMixedContent": false },
-  "plugins": { "SystemBars": { "style": "DARK", "initialViewportFitValueHint": "cover" }, "SplashScreen": { "launchShowDuration": 600, "backgroundColor": "#0a2a5e" } }
+  "plugins": { "SystemBars": { "style": "DARK", "initialViewportFitValueHint": "cover" }, "SplashScreen": { "launchShowDuration": 300, "backgroundColor": "#0a2a5e" } }
 }

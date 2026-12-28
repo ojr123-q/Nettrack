@@ -197,3 +197,10 @@ h2,h3{letter-spacing:-.012em}.btn.sun,.btn.milk{font-weight:600}
 #home.go #b-world{transform:translateY(400%)}@media(max-width:380px){#home #b-world{font-size:15px;padding-inline:10px;gap:8px}}@media(max-height:700px){#home #b-world{min-height:44px;margin-top:6px}#home .duo{margin-top:3px}}@media(min-width:700px) and (min-height:900px){#home #b-world{font-size:22px;min-height:66px;padding-inline:44px}#b-world small{font-size:19px}}
 #over .print{width:100%;max-width:150px;justify-self:center}#over #b-again{padding-bottom:18px}#b-again small{line-height:1.15}@media(max-height:780px){#o-new button:nth-child(n+2){display:none}}@media(min-width:700px) and (min-height:900px){#over .print{max-width:230px}#over .res{margin-top:-14px}}
 .lic{white-space:pre-wrap;overflow-wrap:anywhere;font:13px/1.5 var(--txt);color:var(--mute);margin:0}
+/* the maker's opening. It ends by itself in CSS, so nothing can leave it stuck on the screen */
+#intro{position:fixed;inset:0;z-index:99;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:20px;background:#bfa8ff;color:#1f1440;font:700 40px/1 Outfit,sans-serif;letter-spacing:-1px;animation:in-out .3s 2.1s ease-in both}
+#intro svg{width:min(52vw,230px);overflow:visible;fill:#1f1440;transform-origin:50% 100%;animation:in-pot .55s .2s cubic-bezier(.3,1.5,.5,1) both}#intro b{animation:in-word .35s .55s ease-out both}
+#intro .lid{animation:in-lid .5s 1.45s ease-out}#intro .eye{transform-box:fill-box;transform-origin:50% 50%;animation:in-blink .2s 1s}#intro .two{animation-delay:1.22s}
+@keyframes in-out{to{opacity:0;visibility:hidden}}@keyframes in-pot{from{opacity:0;transform:translateY(40px) scale(.7,.5)}}@keyframes in-word{from{opacity:0;transform:translateY(12px)}}@keyframes in-lid{35%{transform:translateY(-26px) rotate(-7deg);transform-origin:320px 186px}65%{transform:translateY(3px)}}@keyframes in-blink{50%{transform:scaleY(.06)}}
+#intro.go{animation:in-out .18s ease-in both}
+@media (prefers-reduced-motion:reduce){#intro svg,#intro b,#intro .lid,#intro .eye{animation:none}#intro{animation-duration:.01s;animation-delay:1.3s}}

@@ -10,6 +10,7 @@ let browser;
 async function open(o = {}) {
   const c = await browser.newContext({ viewport: o.vp || { width: 390, height: 844 }, deviceScaleFactor: o.dpr || 1, hasTouch: true, isMobile: true });
   if (o.ads) await c.addInitScript(v => { window.CinchAds = { ready: () => true, show: () => new Promise(r => setTimeout(() => r(v), 60)) }; }, o.ads === 'ok');
+  if (!o.intro) await c.addInitScript(() => { sessionStorage.intro = 1; });
   if (o.save) await c.addInitScript(s => { if (!sessionStorage.x) { sessionStorage.x = 1; localStorage.setItem('cinch.v1', s); } }, typeof o.save === 'string' ? o.save : JSON.stringify(o.save));
   if (o.init) await c.addInitScript(o.init);
   const p = await c.newPage(); p.errs = []; p.on('pageerror', e => p.errs.push(e.message));
@@ -138,6 +139,11 @@ const T = {
     const pass = async max => { let n = 0, quiet = 0; while (n < max && quiet < 3) { quiet++; for (const [x, y] of [[A, B], [B, A]]) { const l = await x.g(() => (window.puts || []).splice(0)); if (l.length) { quiet = 0; n += l.length; await y.evaluate(v => window.hear({ value: v }), l.at(-1)); } } await A.waitForTimeout(40); } return n; }, n = await pass(40), both = f => Promise.all([A.g(f), B.g(f)]);
     ok(n < 12, 'two phones on the home screen settle and go quiet', n); ok((await both(() => __cinch.S.runs === 50 && __cinch.S.ropes.includes('gold') && __cinch.S.pass.p.length === 3 && __cinch.S.coins === 70)).every(Boolean), 'and hold the same progress');
     await A.tap('#b-set'); await A.tap('#s-reset'); await A.waitForTimeout(950); await A.tap('#s-reset'); await A.waitForTimeout(100); const m = await pass(40); ok(m < 12 && (await both(() => __cinch.S.runs === 0 && __cinch.S.pass.xp === 0 && __cinch.S.coins === 0)).every(Boolean), 'erasing on one phone erases both, and nothing comes back', m); await A.end('phone A'); await B.end('phone B');
+  },
+  async intro() { // the maker's opening
+    const up = p => p.g(() => !!document.getElementById('intro')); let p = await open({ save: base({}), intro: 1 }); ok(await up(p) && await p.g(() => document.elementFromPoint(195, 420).closest('#intro') !== null), 'the kettle covers the home screen at launch'); await p.waitForTimeout(2700); ok(!(await up(p)), 'and leaves by itself'); await p.tap('#b-shop'); ok(await p.isVisible('#modal'), 'the game works after it');
+    await p.reload(); await p.waitForTimeout(200); ok(!(await up(p)), 'it shows once per launch'); await p.end('opening'); p = await open({ save: base({}), intro: 1 }); await p.touchscreen.tap(195, 420); await p.waitForTimeout(350); ok(!(await up(p)) && await p.g(() => __cinch.mode === 'home' && document.getElementById('modal').hidden), 'a tap skips it and presses nothing underneath'); await p.end('skip');
+    const c = await browser.newContext({ viewport: { width: 390, height: 844 } }), q = await c.newPage(); await q.route('**/js/app.js', r => r.abort()); await q.goto(URL); await q.waitForTimeout(2900); ok(await q.evaluate(() => getComputedStyle(document.getElementById('intro')).visibility === 'hidden'), 'it cannot get stuck even if the game code fails'); await c.close();
   },
   async phone() { // the phone's own storage, hard kills and wrong clocks
     const pref = v => `window.Capacitor={isNativePlatform:()=>true,getPlatform:()=>'android',Plugins:{Preferences:{get:()=>new Promise(r=>setTimeout(()=>r({value:${JSON.stringify(v)}}),350)),set:async o=>{(window.sets=window.sets||[]).push(o.value)}}}};`;
