@@ -23,7 +23,7 @@
     async buy() { // 'owned', 'closed', 'waiting' or 'failed'
       if (!P || busy) return 'failed'; if (owned) return 'owned'; busy = true;
       try { const t = await P.purchaseProduct({ productIdentifier: ID, productType: 'inapp', isConsumable: false }); if (good(t)) { set(true); return 'owned'; } return (await check()) ? 'owned' : 'waiting'; } // a parent may still have to approve it
-      catch (e) { const m = String(e && (e.message || e.code) || ''); if (/cancel/i.test(m)) return 'closed'; if (/pending|defer/i.test(m)) return 'waiting'; try { if (await check()) return 'owned'; } catch (x) { /* offline */ } return 'failed'; } finally { busy = false; }
+      catch (e) { const m = e ? [e.message, e.code].join(' ') : ''; if (/cancel/i.test(m)) return 'closed'; if (/pending|defer/i.test(m)) return 'waiting'; try { if (await check()) return 'owned'; } catch (x) { /* offline */ } return 'failed'; } finally { busy = false; }
     },
     async restore() { // 'owned', 'none' or 'failed'
       if (!P || busy) return 'failed'; busy = true; try { await wait(P.restorePurchases(), 60000); return (await check()) ? 'owned' : 'none'; } catch (e) { return 'failed'; } finally { busy = false; }

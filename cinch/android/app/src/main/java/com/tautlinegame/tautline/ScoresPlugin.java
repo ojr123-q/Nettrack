@@ -19,12 +19,19 @@ import com.google.android.gms.games.leaderboard.LeaderboardVariant;
 public class ScoresPlugin extends Plugin {
 
     private boolean set = false;
+    private boolean awake = false;
 
     @Override
     public void load() {
         // without a Play Games project number the service cannot start, so the game simply shows no world board
         set = getContext().getString(R.string.games_app_id).length() > 4 && !board("score").isEmpty() && !board("time").isEmpty();
-        if (set) PlayGamesSdk.initialize(getContext());
+    }
+
+    /** Google signs players in by itself as soon as its kit starts, so it is started only once the player asks for the world board. */
+    private void wake() {
+        if (awake) return;
+        awake = true;
+        PlayGamesSdk.initialize(getContext());
     }
 
     private String board(String name) {
@@ -46,6 +53,7 @@ public class ScoresPlugin extends Plugin {
             call.reject("Not set up");
             return;
         }
+        wake();
         GamesSignInClient door = PlayGames.getGamesSignInClient(getActivity());
         door
             .isAuthenticated()
@@ -66,7 +74,7 @@ public class ScoresPlugin extends Plugin {
     public void submit(PluginCall call) {
         Integer score = call.getInt("score");
         Integer time = call.getInt("time");
-        if (!set || score == null || time == null || score <= 0 || time < 0) {
+        if (!awake || score == null || time == null || score <= 0 || time < 0) {
             call.reject("Bad score");
             return;
         }
@@ -88,7 +96,7 @@ public class ScoresPlugin extends Plugin {
 
     @PluginMethod
     public void top(PluginCall call) {
-        if (!set) {
+        if (!awake) {
             call.reject("Not set up");
             return;
         }

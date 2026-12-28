@@ -14,9 +14,9 @@ Circle the fish with your rope and keep holding: more fish swim in, and every ex
 
 - One thumb, 75 seconds a run
 - Endless: no clock, three ropes, and a line that never stops fraying. How long can you last?
-- World leaderboards for top scores and longest runs
-- 38 ropes, each with its own moving pattern
-- Ten ponds, from morning light to the deep ocean
+- World leaderboards for top scores and longest runs (Google: leave this line out until the Play Games IDs are in)
+- 38 ropes, each with its own moving pattern: 18 to earn free, 20 in the Premium track
+- Ten ponds, from morning light to the deep ocean: 8 free, 2 in the Premium track
 - 26 fish to collect, from common to mythic
 - A new daily pond with its own twist, the same for everyone
 - Daily goals, weekly missions and 30 awards. Miss a day and you lose nothing
@@ -54,7 +54,7 @@ Apple: Classic leaderboard, best score. Turn on Game Center for the version and 
 > No account is needed. The Premium track: tap Pass, then See the Premium track. It is one non-consumable purchase. Restore purchases is on the same screen and in Settings. Rewards are earned by playing, and are cosmetic. The world leaderboard: tap Endless, then sign in with Game Center. It is optional.
 
 ## Privacy answers, taken from the code
-- **Apple, App Privacy:** "Data Not Collected". The game has no server, adverts or analytics. Apple itself runs the payment and Game Center. Confirm this reading with Apple's own definitions when you answer.
+- **Apple, App Privacy:** "Data Not Collected". The game has no server, adverts or analytics. Apple itself runs the payment, Game Center and the player's own iCloud copy of the save, which we cannot read. Confirm this reading with Apple's own definitions when you answer.
 - **Google, Data safety:** our code sends nothing to us, but the app contains Google Play Games Services, which handles the player's ID, name and scores, and Google Play Billing. Google publishes what to declare for each of its own kits. Follow those pages for these two on the day.
 - **Tracking:** none. No tracking prompt.
 - **Encryption (Apple):** only standard, exempt. Already set in the app.

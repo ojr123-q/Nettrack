@@ -30,7 +30,7 @@ Do these in order. Everything not listed here is already done, or Claude can do 
 4. **Monetise > Products > One-time products**: copy the table in `listing.md`, then activate it.
 5. **Grow users > Play Games Services > Setup**: create the project, link the Android app, add the two leaderboards, publish. Give Claude the project number and two leaderboard IDs. *Until then the Android app hides the world list.*
 6. **App content**: privacy policy address, data safety, age rating, ads (No), target audience.
-7. **Store listing**: words from `listing.md`, icon `assets/icon-only.png` made 512 x 512, `store/feature-graphic.png`, pictures from `store/screenshots/android-phone`.
+7. **Store listing**: words from `listing.md`, icon `store/icon-512.png`, `store/feature-graphic.png`, pictures from `store/screenshots/android-phone`.
 8. **Testing > Closed testing**: add your 12 testers. After 14 days in a row press **Apply for production**, answer the questions, then release. *Next: Google reviews the request, often within a week.*
 
 ## Good to know

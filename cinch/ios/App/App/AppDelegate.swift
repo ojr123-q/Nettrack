@@ -44,10 +44,11 @@ class AppDelegate: UIResponder, UIApplicationDelegate {
     }
 }
 
-/// The one screen of the app. It adds the leaderboard bridge, which lives in this project and not in a package.
+/// The one screen of the app. SceneDelegate opens it. It adds the two bridges that live in this project and not in a package.
 class GameViewController: CAPBridgeViewController {
     override open func capacitorDidLoad() {
         bridge?.registerPluginInstance(ScoresPlugin())
+        bridge?.registerPluginInstance(KeepPlugin())
     }
 }
 
@@ -68,6 +69,7 @@ class ScoresPlugin: CAPPlugin, CAPBridgedPlugin {
     private var asked = false
 
     @objc func ready(_ call: CAPPluginCall) {
+        NSLog("Tautline: the game reached Scores") // the cloud build looks for this line
         call.resolve(["ready": true])
     }
 
@@ -122,5 +124,38 @@ class ScoresPlugin: CAPPlugin, CAPBridgedPlugin {
                 call.resolve(out)
             }
         }
+    }
+}
+
+/// A copy of the save in the player's own iCloud, so progress outlives the app or the phone. js/native.js is the other half.
+@objc(KeepPlugin)
+class KeepPlugin: CAPPlugin, CAPBridgedPlugin {
+    let identifier = "KeepPlugin"
+    let jsName = "Keep"
+    let pluginMethods: [CAPPluginMethod] = [
+        CAPPluginMethod(name: "get", returnType: CAPPluginReturnPromise),
+        CAPPluginMethod(name: "set", returnType: CAPPluginReturnPromise)
+    ]
+    private let key = "save"
+
+    override func load() {
+        // after a reinstall iCloud can answer late, and another phone can write at any time
+        NotificationCenter.default.addObserver(self, selector: #selector(changed), name: NSUbiquitousKeyValueStore.didChangeExternallyNotification, object: NSUbiquitousKeyValueStore.default)
+        NSUbiquitousKeyValueStore.default.synchronize()
+    }
+
+    @objc private func changed() {
+        if let value = NSUbiquitousKeyValueStore.default.string(forKey: key) { notifyListeners("change", data: ["value": value]) }
+    }
+
+    @objc func get(_ call: CAPPluginCall) {
+        NSLog("Tautline: the game reached Keep") // the cloud build looks for this line
+        call.resolve(["value": NSUbiquitousKeyValueStore.default.string(forKey: key) ?? ""])
+    }
+
+    @objc func set(_ call: CAPPluginCall) {
+        guard let value = call.getString("value"), value.utf8.count < 500_000 else { return call.reject("Bad save") }
+        NSUbiquitousKeyValueStore.default.set(value, forKey: key)
+        call.resolve()
     }
 }

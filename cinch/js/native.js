@@ -16,6 +16,9 @@
     ads() { const a = root.CinchAds; try { return a && a.ready() ? a : null; } catch (e) { return null; } },
     mirror(k, v) { if (cap.Preferences) quiet(cap.Preferences.set({ key: k, value: v })); }, // WebView storage can be evicted; native storage is not
     async restore(k) { if (!cap.Preferences) return null; try { return (await cap.Preferences.get({ key: k })).value; } catch (e) { return null; } },
+    keep: cap.Keep ? { // a copy in the player's own iCloud. Android has its own backup of the whole app
+      async get() { try { return (await cap.Keep.get()).value || ''; } catch (e) { return ''; } }, set(v) { quiet(cap.Keep.set({ value: v })); }, on(f) { cap.Keep.addListener('change', r => f(r && r.value || '')); }
+    } : null,
     async share(text, blob) { // resolves 'shared', 'copied' or 'manual'
       const gone = e => e && /abort|cancel/i.test(e.name + e.message);
       try {

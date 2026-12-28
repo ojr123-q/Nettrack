@@ -11,7 +11,7 @@ GitHub website > this repository > **Settings > Secrets and variables > Actions 
 | `ASC_KEY_ID` | 10 letters and numbers | Same page. Press +, name it "Cloud build", access **Admin**, Generate |
 | `ASC_KEY_P8` | The whole text of the downloaded `.p8` file | Same page, Download. Apple allows this once |
 
-Before the first upload, at developer.apple.com > Identifiers, register the app ID `com.tautlinegame.tautline` with **Game Center** ticked, then make the app in App Store Connect.
+Before the first upload, at developer.apple.com > Identifiers, register the app ID `com.tautlinegame.tautline` with **Game Center** and **iCloud** (key-value storage) ticked, then make the app in App Store Connect.
 
 Then: **Actions > Tautline iPhone build > Run workflow**, choose the branch, tick **Send to TestFlight**, press the green button. In about 15 minutes, plus Apple's processing, it appears in TestFlight.
 

@@ -1,5 +1,5 @@
 /* The world leaderboard for Endless: Game Center on iPhone, Google Play Games on Android.
-   Apple and Google hold the players, their names and the scores. This game has no server and never sees an account.
+   Nobody is signed in until they ask for the board. Apple and Google hold the players, their names and the scores. This game has no server and never sees an account.
    Scores made offline wait in the save and are sent the next time the board can be reached. */
 (function (root) {
   'use strict';

@@ -7,7 +7,7 @@
 
   /* ---- save: one versioned key, merged over defaults, never throws ---- */
   const KEY = 'cinch.v1', SP = Cinch.SPECIES, TIERS = Cinch.TIERS;
-  const fresh = () => ({ v: 1, coins: 0, best: 0, xp: 0, runs: 0, dare: 0, miss: 0, dex: {}, sets: {}, catches: [], dexSeen: 0, taught: false, rope: 'classic', ropes: ['classic'], pond: 'lagoon', feats: {}, seen: 0, top: [], life: { fish: 0, gold: 0, close: 0, match: 0, big: 0, pike: 0, loop: 0, rare: 0, myth: 0 }, week: { id: 0, mask: 0, sum: 0, last: 0, paid: 0, med: 0 }, med: { b: 0, s: 0, g: 0 }, goals: { date: '', a: 0, b: 0, c: 0, paid: 0 }, pending: { on: false }, daily: { date: '', score: 0, days: 0, share: '' }, ...Meta.fresh(), set: { sound: true, music: true, haptics: true, lift: true } });
+  const fresh = () => ({ v: 1, n: 0, sid: Math.random().toString(36).slice(2, 12), coins: 0, best: 0, xp: 0, runs: 0, dare: 0, miss: 0, dex: {}, sets: {}, catches: [], dexSeen: 0, taught: false, rope: 'classic', ropes: ['classic'], pond: 'lagoon', feats: {}, seen: 0, top: [], life: { fish: 0, gold: 0, close: 0, match: 0, big: 0, pike: 0, loop: 0, rare: 0, myth: 0 }, week: { id: 0, mask: 0, sum: 0, last: 0, paid: 0, med: 0 }, med: { b: 0, s: 0, g: 0 }, goals: { date: '', a: 0, b: 0, c: 0, paid: 0 }, pending: { on: false }, daily: { date: '', score: 0, days: 0, share: '' }, ...Meta.fresh(), set: { sound: true, music: true, haptics: true, lift: true } });
   const parse = r => { try { const s = JSON.parse(r); return s && typeof s === 'object' && s.v === 1 ? s : null; } catch (e) { return null; } };
   const kept = k => { try { return localStorage.getItem(k); } catch (e) { return null; } };
   function load(raw) { // the live save, or last launch's good copy if it is damaged
@@ -19,7 +19,7 @@
         d[k] = typeof d[k] === 'object' && !Array.isArray(d[k]) ? Object.assign(d[k], s[k]) : s[k];
       }
     } catch (e) { /* corrupt or blocked storage: play on with defaults */ }
-    for (const k of ['coins', 'best', 'xp', 'runs', 'dare', 'miss', 'dexSeen']) if (!Number.isFinite(d[k]) || d[k] < 0) d[k] = 0; else d[k] = Math.min(Math.floor(d[k]), 1e9);
+    for (const k of ['n', 'coins', 'best', 'xp', 'runs', 'dare', 'miss', 'dexSeen']) if (!Number.isFinite(d[k]) || d[k] < 0) d[k] = 0; else d[k] = Math.min(Math.floor(d[k]), 1e9);
     for (const o of [d.life, d.goals, d.week, d.med]) for (const k in o) if (k !== 'date' && (!Number.isFinite(o[k]) || o[k] < 0)) o[k] = 0;
     d.top = d.top.filter(x => x && Number.isFinite(x.s)).slice(0, 5);
     for (const id in d.dex) { const q = d.dex[id]; if (!SP.some(f => f.id === id) || !Array.isArray(q) || !(q[0] > 0) || !(q[1] >= 0)) delete d.dex[id]; }
@@ -29,7 +29,10 @@
   }
   const bare = !parse(kept(KEY)) && !parse(kept(KEY + '.bak')); let S = load();
   if (parse(kept(KEY))) try { localStorage.setItem(KEY + '.bak', kept(KEY)); } catch (e) { /* storage full */ }
-  const save = () => { const j = JSON.stringify(S); try { localStorage.setItem(KEY, j); } catch (e) { /* memory only */ } Native.mirror(KEY, j); };
+  const save = () => { S.n++; const j = JSON.stringify(S); try { localStorage.setItem(KEY, j); } catch (e) { /* memory only */ } if (told) Native.mirror(KEY, j); if (Native.keep && synced && (S.runs || S.xp)) Native.keep.set(j); };
+  /* progress outlives the app: a copy sits in the player's iCloud. It is joined in only on the home screen, never during a run */
+  let synced = false, other = '', told = false; // told: the phone's own storage has answered, so it may be written again. A web view can lose its last minute when the app is killed; that storage does not
+  function meet() { if (!other || mode !== 'home' || !$('modal').hidden) return; const j = parse(other); other = ''; if (!j) return; const b = load(JSON.stringify(j)); if (b.sid === S.sid && b.xp + b.pass.xp <= S.xp + S.pass.xp) return; const back = !S.runs && b.runs > 0; S = Meta.mend(Meta.join(S, b)); save(); dress(); if (back) toast('Welcome back. Your progress is here'); }
 
   /* ---- progression ---- */
   const need = l => 250 + l * 150;
@@ -81,7 +84,7 @@
   const dayNo = d => Math.round((Date.parse(d) - Date.parse('2026-12-24')) / 864e5);
   const dailySeed = d => hash('cinch|' + d) % Code.seedMax;
   const dailyDone = () => S.daily.date >= today() && Date.parse(S.daily.date) - Date.now() < 7 * 864e5; // turning the clock back gives no extra tries, but a badly wrong clock does not lock dailies for years
-  const twistOf = d => { const k = Object.keys(TWISTS); return k[(dayNo(d) - 1 + k.length * 999) % k.length]; };
+  const twistOf = d => { const k = Object.keys(TWISTS); const i = (dayNo(d) - 1) % k.length; return k[i < 0 ? i + k.length : i || 0]; }; // a phone clock can say any year
 
   /* ---- three goals a day, the same for everyone; progress adds up across runs ---- */
   const GOALS = [['fish', 120, 'Catch 120 fish'], ['gold', 5, 'Catch 5 golden koi'], ['close', 5, 'Make 5 close calls'], ['match', 5, 'Bank 5 one-colour loops'], ['big', 10, 'Bank 10 loops of 8 or more'], ['pike', 2, 'Loop 2 dazed pike'], ['fish', 250, 'Catch 250 fish'], ['score', 60000, 'Score 60,000 in total'], ['runs', 4, 'Finish 4 runs'], ['rare', 2, 'Catch 2 rare fish or better']];
@@ -106,7 +109,7 @@
     if (nx && S.coins < nx.price) o.push({ t: `${nx.name} rope`, n: `${fmt(nx.price - S.coins)} coins to go`, q: S.coins / nx.price });
     for (const id in GROW) if (S.feats[id]) { const [k, a, b] = GROW[id], v = S.life[k], z = v < a ? a : b; if (v < z) o.push({ t: `${FEATS.find(f => f.id === id).n} is growing`, n: `${fmt(v)}/${fmt(z)}`, q: v / z }); }
     if (!S.week.paid && w) o.push({ t: 'Five dailies this week', n: `${w}/${WEEK}`, q: w / WEEK });
-    if (Meta.levelOf(S.pass.xp) < Meta.SEASON.levels) { const v = S.pass.xp % Meta.SEASON.step; o.push({ t: `Season level ${Meta.levelOf(S.pass.xp) + 1}`, n: `${fmt(Meta.SEASON.step - v)} XP to go`, q: v / Meta.SEASON.step }); }
+    if (Meta.levelOf(S.pass.xp) < Meta.SEASON.levels) { const v = S.pass.xp % Meta.SEASON.step; o.push({ t: `Pass level ${Meta.levelOf(S.pass.xp) + 1}`, n: `${fmt(Meta.SEASON.step - v)} XP to go`, q: v / Meta.SEASON.step }); }
     for (const m of jobs()) if (!m.done && m.got < m.need) o.push({ t: m.text, n: `${fmt(m.got)}/${fmt(m.need)}`, q: m.got / m.need });
     TIERS.forEach((t, i) => { const all = SP.filter(q => q.tier === i), got = all.filter(q => S.dex[q.id]).length; if (got && got < all.length) o.push({ t: `Every ${t.name} fish`, n: `${got}/${all.length}`, q: got / all.length }); });
     return o.sort((a, b) => b.q - a.q)[0];
@@ -160,7 +163,6 @@
     const teach = !S.taught;
     const seed = o.seed != null ? o.seed : o.daily ? dailySeed(today()) : Math.floor(Math.random() * Code.seedMax);
     run = { seed, deep: !!o.deep, daily: o.daily ? today() : '', target: o.target || 0, revived: false, coins: 0, done: false, lost: 0, extra: 0, told: {}, found: [], star: null, teach, lesson: teach, fair: 0, hold: 0 };
-    if (run.daily) { S.daily.date = run.daily; S.daily.score = 0; S.daily.share = ''; save(); } // locked before the first touch
     sim = new Sim({ seed, tutorial: teach, twist: run.daily ? twistOf(run.daily) : '', endless: run.deep }); fx = []; parts = []; texts = []; fly = []; won = []; cash = []; veil = 1; shake = shown = flash = bump = count = gasp = pull = 0; tip = reveal = null; A.forget(); $('home').classList.remove('go'); freeze = acc = 0; paused = false; finger = null;
     mode = 'play'; dress(); show(null); $('hud').hidden = false; layout(); hudState = {}; $('hud').classList.toggle('deep', run.deep); hud();
     hint(teach ? 'Draw a loop around some fish' : '');
@@ -185,6 +187,7 @@
       case 'drop': if (e.p && e.p.length > 2) fx.push({ t: 0, d: .28, p: e.p, sink: true }); if (run.teach) hint('Cross your own line to close the loop'); break;
       case 'empty': Sfx.play('empty'); fx.push({ t: 0, d: .3, p: e.p, sink: true, closed: true }); texts.push({ s: 'Empty', c: A.MILK, x: e.c.x, y: e.c.y, z: 26, t: 0, d: .8 }); if (run.teach) hint('No fish in there. Try a bigger loop'); break;
       case 'bank': {
+        spend();
         Sfx.play('bank', e.n); buzz([12, 248, 30]); run.hold = clock + .62; const purse = S.coins;
         fx.push({ t: 0, d: e.n > 9 ? .64 : e.n > 5 ? .54 : .44, cinch: true, n: e.n, pts: e.pts, close: e.close, p: e.p, c: e.c, pike: e.pike, fish: e.fish.map(f => ({ ...f, ...(f.lay ? { x: f.lay.x, y: f.lay.y, a: f.ra, s: f.s * f.lay.z } : {}) })) });
         const x = clamp(e.c.x, 90, W - 90), y = clamp(e.c.y, 90, H - 60);
@@ -239,7 +242,7 @@
     if (run && run.deep) { set('dt', Math.floor(sim.t), v => { $('secs').textContent = Meta.clock(v); }); set('dl', Math.ceil(sim.left), v => { $('bar').classList.toggle('hot', v <= 9); if (v <= 5 && v > 0 && mode === 'play') Sfx.play('tick'); }); } else set('se', Math.ceil(sim.left), v => { $('secs').textContent = v; $('bar').classList.toggle('hot', v <= 10); if (v <= 5 && v > 0 && mode === 'play') Sfx.play('tick'); });
     $('bar').firstElementChild.style.transform = `translateX(${clamp(sim.left / (run && run.deep ? DEEP.line : 75), 0, 1) * 100 - 100}%)`; // the rope runs out
     set('co', sim.combo, v => { $('chip').textContent = `x${v} combo`; $('chip').classList.toggle('on', v > 1); $('chip').classList.toggle('hi', v > 3); });
-    set('cn', Math.round(S.coins - cash.reduce((n, c) => n + c.v, 0)), v => { $('cash').textContent = fmt(v); }); set('lv', run && run.deep ? -sim.wave : S.xp, () => { $('lv').textContent = run && run.deep ? `Wave ${sim.wave}` : `Level ${level(S.xp).l}`; });
+    set('cn', Math.round(S.coins - cash.reduce((n, c) => n + c.v, 0)), v => { $('cash').textContent = fmt(v); }); set('lv', run && run.deep ? -sim.wave : S.xp, () => { $('lv').textContent = run && run.deep ? `Wave ${sim.wave}` : `Rank ${level(S.xp).l}`; });
     set('cq', sim.combo > 1 ? Math.ceil(clamp(sim.comboT / sim.T.comboTime, 0, 1) * 40) * 2.5 : 100, v => { $('chip').style.setProperty('--q', v + '%'); $('chip').classList.toggle('low', v < 30); });
   }
 
@@ -405,7 +408,7 @@
       if (p.st === 'aim' || p.st === 'charge') { g.save(); g.setLineDash([9, 13]); g.lineDashOffset = calm ? 0 : -clock * 60; g.lineCap = 'round'; g.beginPath(); g.moveTo(p.x, p.y); g.lineTo(p.tx, p.ty); g.lineWidth = 11; g.strokeStyle = '#071018'; g.stroke(); g.lineWidth = 5.5; g.strokeStyle = A.WARN; g.stroke(); g.restore(); }
       A.pike(g, body, p.ph, p.ch > 0 ? 'charge' : p.st === 'daze' ? 'roam' : p.st, p.ch > 0 ? clamp((p.ch - .34) / .08, 0, 1) : p.st === 'charge' ? clamp(1.3 - near / 90, .25, 1) : 0);
       if (p.st === 'daze') for (let i = 0; i < 3; i++) A.star(g, p.x + Math.cos(clock * 5 + i * 2.1) * 24, p.y - 18 + Math.sin(clock * 5 + i * 2.1) * 8, 11, A.MILK);
-      if (p.st === 'aim') { const x = clamp(p.x - Math.cos(p.a) * 20, 24, W - 24), y = Math.max(26, p.y - 44); g.fillStyle = A.WARN; A.ell(g, x, y, 21, 21); g.fillStyle = '#071018'; A.ell(g, x, y, 17.5, 17.5); text('!', x, y + 1, 31, A.WARN, 1); }
+      if (p.st === 'aim') { const x = clamp(p.x - Math.cos(p.a) * 56, 24, W - 24), y = clamp(p.y - Math.sin(p.a) * 56, 26, H - 26); g.fillStyle = A.WARN; A.ell(g, x, y, 21, 21); g.fillStyle = '#071018'; A.ell(g, x, y, 17.5, 17.5); text('!', x, y + 1, 31, A.WARN, 1); }
     }
     if (gasp > 0) { g.fillStyle = `rgba(6,12,32,${.7 * gasp})`; g.fillRect(-600, -600, W + 1200, H + 1200); } // cinched it: for a beat there is only the rope
     for (const f of fx) {
@@ -523,7 +526,7 @@
     if (reveal && (reveal.t += dt) >= reveal.d) reveal = null;
     if (!reveal && !toastT && toasts.length) toast(toasts.shift());
     if (mode === 'play') hud();
-    if (mode === 'home' && !$('modal').hidden && turn++ % 2) return; // a covered pond needs only half the frames
+    if (mode === 'home' && !$('modal').hidden) { if (turn++ % 20 === 0) under = $('modal').firstElementChild.getBoundingClientRect().top < 2; if (under || turn % 2) return; } // a pond that is wholly covered is not drawn, a half covered one needs half the frames
     draw(freeze > 0 ? 0 : acc / DT);
   }
 
@@ -535,36 +538,37 @@
       mode = 'offer';
       modal('One more rope?', `<p>You were on <b>${fmt(sim.score)}</b>. Carry on with one last rope.</p>${ad ? '<button class="btn sun" id="r-ad">Continue<small>Watch a short ad</small></button>' : ''}${S.coins >= REVIVE ? `<button class="btn sun" id="r-yes">Continue<small>${REVIVE} coins. You have ${fmt(S.coins)}</small></button>` : ''}<button class="btn milk" id="r-no">Finish run</button>`, results);
       const me = run, live = () => run === me && mode === 'offer' && !run.revived; // a late advert can never revive or end the wrong run
-      const go = () => { if (!live()) return; closeModal(true); run.revived = true; S.pending = { on: false }; save(); run.fair = sim.score; sim.revive(); mode = 'play'; acc = 0; finger = null; say('Back in!', A.SUN); };
+      const go = () => { if (!live()) return; closeModal(true); run.revived = true; S.pending = { on: false }; save(); run.fair = sim.score; sim.revive(); mode = 'play'; stash(); acc = 0; finger = null; say('Back in!', A.SUN); };
       if ($('r-yes')) $('r-yes').onclick = () => { if (mode !== 'offer' || run.revived) return; S.coins -= REVIVE; go(); };
       if ($('r-ad')) $('r-ad').onclick = () => reward('continue', go, () => { if (live()) { closeModal(true); results(); } });
       $('r-no').onclick = () => { closeModal(true); results(); };
     } else results();
   }
-  let adBusy = false;
+  let adBusy = false, under = false;
   function reward(place, ok, no) { // pays only when the provider confirms the view
     const a = Native.ads(); if (!a || adBusy) return; adBusy = true; Sfx.suspend();
     Promise.resolve().then(() => a.show(place)).catch(() => false).then(v => { adBusy = false; Sfx.resume(); v === true ? ok() : no && no(); });
   }
   /* a run that the phone kills is still paid out at the next launch */
-  function stash() { if (run && !run.done && sim.score > 0 && (mode !== 'home')) { S.pending = { on: true, score: sim.score, daily: run.daily, deep: run.deep ? [Math.floor(sim.t), sim.wave] : 0, st: { ...sim.stats } }; save(); } }
+  function stash() { if (run && !run.done && sim.score > 0 && (mode !== 'home')) { S.pending = { on: true, score: sim.score, daily: run.daily, t: sim.t, deep: run.deep ? [Math.floor(sim.t), sim.wave] : 0, st: { ...sim.stats } }; save(); } }
   function settle() {
     const p = S.pending; S.pending = { on: false }; if (!p || !p.on || !Number.isFinite(p.score) || !p.st || typeof p.st !== 'object') return;
-    won = []; award(p.score, p.st, p.daily || '', false, 1, Array.isArray(p.deep) ? p.deep : 0); save(); toast(`Your last run is safe: ${fmt(p.score)}`);
+    won = []; award(p.score, p.st, p.daily || '', false, Number.isFinite(p.t) ? Math.min(1, p.t / 45) : 1, Array.isArray(p.deep) ? p.deep : 0); save(); toast(`Your last run is safe: ${fmt(p.score)}`);
   }
+  const spend = () => { if (run.daily && S.daily.date !== run.daily) { S.daily.date = run.daily; S.daily.score = 0; S.daily.share = ''; save(); } }; // the day's one try is used by the first catch, not by opening it
   function award(s, st, daily, whole, part = 1, deep = 0) { // deep: [seconds, wave] of an endless run.  // part: the share of the coins an abandoned run keeps, so quitting early never pays better than playing on
     st = { ...st, runs: part < 1 ? 0 : 1 }; jobs(); const l0 = level(S.xp).l, p0 = Meta.levelOf(S.pass.xp), was = deep ? S.deep.s : S.best, wasT = S.deep.t, g0 = Object.keys(GROW).map(grown), c0 = S.coins; let bonus = 0, prize = 0;
     if (!deep) { if (s >= 25000) feat('s25'); if (s >= 100000) feat('s100'); } if (whole && s > 0) feat('whole');
-    if (daily) { S.daily.score = s; if (s > 0) { S.daily.days++; bonus = 60; feat('daily'); if (S.daily.days >= 7) feat('week'); prize = weekStep(daily, s); bonus += prize; } }
+    if (daily && S.daily.date === daily) { S.daily.score = s; if (s > 0) { S.daily.days++; bonus = 60; feat('daily'); if (S.daily.days >= 7) feat('week'); prize = weekStep(daily, s); bonus += prize; } }
     const coins = Math.round((Math.min(300, Math.sqrt(s) * .55) + (st.gold || 0) * 10) * (1 + perk() / 100) * part), goal = goalStep(s, st);
-    S.coins += coins + bonus + goal; S.xp += Math.min(deep ? 600 : 1e9, Math.round(s / 100)); S.runs++; if (deep) { Meta.deepRun(S, s, deep[0], deep[1]); Board.send(S.deep); } else S.best = Math.max(S.best, s);
+    S.coins += coins + bonus + goal; S.xp += Math.min(deep ? 600 : 1e9, Math.round(s / 100)); if (s > 0 && part >= 1) S.runs++; if (deep) { Meta.deepRun(S, s, deep[0], deep[1]); Board.send(S.deep); } else S.best = Math.max(S.best, s);
     S.pass.xp += Math.round((Meta.runXp(s, !!daily) + (deep && s > 0 ? Math.min(100, Math.round(deep[0] / 3)) : 0)) * part); Meta.missionStep(S, { score: s, st, daily: !!daily, deep: !!deep, full: part >= 1, rare: st.rare, pond: pond().id, rope: rope().id }); let seen = 0; if (s > 0 && !S.been.includes(pond().id)) { S.been.push(pond().id); if (S.been.length > 1) S.coins += seen = 100; } // a small reward for exploring
     for (const [a, b] of ['fish', 'gold', 'close', 'match', 'big', 'pike', 'rare', 'myth'].map(q => [q, q])) S.life[a] += st[b] || 0; S.life.loop = Math.max(S.life.loop, st.best || 0);
     if (s > 0 && !deep) S.top = S.top.concat({ s, d: today() }).sort((a, b) => b.s - a.s).slice(0, 5);
     const l1 = level(S.xp).l; S.coins += (l1 - l0) * 50; return { coins, bonus, goal, l0, l1, was, wasT, prize, c0, seen, p0, p1: Meta.levelOf(S.pass.xp), grew: Object.keys(GROW).filter((id, i) => S.feats[id] && !won.some(f => f.id === id) && grown(id) > g0[i]) };
   }
   function results() {
-    if (run.done) return; run.done = true; mode = 'over'; S.pending = { on: false };
+    if (run.done) return; run.done = true; mode = 'over'; S.pending = { on: false }; if (sim.score || run.why !== 'quit') spend();
     const s = sim.score, st = sim.stats, R = award(s, st, run.daily, run.why === 'time' && sim.ropes === 3 && !run.revived, run.why === 'quit' ? Math.min(1, sim.t / 45) : 1, run.deep ? [Math.floor(sim.t), sim.wave] : 0), wasBest = R.was, L1 = level(S.xp), ups = R.l1 - R.l0, beat = s > wasBest && s > 0;
     run.coins = R.coins; if (!run.lesson && !run.dared) S.miss++; if (run.daily) S.daily.share = shareText(); save();
     $('o-title').textContent = run.daily ? `Daily pond ${dayNo(run.daily)}` : run.target ? (s > run.target ? 'You beat your friend!' : 'Not this time') : beat && wasBest ? 'New best!' : run.deep && sim.t > R.wasT + 1 && R.wasT ? 'Your longest yet!' : s ? 'Nice haul' : 'They got away';
@@ -574,11 +578,11 @@
     if (!calm && R.coins) setTimeout(() => { if (mode !== 'over' || $('over').hidden) return; const b = $('o-coins'); for (let i = 0; i < 9; i++) { const c = document.createElement('i'); c.className = 'cn spill'; c.style.cssText = `--x:${(i - 3) * 19}px;--y:${26 + i % 3 * 13}px;animation-delay:${i * 45}ms`; c.onanimationend = () => c.remove(); b.append(c); } Sfx.play('pay', 5); }, 700);
     $('o-near').textContent = run.daily ? `This week ${fmt(S.week.sum)}${S.week.last ? `. Last week ${fmt(S.week.last)}` : ''}` : run.target ? (s > run.target ? `Ahead by ${fmt(s - run.target)}` : `Short by ${fmt(run.target - s + 1)}`) : run.lost > Math.max(300, wasBest * .04) ? `Your snapped loop was worth ${fmt(run.lost)}` : !beat && s >= wasBest * .75 && s > 0 ? `So close! ${fmt(wasBest - s + 1)} off a new best` : beat ? (wasBest ? `Old best: ${fmt(wasBest)}` : 'Your first score to beat') : `Best: ${fmt(bestOf())}`;
     const extra = R.bonus + R.goal + run.extra, why = 'from ' + [R.bonus && 'daily', R.goal && 'goals', run.extra && 'fish'].filter(Boolean).join(', ').replace(/, ([^,]*)$/, ' and $1'); $('o-coins').innerHTML = `${coin}+${R.coins}${extra ? `<small>+${fmt(extra)} ${why}</small>` : ''}`;
-    const bar = $('x-b'), me1 = run, on1 = () => run === me1 && mode === 'over', name = () => { $('x-l').textContent = `Level ${L1.l}`; $('x-r').textContent = `${fmt(L1.xp)}/${fmt(L1.need)}`; }, fill = () => { bar.style.width = L1.xp / L1.need * 100 + '%'; }; $('x-l').classList.remove('up'); bar.style.transition = ''; bar.style.width = '0'; name();
-    if (ups && !calm) { $('x-l').textContent = `Level ${R.l0}`; $('x-r').textContent = ''; } requestAnimationFrame(() => requestAnimationFrame(() => { if (!on1()) return; if (!ups || calm) return fill(); bar.style.width = '100%'; setTimeout(() => { if (!on1()) return; name(); $('x-l').classList.add('up'); Sfx.play('win'); buzz(20); bar.style.transition = 'none'; bar.style.width = '0'; void bar.offsetWidth; bar.style.transition = ''; fill(); }, 1450); })); // the bar fills, the level turns over, and it starts again
+    const bar = $('x-b'), me1 = run, on1 = () => run === me1 && mode === 'over', name = () => { $('x-l').textContent = `Rank ${L1.l}`; $('x-r').textContent = `${fmt(L1.xp)}/${fmt(L1.need)}`; }, fill = () => { bar.style.width = L1.xp / L1.need * 100 + '%'; }; $('x-l').classList.remove('up'); bar.style.transition = ''; bar.style.width = '0'; name();
+    if (ups && !calm) { $('x-l').textContent = `Rank ${R.l0}`; $('x-r').textContent = ''; } requestAnimationFrame(() => requestAnimationFrame(() => { if (!on1()) return; if (!ups || calm) return fill(); bar.style.width = '100%'; setTimeout(() => { if (!on1()) return; name(); $('x-l').classList.add('up'); Sfx.play('win'); buzz(20); bar.style.transition = 'none'; bar.style.width = '0'; void bar.offsetWidth; bar.style.transition = ''; fill(); }, 1450); })); // the bar fills, the level turns over, and it starts again
     if (run.star && !run.daily) $('o-line').innerHTML += `<span class="star" style="--r:${A.RARITY[run.star.q.tier]}"><canvas data-a="sp:${run.star.q.id}" width="300" height="174"></canvas><em>Best catch</em><b>${run.star.q.name}</b></span>`; $('o-line').querySelectorAll('canvas').forEach(paint);
     const nw = won.map(f => `<button data-go="album">${f.n} joined your pond<span>Album</span></button>`);
-    if (ups) { nw.unshift(`<button data-go="records">Level ${L1.l}! +${ups * 50} coins<span>Records</span></button>`); A.PONDS.filter(p => p.level && p.level > R.l0 && p.level <= R.l1).forEach(p => nw.unshift(`<button data-go="shop">New pond: ${p.name}<span>Shop</span></button>`)); }
+    if (ups) { nw.unshift(`<button data-go="records">Rank ${L1.l}! +${ups * 50} coins<span>Records</span></button>`); A.PONDS.filter(p => p.level && p.level > R.l0 && p.level <= R.l1).forEach(p => nw.unshift(`<button data-go="shop">New pond: ${p.name}<span>Shop</span></button>`)); }
     R.grew.forEach(id => nw.push(`<button data-go="album">${FEATS.find(f => f.id === id).n} has grown<span>Album</span></button>`));
     if (R.prize) nw.unshift('<button data-go="goals">Five dailies this week: +200 coins<span>Week</span></button>');
     const nx = A.ROPES.find(forSale); if (nx && !nw.length && s && S.coins >= nx.price && R.c0 < nx.price) nw.push(`<button data-go="shop" class="soft">${nx.name} rope: ready to buy<span>Shop</span></button>`);
@@ -588,7 +592,7 @@
     if (run.found.length) nw.unshift(`<button data-go="album">${run.found.length > 1 ? run.found.length + ' new fish found' : 'New fish: ' + SP[run.found[0]].name}<span>${Object.keys(S.dex).length}/${SP.length}</span></button>`), $('o-new').innerHTML = nw.slice(0, 2).join('');
     if (run.dared) nw.unshift(`<button data-go="shop">Dare done: ${run.dared.text}<span>+${run.dared.pay}</span></button>`), $('o-new').innerHTML = nw.slice(0, 2).join('');
     if (run.daily) nw.unshift(`<button data-go="goals">Tomorrow: ${TWISTS[twistOf(new Date(Date.parse(run.daily) + 864e5).toISOString().slice(0, 10))].name}<span>${days(S.week.mask)} of ${WEEK} this week</span></button>`), $('o-new').innerHTML = nw.slice(0, 2).join('');
-    $('b-again').textContent = run.lesson && due ? (due.daily ? "Play today's daily" : "Fish your friend's pond") : run.daily ? 'Free play' : run.target && !run.beat ? 'Try again' : 'Play again';
+    $('b-again').textContent = run.lesson && due ? (due.deep ? 'Go to Endless' : due.daily ? "Play today's daily" : "Fish your friend's pond") : run.daily ? 'Free play' : run.target && !run.beat ? 'Try again' : 'Play again';
     if (!(run.lesson && due)) { const d = dare(), e = document.createElement('small'); e.textContent = `Dare: ${d.text}. +${d.pay} coins`; $('b-again').append(e); }
     if (run.deep) nw.unshift('<button data-go="board">World leaderboard<span>See your place</span></button>'), $('o-new').innerHTML = nw.slice(0, 2).join('');
     const ad = Native.ads(); $('b-double').hidden = !ad || !run.coins; $('b-double').disabled = false; $('b-double').innerHTML = 'Double coins<small>Watch a short ad</small>';
@@ -609,7 +613,7 @@
       A.rope(p, poly, true, rope(), .5, j ? 5 : 7); p.fillStyle = A.INK; A.ell(p, x + r * .72, y - r * .66, j ? 17 : 24, j ? 17 : 24); p.fillStyle = A.SUN; p.textAlign = 'center'; p.textBaseline = 'middle'; p.font = `${j ? 16 : 24}px Chango, sans-serif`; p.fillText(b.n, x + r * .72, y - r * .66 + 1);
     });
     if (!top.length) { p.fillStyle = A.MILK; p.textAlign = 'center'; p.font = '24px Chango, sans-serif'; p.fillText('An empty net', 180, 215); }
-    p.restore(); p.fillStyle = A.INK; p.textAlign = 'left'; p.textBaseline = 'alphabetic'; p.font = `${sim.score > 99999 ? 28 : 33}px Chango, sans-serif`; p.fillText(fmt(sim.score), 16, 457); p.font = '600 14px Outfit, sans-serif'; p.fillText(run.daily ? `Daily pond ${dayNo(run.daily)}` : !sim.score || run.lesson ? `Biggest loop ${sim.stats.best}` : `Friend code ${Code.make(run.seed, run.revived ? run.fair : sim.score)}`, 17, 482);
+    p.restore(); p.fillStyle = A.INK; p.textAlign = 'left'; p.textBaseline = 'alphabetic'; p.font = `${sim.score > 99999 ? 28 : 33}px Chango, sans-serif`; p.fillText(fmt(sim.score), 16, 457); p.font = '600 14px Outfit, sans-serif'; p.fillText(run.daily ? `Daily pond ${dayNo(run.daily)}` : !sim.score || run.lesson || run.deep ? `Biggest loop ${sim.stats.best}` : `Friend code ${Code.make(run.seed, run.revived ? run.fair : sim.score)}`, 17, 482);
     try { $('poster').src = c.toDataURL('image/png'); } catch (e) { /* poster is decorative */ } // on screen the seal is stamped on after
     p.save(); p.translate(306, 456); p.rotate(-.07); p.fillStyle = A.ORANGE; p.fillRect(-50, -21, 100, 42); p.fillStyle = A.MILK; p.textAlign = 'center'; p.textBaseline = 'middle'; p.font = '17px Chango, sans-serif'; p.fillText('Tautline', 0, 1); p.restore();
     blob = null; const pr = $('poster').parentElement; pr.classList.remove('new'); void pr.offsetWidth; pr.classList.add('new'); try { c.toBlob(b => { blob = b; }); } catch (e) { /* poster is decorative */ }
@@ -632,10 +636,11 @@
   function closeModal(quiet) { $('modal').hidden = true; buying = ''; for (const i of ['home', 'over']) $(i).inert = false; const f = onX; onX = null; if (!quiet && f) f(); if (mode === 'home') home(); if ($('modal').hidden && back && back.isConnected && back !== document.body) back.focus({ preventScroll: true }); }
   function home() {
     if (mode !== 'home') { if (mode) veil = 1; mode = 'home'; cash = []; sim = new Sim({ seed: (Math.random() * 2 ** 32) >>> 0, tutorial: true }); fx = []; parts = []; texts = []; fly = []; freeze = acc = shake = 0; reveal = null; toasts = []; A.forget(); }
+    meet();
     hero = S.catches.length ? S.catches[0].id : 'goldfish'; dress(); show('home'); hint(''); layout(); $('app').style.background = pond().deep;
-    const lv = level(S.xp); $('b-level').innerHTML = `<u>${icon('star')}<b>${lv.l}</b></u>Level ${lv.l}<i><b style="width:${lv.xp / lv.need * 100}%"></b></i>`; $('b-coins').textContent = S.coins > 99999 ? fmt(Math.floor(S.coins / 1000)) + 'k' : fmt(S.coins); $('best').textContent = S.best ? `Best ${fmt(S.best)}` : 'One thumb. 75 seconds';
+    const lv = level(S.xp); $('b-level').innerHTML = `<u>${icon('star')}<b>${lv.l}</b></u>Rank ${lv.l}<i><b style="width:${lv.xp / lv.need * 100}%"></b></i>`; $('b-coins').textContent = S.coins > 99999 ? fmt(Math.floor(S.coins / 1000)) + 'k' : fmt(S.coins); $('best').textContent = S.best ? `Best ${fmt(S.best)}` : 'One thumb. 75 seconds';
     const d = dailyDone(), wd = week(today());
-    const tw = TWISTS[twistOf(today())]; $('e-s').textContent = S.deep.s ? `Best ${fmt(S.deep.s)}` : 'World scores'; $('d-t').textContent = d ? `Daily: ${fmt(S.daily.score)}` : `Daily: ${tw.name}`; $('d-s').textContent = d ? `Tap to share. Tomorrow: ${TWISTS[twistOf(new Date(Date.now() + 864e5).toISOString().slice(0, 10))].name}` : tw.note; $('b-daily').classList.toggle('done', d); const hm = d ? medal(S.daily.date, S.daily.score) : 0; $('d-m').innerHTML = hm ? disc(hm) : '<svg class="i ln"><use href="#l-sun"/></svg>';
+    const tw = TWISTS[twistOf(today())]; $('e-s').textContent = S.deep.s ? `Best ${fmt(S.deep.s)}` : 'World scores'; $('d-t').textContent = d ? `Daily: ${fmt(S.daily.score)}` : `Daily: ${tw.name}`; $('d-s').textContent = d ? `Tap to share. Tomorrow: ${TWISTS[twistOf(new Date(Date.now() + 864e5).toISOString().slice(0, 10))].name}` : 'One try a day'; $('b-daily').classList.toggle('done', d); const hm = d ? medal(S.daily.date, S.daily.score) : 0; $('d-m').innerHTML = hm ? disc(hm) : '<svg class="i ln"><use href="#l-sun"/></svg>';
     const gs = goals(), gd = gs.filter(q => q.got >= q.need).length; $('b-goals').innerHTML = icon('goal') + (gd === 3 ? 'Goals done' : `Goals ${gd}/3`); const wt = due2(), ws = wt.visit + wt.jobs + wt.awards, wp = Meta.passWaiting(S, Shop.owned); $('b-goals').classList.toggle('hot', ws > 0); $('b-goals').setAttribute('aria-label', `Rewards. Goals ${gd} of 3${ws ? `, ${ws} to claim` : ''}`); $('n-pass').textContent = wp || '';
     $('moons').innerHTML = Array.from({ length: 7 }, (_, i) => `<i class="${S.week.mask >> i & 1 ? 'on m' + Math.floor(S.week.med / 4 ** i) % 4 : ''}${i === wd ? ' now' : ''}"></i>`).join('');
     const n = Object.keys(S.feats).length - S.seen + Math.max(0, Object.keys(S.dex).length - S.dexSeen); $('n-album').textContent = n > 0 ? n : ''; room();
@@ -659,7 +664,7 @@
   function album(tab) {
     tab = tab === 'friends' ? tab : 'fish'; S.seen = Object.keys(S.feats).length; S.dexSeen = Object.keys(S.dex).length; save();
     const n = S.dexSeen, tabs = `<div class="tabs" role="tablist"><button role="tab" data-tab="fish" aria-selected="${tab === 'fish'}">Fish ${n}/${SP.length}</button><button role="tab" data-tab="friends" aria-selected="${tab !== 'fish'}">Pond friends ${S.seen}/${FEATS.length}</button></div>`;
-    if (tab === 'friends') modal('Album', tabs + `<p>Each feat brings a new fish to your pond. Some grow as you keep playing.</p><div class="grid">${FEATS.map(f => `<div class="cell ${S.feats[f.id] ? '' : 'no'}"><canvas data-a="fish:${f.id}"></canvas>${S.feats[f.id] ? f.n : '???'}<span>${!S.feats[f.id] || !GROW[f.id] ? f.d : grown(f.id) > 1 ? 'Fully grown' : `${fmt(S.life[GROW[f.id][0]])}/${fmt(GROW[f.id][1 + grown(f.id)])} to grow`}</span></div>`).join('')}</div>`);
+    if (tab === 'friends') modal('Album', tabs + `<p>Each feat brings a new fish to your pond. Some grow as you keep playing.</p><div class="grid">${FEATS.map(f => `<div class="cell ${S.feats[f.id] ? '' : 'no'}"><canvas data-a="fish:${f.id}"${S.feats[f.id] ? '' : ' data-dark="1"'}></canvas>${S.feats[f.id] ? f.n : '???'}<span>${!S.feats[f.id] || !GROW[f.id] ? f.d : grown(f.id) > 1 ? 'Fully grown' : `${fmt(S.life[GROW[f.id][0]])}/${fmt(GROW[f.id][1 + grown(f.id)])} to grow`}</span></div>`).join('')}</div>`);
     else modal('Album', tabs + `<div class="dexbar"><i><b style="width:${n / SP.length * 100}%"></b></i><span>${n === SP.length ? 'Collection complete!' : `${SP.length - n} still to find`}</span></div>`
       + (S.catches.length ? `<h3>Best catches</h3><ol class="top5">${S.catches.map(q => { const f = SP.find(x => x.id === q.id); return `<li><canvas data-a="sp:${f.id}"></canvas><b>${f.name}</b><span>+${fmt(q.v)}</span></li>`; }).join('')}</ol>` : '')
       + TIERS.map((t, i) => { const l = SP.filter(f => f.tier === i), got = l.filter(f => S.dex[f.id]).length; return `<h3 class="tier" style="--r:${A.RARITY[i]}"><u></u>${t.name}<span>${got}/${l.length}. ${S.sets[i] ? 'Set bonus won' : `Find all for ${fmt(SETS[i])} coins`}</span></h3><div class="grid ${i > 4 ? 'w' : ''}">${l.map(f => { const d = S.dex[f.id]; return `<div class="cell sp ${['', '', '', '', 'top', 'myth'][i]} ${d ? '' : 'un'}" style="--r:${A.RARITY[i]}"><canvas data-a="sp:${f.id}" ${d ? '' : 'data-dark="1"'}></canvas>${d ? '' : icon('lock').replace('"i"', '"i lk"')}${d ? f.name : '???'}${d ? `<u class="pt">+${fmt(f.val)}</u>` : ''}<span>${d ? `Caught ${fmt(d[0])}<br>Best +${fmt(d[1])}${HABIT[f.id] ? `<i>${HABIT[f.id][1]}</i>` : ''}` : `${fmt(f.val)} points`}</span></div>`; }).join('')}</div>`; }).join('')
@@ -679,10 +684,10 @@
   }
   function records() {
     const l = level(S.xp);
-    modal('Your records', `<div class="xp"><span>Level ${l.l}</span><i><b style="width:${l.xp / l.need * 100}%"></b></i><span>${fmt(l.xp)}/${fmt(l.need)}</span></div><div class="stats">${[['Best score', S.best], ['Biggest loop', S.life.loop], ['Fish caught', S.life.fish], ['Close calls', S.life.close]].map(([a, b]) => `<div><b>${fmt(b)}</b>${a}</div>`).join('')}</div><h3>Top runs</h3>${S.top.length ? `<ol class="top5">${S.top.map(t => `<li><b>${fmt(t.s)}</b><span>${new Date(t.d + 'T12:00:00').toLocaleDateString('en-GB', { day: 'numeric', month: 'short' })}</span></li>`).join('')}</ol>` : '<p>Finish a run to set your first score.</p>'}<p class="note">Kept on this device.</p>`);
+    modal('Your records', `<div class="xp"><span>Rank ${l.l}</span><i><b style="width:${l.xp / l.need * 100}%"></b></i><span>${fmt(l.xp)}/${fmt(l.need)}</span></div><div class="stats">${[['Best score', S.best], ['Biggest loop', S.life.loop], ['Fish caught', S.life.fish], ['Close calls', S.life.close]].map(([a, b]) => `<div><b>${fmt(b)}</b>${a}</div>`).join('')}</div><h3>Top runs</h3>${S.top.length ? `<ol class="top5">${S.top.map(t => `<li><b>${fmt(t.s)}</b><span>${new Date(t.d + 'T12:00:00').toLocaleDateString('en-GB', { day: 'numeric', month: 'short' })}</span></li>`).join('')}</ol>` : '<p>Finish a run to set your first score.</p>'}<p class="note">Kept on this device.</p>`);
   }
   /* ---- today, this week, and for the long run ---- */
-  const lvl = () => level(S.xp).l, dice = s => rng32(hash(s)), jobs = () => Meta.mission(S, Date.now(), dice), due2 = () => { jobs(); return Meta.waiting(S, Date.now(), lvl()); };
+  const lvl = () => level(S.xp).l, dice = s => rng32(hash(s)), jobs = () => Meta.mission(S, Date.now(), dice), due2 = () => { jobs(); if (S.jobs.late) { const n = S.jobs.late; S.jobs.late = 0; save(); toast(`Last week\u2019s ${n > 1 ? n + ' missions' : 'mission'} paid: +${fmt(n * Meta.PAY)} coins`); } return Meta.waiting(S, Date.now(), lvl()); };
   const nameOf = o => o.t === 'coins' ? `${fmt(o.n)} coins` : o.t === 'rope' ? `${A.ROPES.find(r => r.id === o.id).name} rope` : o.t === 'pond' ? `${A.PONDS.find(p => p.id === o.id).name} pond` : `${Meta.PRINTS.find(p => p.id === o.id).name} print`;
   const rarOf = o => o.t === 'rope' ? A.ROPES.find(r => r.id === o.id).r : o.t === 'pond' ? 4 : 1, artOf = (o, big) => o.t === 'coins' ? `<span class="sum">${coin}${fmt(o.n)}</span>` : `<canvas data-a="${o.t}:${o.id}"${big ? ' data-big="1"' : ''}></canvas>`;
   const bar3 = (text, got, need, end) => `<div class="goal ${got >= need ? 'ok' : ''}"><span>${text}</span><em>${end || `${fmt(got)}/${fmt(need)}`}</em><i><b style="width:${got / need * 100}%"></b></i></div>`;
@@ -718,7 +723,7 @@
   let passBack = false;
   function pass(at) {
     const xp = S.pass.xp, l = Meta.levelOf(xp), N = Meta.SEASON, own = Shop.owned, sea = Meta.season(Date.now()), full = l >= N.levels, into = full ? N.step : xp % N.step, wait = Meta.passWaiting(S, own), old = !$('modal').hidden && $('m-b').dataset.sec === 'pass' ? $('modal').firstElementChild.scrollTop : -1;
-    const cell = (it, n, k) => { if (!it) return '<span class="pc none"></span>'; const done = S.pass[k].includes(n), open = n <= l, can = open && !done && (k === 'f' || own); return `<button class="pc ${k} ${done && (k === 'f' || own) ? 'done' : ''} ${can ? 'can' : ''}" style="--r:${A.RARITY[rarOf(it)]}" data-pass="${k}" data-n="${n}" aria-label="Level ${n}, ${k === 'p' ? 'Premium' : 'free'}: ${nameOf(it)}. ${can ? 'Claim' : done ? 'Claimed' : 'Preview'}">${artOf(it)}<b>${it.t === 'coins' ? 'coins' : it.t === 'rope' ? A.ROPES.find(r => r.id === it.id).name : nameOf(it)}</b><em>${can ? 'Claim' : done && (k === 'f' || own) ? 'Claimed' : k === 'p' && !own ? icon('lock') + (open ? 'Ready' : 'Premium') : icon('lock') + 'Level ' + n}</em></button>`; };
+    const cell = (it, n, k) => { if (!it) return '<span class="pc none"></span>'; const done = S.pass[k].includes(n), open = n <= l, can = open && !done && (k === 'f' || own); return `<button class="pc ${k} ${done && (k === 'f' || own) ? 'done' : ''} ${can ? 'can' : ''}" style="--r:${A.RARITY[rarOf(it)]}" data-pass="${k}" data-n="${n}" aria-label="Level ${n}, ${k === 'p' ? 'Premium' : 'free'}: ${nameOf(it)}. ${can ? 'Claim' : done ? 'Claimed' : 'Preview'}">${artOf(it)}<b>${it.t === 'coins' ? 'coins' : it.t === 'rope' ? A.ROPES.find(r => r.id === it.id).name : nameOf(it)}</b><em>${can ? 'Claim' : done && (k === 'f' || own) ? 'Claimed' : k === 'p' && !own ? icon('lock') + (open ? 'Yours with Premium' : 'Premium') : icon('lock') + 'Level ' + n}</em></button>`; };
     modal('Season pass', `<div class="ph"><div><b>${N.name}</b><span>${own ? 'Premium owned' : 'Free track'}${sea.left !== null && !sea.over ? `. ${sea.left} day${sea.left === 1 ? '' : 's'} left` : ''}</span></div><u>${l}</u></div><div class="xp"><span>Level ${l}</span><i><b style="width:${into / N.step * 100}%"></b></i><span>${full ? 'Complete' : `${fmt(into)}/${fmt(N.step)} XP`}</span></div>
       ${own ? '' : sea.over ? '<p>This season is over, so its Premium track is no longer sold. The free track is still yours to finish.</p>' : `<button class="btn sun" id="p-buy">See the Premium track<small>20 ropes, 2 ponds and 8 prints. Looks only</small></button>`}${wait > 1 ? `<button class="btn" id="p-all">Claim all ${wait}</button>` : ''}
       <div class="ptop" aria-hidden="true"><span>Free</span><span>Premium</span></div><div class="track">${Array.from({ length: N.levels }, (_, i) => `<div class="pr ${i + 1 <= l ? 'in' : ''} ${i + 1 === l ? 'here' : ''}">${cell(Meta.FREE[i], i + 1, 'f')}<u>${i + 1}</u>${cell(Meta.PREMIUM[i], i + 1, 'p')}</div>`).join('')}</div><p class="note">Earn XP from every run, today's goals and weekly missions. ${own ? 'Your pass never runs out: finish it whenever you like.' : 'A Premium pass never runs out once you own it. Rewards for levels you have already reached are yours at once.'}</p>`);
@@ -727,15 +732,15 @@
   }
   function claimAll() { const got = []; for (let n = 1; n <= Meta.levelOf(S.pass.xp); n++) for (const k of ['f', 'p']) { const it = Meta.claimPass(S, n, k, Shop.owned); if (it) got.push(it); } save(); if (got.length) unveil(got, () => pass(true)); }
   function offer(msg) { // exactly what is sold, for how much, and that it is one payment
-    const sea = Meta.season(Date.now()), best = ['aurora', 'lava', 'spine', 'peacock'], ready = Meta.levelOf(S.pass.xp);
-    modal('Premium track', `<div class="show4">${best.map(id => `<div><canvas data-a="rope:${id}" data-big="1"></canvas><b>${A.ROPES.find(r => r.id === id).name}</b></div>`).join('')}</div><ul class="inc"><li><b>20 ropes</b> you can't get any other way</li><li><b>2 ponds:</b> Volcanic Waters and Sunken Ruins</li><li><b>8 prints</b> to frame your catches</li><li><b>${ready} of 30 levels</b> already reached, ready to claim at once</li></ul><p>Everything here changes how the game looks, never your score. You still earn each level by playing. One payment, no subscription${sea.left !== null ? `, for the season that ends in ${sea.left} day${sea.left === 1 ? '' : 's'}` : ''}. Once it's yours it never runs out.</p><p class="err" role="alert" id="p-err">${msg || ''}</p>
+    const sea = Meta.season(Date.now()), best = ['spine', 'peacock', 'lava', 'aurora'], ready = Meta.levelOf(S.pass.xp);
+    modal('Premium track', `<div class="show4">${best.map(id => `<div><canvas data-a="rope:${id}" data-big="1"></canvas><b>${A.ROPES.find(r => r.id === id).name}<small>Pass level ${Meta.passLevel('rope', id)}</small></b></div>`).join('')}</div><ul class="inc"><li><b>20 ropes</b> you can't get any other way</li><li><b>2 ponds:</b> Volcanic Waters and Sunken Ruins</li><li><b>8 prints</b> to frame your catches</li><li><b>${ready} of 30 levels</b> already reached, ready to claim at once</li></ul><p>Everything here changes how the game looks, never your score. You earn each level by playing. Playing most days, the whole pass takes about three weeks. Playing now and then, about six. One payment, no subscription${sea.left !== null ? `, for the season that ends in ${sea.left} day${sea.left === 1 ? '' : 's'}` : ''}. Once it's yours it never runs out.</p><p class="err" role="alert" id="p-err">${msg || ''}</p>
       ${Shop.can ? Shop.price ? `<button class="btn sun" id="p-pay">Buy for ${Shop.price}</button>` : '<button class="btn" id="p-try">The store can\u2019t be reached<small>Tap to try again</small></button>' : '<p class="soon">Premium is sold in the iPhone and Android app.</p>'}${Shop.can ? '<button class="lnk" id="p-res">Restore purchases</button>' : ''}`, () => pass());
     $('m-b').dataset.sec = 'offer'; cellArt($('m-b')); const say2 = t => { if ($('p-err')) $('p-err').textContent = t; };
     if ($('p-pay')) $('p-pay').onclick = async () => { const b = $('p-pay'); if (b.disabled) return; b.disabled = true; say2(''); Sfx.suspend(); const r = await Shop.buy(); Sfx.resume(); if (r === 'owned') return welcome(); b.disabled = false; say2(r === 'closed' ? 'Nothing was bought.' : r === 'waiting' ? 'Waiting for approval. Premium opens by itself once it\u2019s approved.' : 'That didn\u2019t go through. If you were charged, tap Restore purchases.'); };
     if ($('p-try')) $('p-try').onclick = async () => { $('p-try').disabled = true; await Shop.start(); if ($('p-try')) offer(Shop.price ? '' : 'Still no answer. Check your connection.'); }; if ($('p-res')) $('p-res').onclick = () => restore(say2);
   }
   async function restore(say2) { say2('Asking the store\u2026'); const r = await Shop.restore(); if (r === 'owned') welcome(); else say2(r === 'none' ? 'No Premium pass was found on this account.' : 'The store can\u2019t be reached. Try again later.'); }
-  function welcome() { if ($('modal').hidden || !['offer', 'set'].includes($('m-b').dataset.sec)) return; Sfx.play('win'); buzz(40); modal('Premium is yours', '<div class="unv" style="--r:#ffb31a"><canvas data-a="rope:aurora" data-big="1"></canvas></div><p>Thank you! Every Premium reward for the levels you have reached is ready to claim.</p><button class="btn big" id="w-go">Open the pass</button>', () => pass(true)); $('m-b').dataset.sec = 'won'; cellArt($('m-b')); $('w-go').onclick = () => closeModal(); }
+  function welcome() { if ($('modal').hidden || !['offer', 'set'].includes($('m-b').dataset.sec)) return; Sfx.play('win'); buzz(40); const mine = Meta.PREMIUM.slice(0, Meta.levelOf(S.pass.xp)).filter(o => o.t === 'rope'), top = mine.reduce((a, b) => rarOf(b) > rarOf(a) ? b : a).id; modal('Premium is yours', `<div class="unv" style="--r:#ffb31a"><canvas data-a="rope:${top}" data-big="1"></canvas></div><p>Thank you! Every Premium reward for the levels you have reached is ready to claim.</p><button class="btn big" id="w-go">Open the pass</button>`, () => pass(true)); $('m-b').dataset.sec = 'won'; cellArt($('m-b')); $('w-go').onclick = () => closeModal(); }
   const worth = o => o.t === 'coins' ? 0 : rarOf(o) + (o.t === 'print' ? 1 : 1.5);
   function unveil(list, then) { // each prize gets its moment, and rarer ones a bigger one
     const o = list[0], many = list.length, best = list.slice().sort((a, b) => worth(b) - worth(a))[0], it = many > 1 ? best : o, r = it.t === 'coins' ? 1 : rarOf(it), sum = list.reduce((n, q) => n + (q.t === 'coins' ? q.n : 0), 0), use = many === 1 && it.t !== 'coins'; Sfx.play(r > 2 || it.t !== 'coins' ? 'win' : 'pay', 5); buzz(20 + r * 8);
@@ -772,7 +777,7 @@
       const fresh1 = !has(r); if (!has(r)) { if (S.coins >= r.price && buying !== r.id) { buying = r.id; buyAt = performance.now(); return shop(); } if (S.coins >= r.price && performance.now() - buyAt < 400) return; buying = ''; if (S.coins < r.price) return shop(`${fmt(r.price - S.coins)} more needed`); S.coins -= r.price; S.ropes.push(r.id); Sfx.play('win'); }
       buying = ''; S.rope = r.id; save(); dress(); if (fresh1 && r.r > 2) return unveil([{ t: 'rope', id: r.id }], () => shop('', 'ropes')); shop();
     } else if (b.dataset.pond) {
-      buying = ''; const p = A.PONDS.find(x => x.id === b.dataset.pond); if (!hasPond(p)) return shop(p.pass ? 'Earned in the season pass' : `Reach level ${p.level} first`);
+      buying = ''; const p = A.PONDS.find(x => x.id === b.dataset.pond); if (!hasPond(p)) return shop(p.pass ? 'Earned in the season pass' : `Reach rank ${p.level} first`);
       S.pond = p.id; save(); shop();
     } else { const s = b.dataset.set; S.set[s] = !S.set[s]; save(); b.setAttribute('aria-checked', S.set[s]); Sfx.set(s, S.set[s]); if (s === 'haptics') buzz(30); }
   });
@@ -781,8 +786,8 @@
     modal('Settings', switches() + '<button class="btn sun" id="s-how">Replay the lesson</button>' + (Shop.can ? '<button class="btn" id="s-res">Restore purchases</button><p class="err" role="alert" id="s-err"></p>' : '') + '<button class="lnk" id="s-priv">Privacy</button><button class="lnk" id="s-reset">Erase my progress</button><p class="note">Tautline 1.0</p>');
     $('m-b').dataset.sec = 'set'; if ($('s-res')) $('s-res').onclick = () => restore(t => { if ($('s-err')) $('s-err').textContent = t; });
     $('s-how').onclick = () => { S.taught = false; save(); closeModal(true); start(); };
-    $('s-priv').onclick = () => { modal('Privacy', '<p>Tautline collects no personal data. It has no accounts, no adverts and no tracking.</p><p>Your scores and settings are saved on your device, and in your phone\u2019s own backup if you use one. Erase them in Settings, or by deleting the app.</p><p>Friend codes hold a pond number and a score, nothing about you. You choose when to share one.</p><p>If you buy the Premium track, Apple or Google takes the payment. The game only learns whether you own it.</p><p>The world leaderboard is run by Apple Game Center or Google Play Games. If you join it, your player name and Endless scores are public there. To remove them, use your Game Center or Play Games settings.</p>' + (Owner.name ? `<p>Made by ${Owner.name.replace(/&/g, '&amp;')}. Contact: ${Owner.email}</p>` : '') + (Owner.policy ? '<button class="btn" id="v-pol">Read the full policy</button>' : ''), settings); if (Owner.policy) $('v-pol').onclick = () => window.open(Owner.policy, '_blank'); };
-    $('s-reset').onclick = e => { if (e.target.dataset.sure) { S = fresh(); save(); try { localStorage.setItem(KEY + '.bak', JSON.stringify(S)); } catch (x) { /* blocked */ } for (const s in S.set) Sfx.set(s, S.set[s]); closeModal(); toast('Progress erased'); } else { e.target.dataset.sure = 1; e.target.textContent = 'Tap again to erase everything. Purchases are kept'; } };
+    $('s-priv').onclick = () => { modal('Privacy', `<p>Tautline collects no personal data. It has no accounts, no adverts and no tracking.</p><p>Your scores and settings are saved on your device, and in your phone\u2019s own backup if you use one. Erase them in Settings, or by deleting the app.${Native.keep ? " Your iCloud keeps a private copy, so a new iPhone can carry on. We can\u2019t see it." : ""}</p><p>Friend codes hold a pond number and a score, nothing about you. You choose when to share one.</p><p>If you buy the Premium track, Apple or Google takes the payment. The game only learns whether you own it.</p><p>The world leaderboard is run by Apple Game Center or Google Play Games. If you join it, your player name and Endless scores are public there. To remove them, use your Game Center or Play Games settings.</p>` + (Owner.name ? `<p>Made by ${Owner.name.replace(/&/g, '&amp;')}. Contact: ${Owner.email}</p>` : '') + (Owner.policy ? '<button class="btn" id="v-pol">Read the full policy</button>' : ''), settings); if (Owner.policy) $('v-pol').onclick = () => window.open(Owner.policy, '_blank'); };
+    $('s-reset').onclick = e => { if (e.target.dataset.sure) { S = Object.assign(fresh(), { n: S.n }); save(); if (Native.keep) Native.keep.set(JSON.stringify(S)); try { localStorage.setItem(KEY + '.bak', JSON.stringify(S)); } catch (x) { /* blocked */ } for (const s in S.set) Sfx.set(s, S.set[s]); closeModal(); toast('Progress erased'); } else { e.target.dataset.sure = 1; e.target.textContent = 'Tap again to erase everything. Purchases are kept'; } };
   }
   function friend() {
     modal('Play a friend', '<p>Enter a friend code to fish the very same pond and beat their score.</p><input type="text" id="f-in" maxlength="14" autocomplete="off" autocapitalize="characters" spellcheck="false" aria-label="Friend code" placeholder="Code"><div class="err" id="f-e" role="alert"></div><button class="btn big" id="f-go">Fish it</button><p class="note">To make a code, finish a run and tap Challenge.</p>');
@@ -791,7 +796,7 @@
   }
   function pause() {
     if (mode !== 'play' || (paused && count <= 0)) return; paused = true; count = shake = 0; dtv = 0; if (finger !== null) { finger = null; if (sim.state === 'draw') { sim.up(); sim.events.length = 0; } } draw(0); stash(); $('toast').hidden = true; // pond messages wait behind the pause sheet
-    modal('Paused', `<button class="btn big" id="p-go">Resume</button>${switches()}<button class="lnk" id="p-end">End this run</button>`, () => { $('toast').hidden = false; count = 1.5; last = performance.now(); });
+    modal('Paused', `<button class="btn big" id="p-go">Resume</button>${switches()}<button class="lnk" id="p-end">End this run</button>${run.daily && sim.score ? `<p class="note">This is today\u2019s one try, so ending it keeps the score you have.</p>` : ''}`, () => { $('toast').hidden = false; count = 1.5; last = performance.now(); });
     $('p-go').onclick = () => closeModal(); $('p-end').onclick = () => { closeModal(true); $('toast').hidden = false; paused = false; if (sim.state === 'held') sim.up(); const ev = sim.events; sim.events = []; ev.forEach(onEvent); reveal = null; freeze = 0; sim.over = true; run.why = 'quit'; results(); };
   }
   function resumeNow() { paused = false; count = acc = 0; last = performance.now(); if (sim.state === 'held' && finger === null) sim.up(); else if (finger !== null && sim.state === 'idle' && tip) sim.down(...tip); } // no finger on the glass, so a held loop banks
@@ -810,8 +815,11 @@
   for (const s in S.set) Sfx.set(s, S.set[s]);
   Board.onsent(b => { if (S.deep.s <= b.s && S.deep.t <= b.t) { S.deep.due = false; save(); } }); Board.start(S.deep);
   Shop.onchange(() => { if (!rope()) return; dress(); const k = $('modal').hidden ? '' : $('m-b').dataset.sec; if (k === 'pass') pass(); else if (k === 'offer' && !Shop.busy) Shop.owned ? welcome() : offer(); else if (mode === 'home' && !k) home(); }); Shop.start();
-  settle(); home(); if (document.fonts) for (const q of ['20px Chango', '700 16px Outfit']) document.fonts.load(q).catch(() => {});
-  Native.restore(KEY).then(v => { if (v && bare && !S.runs && mode === 'home') { S = load(v); settle(); home(); } });
+  const n0 = S.n; try { settle(); } catch (e) { S.pending = { on: false }; } home(); if (document.fonts) for (const q of ['20px Chango', '700 16px Outfit']) document.fonts.load(q).catch(() => {});
+  Native.restore(KEY).then(async v => {
+    const q0 = v && parse(v); if (q0 && (q0.n > n0 || bare && !S.runs)) { if (mode === 'home') { S = load(v); settle(); if ($('modal').hidden) home(); } else other = v; } told = true; if (Native.isApp) save(); if (!Native.keep) return;
+    const hear = q => { other = q; if (mode === 'home' && $('modal').hidden) home(); }; Native.keep.on(hear); const q = await Native.keep.get(); synced = true; if (q) hear(q); else save();
+  });
   requestAnimationFrame(frame);
   window.__cinch = { get sim() { return sim; }, get mode() { return mode; }, get S() { return S; }, get run() { return run; }, get reveal() { return reveal; }, view: () => ({ k, ox, oy }) }; // read-only handle for tests
 })();
