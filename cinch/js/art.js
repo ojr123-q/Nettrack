@@ -162,7 +162,7 @@
   }
   const girth = k => { const f = formOf(k); let m = 0; for (const h of [f.b, f.n]) for (const q of h) for (const c of q) m = Math.max(m, Math.abs(c[1]), Math.abs(c[7]), (Math.abs(c[3]) + Math.abs(c[5])) / 2); return m / (f.e[0] - f.e[1]); }; // half height for each unit of length
   function shadow(g, p, s, k) { ready(p, s, k); g.save(); g.translate(4 * sc, 7 * sc); g.fillStyle = 'rgba(10,42,94,.24)'; g.fill(p.fins); g.fill(p.body); g.restore(); }
-  function cast(g, under, p, s, k, sea) { ready(p, s, k); g.save(); g.clip(under); g.lineJoin = g.lineCap = 'round'; g.strokeStyle = sea; g.lineWidth = Math.max(p.thin ? 2.6 : 3.6, Math.min(8, 4.6 * sc)) + (p.thin ? 3.4 : 5); g.stroke(p.fins); g.stroke(p.body); g.restore(); } // a line of water between two fish, drawn only where they really overlap
+  function cast(g, under, p, s, k, sea) { ready(p, s, k); g.save(); if (under) g.clip(under); g.lineJoin = g.lineCap = 'round'; g.strokeStyle = sea; g.lineWidth = Math.max(p.thin ? 2.6 : 3.6, Math.min(8, 4.6 * sc)) + (p.thin ? 3.4 : 5); g.stroke(p.fins); g.stroke(p.body); g.restore(); } // a line of water between two fish, drawn only where they really overlap
   const fish = (g, x, y, a, s, k, wag) => koi(g, straight(x, y, a, longOf(s, k), wag, 6 * s), s, k, wag);
   const mix = (a, b, q) => '#' + [1, 3, 5].map(i => Math.round(parseInt(a.substr(i, 2), 16) * (1 - q) + parseInt(b.substr(i, 2), 16) * q).toString(16).padStart(2, '0')).join('');
 

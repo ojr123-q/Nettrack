@@ -144,3 +144,13 @@ input[type=text]{width:100%;height:62px;border:0;border-radius:4px;background:va
 #o-new{gap:0}#o-new button{border-top:2px solid var(--ink3)}
 #over .two .btn{background:var(--ink3)}#over #b-share{background:var(--edge)}#over #o-line .star{grid-template-columns:54px minmax(0,1fr)}#over #o-line .star canvas{width:54px}#over #o-line .star b{font-size:13px}
 @media(max-width:350px){#over .res{grid-template-columns:1fr;margin-top:0;background:var(--ink2)}#over .nums{padding-top:10px}}
+/* medals: a flat disc in one metal, with the coin's fish on it */
+.md{display:inline-grid;place-items:center;width:38px;height:38px;border-radius:50%;background:var(--ink3);border:3px solid var(--ink);box-shadow:inset 0 0 0 2.5px rgba(10,42,94,.28);color:var(--ink);flex:none}.md .i{width:22px;height:22px}.md.m0{opacity:.75;border-color:var(--ink3);background:none}.md.m0 .i{color:var(--ink3)}.md.m1{background:#e08a4a}.md.m2{background:#dfeaf1}.md.m3{background:var(--sun)}
+#d-m{flex:none;display:grid;place-items:center}#b-daily .md .i{width:18px;height:18px;color:var(--ink)}#b-daily .md{width:32px;height:32px}
+#moons i.on{background:#6fc3df}#moons i.m1{background:#e08a4a}#moons i.m2{background:#eef5f9}#moons i.m3{background:var(--sun)}
+.medals{display:flex;gap:8px}#m-b .medals{gap:6px 14px;flex-wrap:wrap}#m-b .md{width:32px;height:32px}#m-b .md .i{width:18px;height:18px}#m-b .medals span{display:flex;align-items:center;gap:7px}#m-b .medals b{font:400 21px var(--big);color:var(--milk)}
+#over #o-line.mds{display:block}#over #o-line.mds>span{border:0;padding:0;margin:0 0 6px;color:var(--milk);font-size:16px}#over #o-line.mds>.medals{display:flex;justify-content:flex-start}#over #o-line.mds b{font-size:19px;color:var(--milk);order:0}#over .res .md:not(.m0){animation:stampin .34s calc(.5s + var(--i,0s)) cubic-bezier(.5,0,.9,.5) both}#over .res .md:nth-child(2){--i:.18s}#over .res .md:nth-child(3){--i:.36s}@keyframes stampin{0%{opacity:0;transform:scale(2.4)}70%{opacity:1;transform:scale(.9)}100%{transform:none}}
+#x-l.up{color:var(--sun);animation:land .4s cubic-bezier(.3,1.5,.5,1)}
+#over .goal small{display:inline-block;margin-right:7px;font:400 13px var(--big);color:var(--sun)}#over .goal .done{display:inline-block;margin-left:8px;padding:1px 7px 2px;background:var(--orange);color:var(--milk);font:400 12px/1.4 var(--big);text-decoration:none;transform:rotate(-4deg);animation:stampin .34s .9s cubic-bezier(.5,0,.9,.5) both}
+@media(max-height:700px){#over .goal+.goal{display:none}#over #o-line.mds .md{width:32px;height:32px}}@media(max-width:350px){#d-m{display:none}#over .goal small{display:none}}
+@media(max-height:700px) and (min-width:351px){#over .res{margin-top:calc(-43px - var(--g))}}

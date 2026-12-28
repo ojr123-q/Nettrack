@@ -3,9 +3,13 @@ const fs = require('fs'), path = require('path'), root = path.resolve(__dirname,
 fs.rmSync(out, { recursive: true, force: true }); fs.mkdirSync(out);
 for (const f of ['index.html', 'css', 'js', 'fonts']) fs.cpSync(path.join(root, f), path.join(out, f), { recursive: true });
 const app = path.join(out, 'js/app.js'), src = fs.readFileSync(app, 'utf8'), clean = src.split('\n').filter(l => !l.includes('window.__cinch')).join('\n').replace('!window.__hq && ', '');
-fs.writeFileSync(app, clean);
+// version 1.0 has no adverts or purchases, and Apple bars dormant features (rule 2.5.19), so their hooks stay out of the store build
+const cut = (t, a, b) => { if (!t.includes(a)) { console.error('Build stopped: could not find "' + a.slice(0, 60) + '"'); process.exit(1); } return t.split(a).join(b); };
+let shipped = cut(clean, `\${ad ? '<button class="btn sun" id="r-ad">Continue<small>Watch a short ad</small></button>' : ''}`, ''); shipped = cut(shipped, 'Native.ads()', 'null'); shipped = cut(shipped, "'Double coins<small>Watch a short ad</small>'", "''");
+fs.writeFileSync(app, shipped);
+const nat = path.join(out, 'js/native.js'); fs.writeFileSync(nat, fs.readFileSync(nat, 'utf8').replace(/^\/\*[\s\S]*?\*\/\n/, '').replace(/owns\(id\) \{.*\n/, 'owns() { return false; },\n').replace(/ads\(\) \{.*\n/, 'ads() { return null; },\n'));
 const all = ['index.html', 'js/app.js', 'js/native.js', 'js/sim.js', 'js/art.js', 'js/water.js', 'js/audio.js'].map(f => fs.readFileSync(path.join(out, f), 'utf8')).join('\n');
-for (const bad of ['__cinch', '__hq', 'test ad', 'Test ad', 'prototype.', 'https://', 'http://']) if (all.replace(/HTMLCanvasElement\.prototype\./g, '').includes(bad)) { console.error('Build stopped: found "' + bad + '"'); process.exit(1); }
+for (const bad of ['CinchAds', 'CinchStore', 'short ad', '__cinch', '__hq', 'test ad', 'Test ad', 'prototype.', 'https://', 'http://']) if (all.replace(/HTMLCanvasElement\.prototype\./g, '').includes(bad)) { console.error('Build stopped: found "' + bad + '"'); process.exit(1); }
 for (const f of fs.readdirSync(path.join(out, 'js'))) new (require('vm').Script)(fs.readFileSync(path.join(out, 'js', f), 'utf8'), { filename: f });
 const size = d => fs.readdirSync(d, { withFileTypes: true }).reduce((s, e) => s + (e.isDirectory() ? size(path.join(d, e.name)) : fs.statSync(path.join(d, e.name)).size), 0);
 console.log(`Built www/ (${Math.round(size(out) / 1024)} KB)`);
