@@ -65,5 +65,7 @@
 	<true/>
 	<key>LSApplicationCategoryType</key>
 	<string>public.app-category.arcade-games</string>
+	<key>NSPhotoLibraryAddUsageDescription</key>
+	<string>Saves your catch picture to your photos, if you choose Save Image.</string>
 </dict>
 </plist>

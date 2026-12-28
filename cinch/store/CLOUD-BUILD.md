@@ -3,6 +3,8 @@ GitHub builds both apps. Its Mac makes the iPhone one. The repository is public,
 
 GitHub website > this repository > **Settings > Secrets and variables > Actions > New repository secret**
 
+**The Run workflow button only appears once these build files are on the repository's `main` branch.** Until then GitHub hides it. Ask Claude to put them there.
+
 ## iPhone
 | Secret name | What goes in it | Where it comes from |
 |---|---|---|

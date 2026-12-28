@@ -26,13 +26,13 @@ Open `index.html`, or serve the folder: `npx serve cinch`. The browser version n
 | `npm run balance` | Balance bots. Add `gold`, `hungry`, `long` or `shoal` for a daily twist |
 
 ## Fish and ropes
-26 species in six rarities (`TIERS` and `SPECIES` in `js/sim.js`, looks in `LOOKS` in `js/art.js`). Each pond holds only some of them. Species come from their own seeded dice, so everyone on a friend code or daily meets the same rare fish in the same order. Nine ropes (`ROPES` in `js/art.js`) cost coins only. A better rope earns more coins, never more score.
+26 species in six rarities (`TIERS` and `SPECIES` in `js/sim.js`, looks in `LOOKS` in `js/art.js`). Each pond holds only some of them. Species come from their own seeded dice, so everyone on a friend code or daily meets the same rare fish in the same order. There are 38 ropes (`ROPES` in `js/art.js`): 18 to earn, 20 in the Premium track. A better rope earns more coins, never more score.
 
 Six fish change how to play a loop (`TRAITS` in `js/sim.js`): piranhas eat a neighbour, trout leap out, eels break the rope unless you let go in time (and then stun nearby pikes), lionfish slow the pikes, mandarinfish call others from further away, and swordfish dart and rest.
 
 ## Ship it
 `npm install`, then `npm run ios` (needs a Mac with Xcode) or `npm run android` (needs Android Studio). Both build `www/` first, and the build stops if test hooks are present. `npm run art` redraws the icon, splash, store screenshots and Google feature graphic. `npm run set-id -- com.yourname.lassofish` changes the app ID everywhere.
 
-**Not store-ready yet.** The Android app compiles, but the iOS app never has, and neither has run on a device. See [store/CHECKLIST.md](store/CHECKLIST.md).
+**Not store-ready yet.** Both apps compile, and the iPhone one opens in a simulator, but neither has run on a real phone. See [store/CHECKLIST.md](store/CHECKLIST.md).
 
-See [STRATEGY.md](STRATEGY.md) for the business case and launch plan. Fonts: Chango and Outfit Semi Condensed, under the SIL Open Font License (`fonts/`).
+See [STRATEGY.md](STRATEGY.md) for the business case and launch plan. Fonts: Chango and Outfit, under the SIL Open Font License (`fonts/`).

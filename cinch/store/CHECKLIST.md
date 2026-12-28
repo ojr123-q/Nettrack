@@ -4,13 +4,14 @@ The owner's steps are in `LAUNCH-GUIDE.md`. `npm run ready` says what the projec
 - [x] Android app and release bundle compile here (target Android 16, API 36)
 - [x] iPhone app compiles on GitHub's Mac and opens in a simulator
 - [x] Automatic tests: `npm test`. Fairness of coins and the pass: `node test/meta.js`. Endless balance: `node test/endless.js`
-- [x] Store pictures from the real game, with staged scenes: `npm run art`. Before uploading, save them without transparency, because Apple refuses it
+- [x] Store pictures from the real game, with staged scenes: `npm run art`. They are saved without transparency, because Apple refuses it
 - [x] The store build stops if test hooks or stand-ins are present
 ## Not done
 - [ ] Buying, restoring, refunding and "ask to buy" against the real stores. Tested only with a stand-in
 - [ ] Leaderboards against real Game Center and Play Games. Tested only with a stand-in
 - [ ] Real phones: an older iPhone, a new iPhone, a cheap Android. Frame rate, heat, sound, haptics, notch, calls, back button
-- [ ] TestFlight upload and signed Android file
+- [ ] TestFlight upload, and the Android file signed with the real key
+- [ ] Large system text on an Android phone, and Save Image from the share menu on an iPhone
 - [ ] Legal check of the policy, name and age rating by the owner
 
 ## After launch, as voted

@@ -58,7 +58,7 @@
     ['e1', 'Explorer', 'Fish in 4 different ponds', 4, 150, S => S.been.length], ['e2', 'World tour', 'Fish in 8 different ponds', 8, 750, S => S.been.length],
     ['o1', 'Rope drawer', 'Earn 5 ropes', 5, 150, won], ['o2', 'Rope loft', 'Earn 12 ropes', 12, 750, won],
     ['x1', 'Still here', 'Last 3 minutes in Endless', 180, 200, S => S.deep.t], ['x2', 'Unbroken', 'Last 5 minutes in Endless', 300, 1000, S => S.deep.t], ['x3', 'Deep water', 'Score 300,000 in Endless', 300000, 500, S => S.deep.s],
-    ['w1', 'Regular', 'Finish 10 daily ponds', 10, 200, S => S.daily.days], ['w2', 'Every tide', 'Finish 50 daily ponds', 50, 1000, S => S.daily.days], ['l1', 'Old hand', 'Reach level 10', 10, 200, (S, l) => l], ['l2', 'Harbour master', 'Reach level 25', 25, 1000, (S, l) => l], ['t1', 'Many tides', 'Finish 250 runs', 250, 500, S => S.runs]
+    ['w1', 'Regular', 'Finish 10 daily ponds', 10, 200, S => S.daily.days], ['w2', 'Every tide', 'Finish 50 daily ponds', 50, 1000, S => S.daily.days], ['l1', 'Old hand', 'Reach rank 10', 10, 200, (S, l) => l], ['l2', 'Harbour master', 'Reach rank 25', 25, 1000, (S, l) => l], ['t1', 'Many tides', 'Finish 250 runs', 250, 500, S => S.runs]
   ].map(([id, name, text, need, pay, f]) => ({ id, name, text, need, pay, f })), MEDAL_AT = 15;
   const awards = (S, lvl) => AWARDS.map(a => { const got = Math.min(a.need, a.f(S, lvl) || 0); return { ...a, got, ok: got >= a.need, done: !!S.awards[a.id] }; });
 
@@ -86,7 +86,7 @@
   /* two saves of one player, from another phone or from before a reinstall. The further one leads, and nothing earned in either is lost.
      Claims are joined too, so no reward pays twice. Coins come from the leader alone, so spent coins never come back */
   function join(a, b) {
-    const far = s => s.xp + s.pass.xp, [L, o] = far(b) > far(a) ? [b, a] : [a, b], S = JSON.parse(JSON.stringify(L)), both = (x, y) => [...new Set(x.concat(y))], most = (x, y) => { for (const k in y) if (typeof y[k] === 'number') x[k] = Math.max(x[k] || 0, y[k]); return x; };
+    const far = s => s.xp + s.pass.xp, lead = far(b) - far(a) || b.n - a.n || (b.sid > a.sid ? 1 : -1), [L, o] = lead > 0 ? [b, a] : [a, b], /* both phones pick the same leader, so they settle on one save */ S = JSON.parse(JSON.stringify(L)), both = (x, y) => [...new Set(x.concat(y))], most = (x, y) => { for (const k in y) if (typeof y[k] === 'number') x[k] = Math.max(x[k] || 0, y[k]); return x; };
     for (const k of ['n', 'best', 'xp', 'runs', 'dexSeen']) S[k] = Math.max(S[k], o[k]); for (const k of ['ropes', 'ponds', 'prints', 'been']) S[k] = both(S[k], o[k]); for (const k of ['feats', 'awards', 'sets', 'life', 'med']) most(S[k], o[k]);
     for (const id in o.dex) { const q = S.dex[id], z = o.dex[id]; S.dex[id] = q ? [Math.max(q[0], z[0]), Math.max(q[1], z[1])] : z; }
     const top = (l, k, n) => { const seen = new Set(); return l.sort((x, y) => y[k] - x[k]).filter(x => { const j = JSON.stringify(x); return !seen.has(j) && seen.add(j); }).slice(0, n); };

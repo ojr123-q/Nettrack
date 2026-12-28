@@ -8,7 +8,7 @@
     "test": "node test/all.js",
     "balance": "node test/bot.js",
     "economy": "node test/economy.js",
-    "art": "node tools/store-art.js",
+    "art": "node tools/store-art.js && python3 tools/flatten.py && capacitor-assets generate --ios --android --iconBackgroundColor '#17a9b8' --iconBackgroundColorDark '#17a9b8' --splashBackgroundColor '#0a2a5e' --splashBackgroundColorDark '#0a2a5e'",
     "set-season": "node tools/set-season.js",
     "set-owner": "node tools/set-owner.js",
     "ready": "node tools/ready.js",
