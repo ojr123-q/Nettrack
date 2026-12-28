@@ -11,9 +11,9 @@ GitHub website > this repository > **Settings > Secrets and variables > Actions 
 | `ASC_KEY_ID` | 10 letters and numbers | Same page. Press +, name it "Cloud build", access **Admin**, Generate |
 | `ASC_KEY_P8` | The whole text of the downloaded `.p8` file | Same page, Download. Apple allows this once |
 
-Before the first upload, at developer.apple.com > Identifiers, register the app ID `com.tautlinegame.tautline` with **Game Center** and **iCloud** (key-value storage) ticked, then make the app in App Store Connect.
+Before the first upload, at developer.apple.com > Identifiers, register the app ID `com.lassofishgame.lassofish` with **Game Center** and **iCloud** (key-value storage) ticked, then make the app in App Store Connect.
 
-Then: **Actions > Tautline iPhone build > Run workflow**, choose the branch, tick **Send to TestFlight**, press the green button. In about 15 minutes, plus Apple's processing, it appears in TestFlight.
+Then: **Actions > Lassofish iPhone build > Run workflow**, choose the branch, tick **Send to TestFlight**, press the green button. In about 15 minutes, plus Apple's processing, it appears in TestFlight.
 
 ## Android
 | Secret name | What goes in it |
@@ -25,7 +25,7 @@ Making the key takes one command, which Claude can run for you in a private sess
 `keytool -genkeypair -keystore upload.jks -alias upload -keyalg RSA -keysize 4096 -validity 10000` then `base64 -w0 upload.jks`.
 Keep a private copy of both. If you lose the key, Google can reset it, because Google holds the real signing key.
 
-Then: **Actions > Tautline Android build > Run workflow**, choose the branch, tick **Make the signed file for Google Play**. When it finishes, open the run and download `tautline-google-play`. Inside is `app-release.aab`, the file Google wants.
+Then: **Actions > Lassofish Android build > Run workflow**, choose the branch, tick **Make the signed file for Google Play**. When it finishes, open the run and download `lassofish-google-play`. Inside is `app-release.aab`, the file Google wants.
 
 ## Not proven yet
 The upload to TestFlight needs your Apple account, so it has never been run. Signing the Android file was tried once on 28 December 2026 with a throwaway key and worked, but not yet with your real key or in the cloud. Everything before those steps is built on each push.

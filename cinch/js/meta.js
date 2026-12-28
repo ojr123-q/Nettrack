@@ -4,7 +4,7 @@
   'use strict';
   /* ---- the season. start is set for each release with: npm run set-season -- 2027-03-01
      Empty means no countdown is shown. A pass that has been bought can always be finished: it never expires. */
-  const SEASON = { id: 's1', name: 'First Cast', start: '', days: 30, levels: 30, step: 800, product: 'tautline_season1_pass' };
+  const SEASON = { id: 's1', name: 'First Cast', start: '', days: 30, levels: 30, step: 800, product: 'lassofish_season1_pass' };
   const DAY = 864e5, dayOf = ms => Math.floor(ms / DAY), rope = id => ({ t: 'rope', id }), pond = id => ({ t: 'pond', id }), print = id => ({ t: 'print', id }), coins = n => ({ t: 'coins', n });
   // Premium holds looks only: no coins, because coins can buy a continue and a continue can raise a score
   const PREMIUM = [rope('sail'), rope('cork'), rope('spine'), print('waves'), rope('beach'), rope('ladder'), rope('shell'), print('check'), rope('button'), rope('pearl'), rope('allsorts'),

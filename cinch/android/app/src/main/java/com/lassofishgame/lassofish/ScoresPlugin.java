@@ -1,4 +1,4 @@
-package com.tautlinegame.tautline;
+package com.lassofishgame.lassofish;
 
 import com.getcapacitor.JSArray;
 import com.getcapacitor.JSObject;

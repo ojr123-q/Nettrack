@@ -1,4 +1,4 @@
-package com.tautlinegame.tautline;
+package com.lassofishgame.lassofish;
 
 import android.os.Bundle;
 import com.getcapacitor.BridgeActivity;

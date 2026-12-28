@@ -1,10 +1,10 @@
 # Store listing, version 1.0
 Copy and paste. "Apple" and "Google" say where each line goes.
 
-**Name (30 max, both):** Tautline: Loop the Fish
+**Name (30 max, both):** Lassofish: Rope Fishing Game
 **Subtitle (30 max, Apple):** Hold your nerve. Let go.
 **Short description (80 max, Google):** Draw a loop around the fish, lure in more, and let go before the pike bites.
-**Keywords (100 max, Apple):** fish,koi,lasso,rope,pond,arcade,one thumb,endless,daily,reflex,offline,score,catch,pike,casual
+**Keywords (100 max, Apple):** fish,koi,lasso,loop,pond,arcade,one thumb,endless,daily,reflex,offline,score,catch,pike,casual
 **Category:** Games, Arcade. Second choice for Apple: Casual.
 
 ## Description (both)
@@ -32,7 +32,7 @@ The first release. Welcome to the pond.
 ## The one thing for sale
 | | |
 |---|---|
-| Product ID (must match exactly) | `tautline_season1_pass` |
+| Product ID (must match exactly) | `lassofish_season1_pass` |
 | Type | Apple: Non-Consumable. Google: one-time product, not consumable |
 | Price | £4.99 / US $4.99 |
 | Name | Premium Track |
@@ -42,7 +42,7 @@ The first release. Welcome to the pond.
 ## Leaderboards
 | | Top scores | Longest runs |
 |---|---|---|
-| Apple ID (must match exactly) | `tautline.endless.score` | `tautline.endless.time` |
+| Apple ID (must match exactly) | `lassofish.endless.score` | `lassofish.endless.time` |
 | Apple format | Integer | Elapsed time, to the second |
 | Google format | Numeric, no decimals | Time |
 | Order | High to low | High to low |

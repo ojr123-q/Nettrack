@@ -1,4 +1,4 @@
-# Tautline
+# Lassofish
 
 This game was called Cinch until December 2026. The folder, save key and internal names still say `cinch` on purpose, so saves and friend codes keep working.
 
@@ -31,7 +31,7 @@ Open `index.html`, or serve the folder: `npx serve cinch`. The browser version n
 Six fish change how to play a loop (`TRAITS` in `js/sim.js`): piranhas eat a neighbour, trout leap out, eels break the rope unless you let go in time (and then stun nearby pikes), lionfish slow the pikes, mandarinfish call others from further away, and swordfish dart and rest.
 
 ## Ship it
-`npm install`, then `npm run ios` (needs a Mac with Xcode) or `npm run android` (needs Android Studio). Both build `www/` first, and the build stops if test hooks are present. `npm run art` redraws the icon, splash, store screenshots and Google feature graphic. `npm run set-id -- com.yourname.tautline` changes the app ID everywhere.
+`npm install`, then `npm run ios` (needs a Mac with Xcode) or `npm run android` (needs Android Studio). Both build `www/` first, and the build stops if test hooks are present. `npm run art` redraws the icon, splash, store screenshots and Google feature graphic. `npm run set-id -- com.yourname.lassofish` changes the app ID everywhere.
 
 **Not store-ready yet.** The Android app compiles, but the iOS app never has, and neither has run on a device. See [store/CHECKLIST.md](store/CHECKLIST.md).
 

@@ -64,12 +64,12 @@ class ScoresPlugin: CAPPlugin, CAPBridgedPlugin {
         CAPPluginMethod(name: "top", returnType: CAPPluginReturnPromise)
     ]
     // These two IDs must match the leaderboards made in App Store Connect
-    private let boards = ["score": "tautline.endless.score", "time": "tautline.endless.time"]
+    private let boards = ["score": "lassofish.endless.score", "time": "lassofish.endless.time"]
     private var waiting: [CAPPluginCall] = []
     private var asked = false
 
     @objc func ready(_ call: CAPPluginCall) {
-        NSLog("Tautline: the game reached Scores") // the cloud build looks for this line
+        NSLog("Lassofish: the game reached Scores") // the cloud build looks for this line
         call.resolve(["ready": true])
     }
 
@@ -149,7 +149,7 @@ class KeepPlugin: CAPPlugin, CAPBridgedPlugin {
     }
 
     @objc func get(_ call: CAPPluginCall) {
-        NSLog("Tautline: the game reached Keep") // the cloud build looks for this line
+        NSLog("Lassofish: the game reached Keep") // the cloud build looks for this line
         call.resolve(["value": NSUbiquitousKeyValueStore.default.string(forKey: key) ?? ""])
     }
 

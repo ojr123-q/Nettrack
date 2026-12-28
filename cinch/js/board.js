@@ -3,7 +3,7 @@
    Scores made offline wait in the save and are sent the next time the board can be reached. */
 (function (root) {
   'use strict';
-  const C = root.Capacitor, app = !!(C && C.isNativePlatform && C.isNativePlatform()), P = app && C.Plugins ? C.Plugins.Scores : null, ios = app && !!C.getPlatform && C.getPlatform() === 'ios', KEY = 'tautline.board';
+  const C = root.Capacitor, app = !!(C && C.isNativePlatform && C.isNativePlatform()), P = app && C.Plugins ? C.Plugins.Scores : null, ios = app && !!C.getPlatform && C.getPlatform() === 'ios', KEY = 'lassofish.board';
   let on = false, off = false, inn = false, heard = () => {};
   const wait = (p, ms) => new Promise((y, n) => { const t = setTimeout(() => n(new Error('timeout')), ms); p.then(v => { clearTimeout(t); y(v); }, e => { clearTimeout(t); n(e); }); });
   const known = () => { try { return localStorage.getItem(KEY) === '1'; } catch (e) { return false; } }, know = v => { try { v ? localStorage.setItem(KEY, '1') : localStorage.removeItem(KEY); } catch (e) { /* asked again */ } };

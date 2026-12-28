@@ -1,9 +1,9 @@
 <?xml version='1.0' encoding='utf-8'?>
 <resources>
-    <string name="app_name">Tautline</string>
-    <string name="title_activity_main">Tautline</string>
-    <string name="package_name">com.tautlinegame.tautline</string>
-    <string name="custom_url_scheme">com.tautlinegame.tautline</string>
+    <string name="app_name">Lassofish</string>
+    <string name="title_activity_main">Lassofish</string>
+    <string name="package_name">com.lassofishgame.lassofish</string>
+    <string name="custom_url_scheme">com.lassofishgame.lassofish</string>
     <!-- Google Play Games. Empty until the project exists in Play Console, then use tools/set-games.js -->
     <string name="games_app_id" translatable="false"></string>
     <string name="games_board_score" translatable="false"></string>

@@ -1,4 +1,4 @@
-# Launching Tautline: your part
+# Launching Lassofish: your part
 Do these in order. Everything not listed here is already done, or Claude can do it.
 
 ## MY PERSONAL TASKS
@@ -15,11 +15,11 @@ Do these in order. Everything not listed here is already done, or Claude can do 
 **6. Try it on real phones** (steps below), and tell Claude anything that feels wrong.
 
 ## APPLE
-1. appstoreconnect.apple.com > **Apps > + > New App**. iOS, name "Tautline: Loop the Fish", your language, bundle ID `com.tautlinegame.tautline`, SKU `tautline`. If the name is taken, try another and tell Claude.
+1. appstoreconnect.apple.com > **Apps > + > New App**. iOS, name "Lassofish: Rope Fishing Game", your language, bundle ID `com.lassofishgame.lassofish`, SKU `lassofish`. If the name is taken, try another and tell Claude.
 2. Add the four secrets in `CLOUD-BUILD.md`, then run the iPhone build with **Send to TestFlight** ticked.
 3. In the app's page: **Monetisation > In-App Purchases > +**. Copy the table in `listing.md`.
 4. **Growth & Marketing > Game Center**: add the two leaderboards from `listing.md`.
-5. Install **TestFlight** on your iPhone, open Tautline. Buy the Premium track (TestFlight purchases are free), delete the app, reinstall, press **Restore purchases**. Play Endless and check your score shows.
+5. Install **TestFlight** on your iPhone, open Lassofish. Buy the Premium track (TestFlight purchases are free), delete the app, reinstall, press **Restore purchases**. Play Endless and check your score shows.
 6. Fill in the listing from `listing.md`, add pictures from `store/screenshots/iphone-6.9`, the privacy policy address, privacy answers and age rating.
 7. On the version page add the build, **the purchase and both leaderboards**, then **Add for Review > Submit**. *Next: most answers come within a few days. If Apple says no, paste the message to Claude.*
 
@@ -36,5 +36,5 @@ Do these in order. Everything not listed here is already done, or Claude can do 
 ## Good to know
 - Leaderboards are separate on iPhone and Android. Apple and Google do not share them.
 - The Premium track is one payment. Suggested price £4.99.
-- The app ID `com.tautlinegame.tautline` can be changed until the first upload, never after.
-- **The name needs a decision before the first upload.** On 28 December 2026 Google Play already had "Taut Line" (a quick fishing game by AK Techno Solutions, shown as 0+ downloads) and "Tautline: String Art Maker" (Fernhart Labs, 100+ downloads). No app called Tautline came up in the UK or US App Store searches. Trade marks have not been checked. Search "Tautline" at gov.uk/search-for-trademark and uspto.gov before you spend money on it.
+- The app ID `com.lassofishgame.lassofish` can be changed until the first upload, never after.
+- **The name.** The game was called Tautline until 28 December 2026, when a fishing game called "Taut Line" was found on Google Play. "Lassofish" and "Lasso Fish" were not in use on Google Play or in the UK and US App Stores that day. Trade marks have not been checked: search "Lassofish" and "Lasso" at gov.uk/search-for-trademark and tmsearch.uspto.gov before you upload.

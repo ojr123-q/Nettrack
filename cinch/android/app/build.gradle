@@ -1,13 +1,13 @@
 apply plugin: 'com.android.application'
 
 android {
-    namespace = "com.tautlinegame.tautline"
+    namespace = "com.lassofishgame.lassofish"
     compileSdk = rootProject.ext.compileSdkVersion
     defaultConfig {
-        applicationId "com.tautlinegame.tautline"
+        applicationId "com.lassofishgame.lassofish"
         minSdkVersion rootProject.ext.minSdkVersion
         targetSdkVersion rootProject.ext.targetSdkVersion
-        versionCode((System.getenv("TAUTLINE_BUILD") ?: "1").toInteger())
+        versionCode((System.getenv("LASSOFISH_BUILD") ?: "1").toInteger())
         versionName "1.0"
         testInstrumentationRunner "androidx.test.runner.AndroidJUnitRunner"
         aaptOptions {
@@ -17,14 +17,14 @@ android {
         }
     }
     // The upload key comes from the build machine's secrets, never from this repository. With none, the bundle is left unsigned
-    def uploadKey = System.getenv("TAUTLINE_KEYSTORE")
+    def uploadKey = System.getenv("LASSOFISH_KEYSTORE")
     signingConfigs {
         if (uploadKey) {
             upload {
                 storeFile file(uploadKey)
-                storePassword System.getenv("TAUTLINE_KEY_PASSWORD")
+                storePassword System.getenv("LASSOFISH_KEY_PASSWORD")
                 keyAlias "upload"
-                keyPassword System.getenv("TAUTLINE_KEY_PASSWORD")
+                keyPassword System.getenv("LASSOFISH_KEY_PASSWORD")
             }
         }
     }

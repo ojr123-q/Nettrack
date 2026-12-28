@@ -1,6 +1,6 @@
 {
-  "appId": "com.tautlinegame.tautline",
-  "appName": "Tautline",
+  "appId": "com.lassofishgame.lassofish",
+  "appName": "Lassofish",
   "webDir": "www",
   "backgroundColor": "#0a2a5e",
   "ios": { "contentInset": "never", "scrollEnabled": false },

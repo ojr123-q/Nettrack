@@ -1,10 +1,10 @@
-/* The one thing Tautline sells: the season's Premium track.
+/* The one thing Lassofish sells: the season's Premium track.
    Apple's StoreKit 2 checks every purchase's signature on the phone. Google's billing service answers for the signed-in account.
    The store is asked again at every launch and is always believed over what the phone remembers. The memory is only for playing offline.
    In a browser there is no store, so nothing can be bought and nothing pretends to be. */
 (function (root) {
   'use strict';
-  const KEY = 'tautline.owned', ID = root.Meta.SEASON.product, C = root.Capacitor, app = !!(C && C.isNativePlatform && C.isNativePlatform()), P = app && C.Plugins ? C.Plugins.NativePurchases : null, ios = app && C.getPlatform && C.getPlatform() === 'ios';
+  const KEY = 'lassofish.owned', ID = root.Meta.SEASON.product, C = root.Capacitor, app = !!(C && C.isNativePlatform && C.isNativePlatform()), P = app && C.Plugins ? C.Plugins.NativePurchases : null, ios = app && C.getPlatform && C.getPlatform() === 'ios';
   let owned = false, price = '', busy = false, tell = () => {};
   const wait = (p, ms) => new Promise((y, n) => { const t = setTimeout(() => n(new Error('timeout')), ms); p.then(v => { clearTimeout(t); y(v); }, e => { clearTimeout(t); n(e); }); });
   try { owned = !!P && localStorage.getItem(KEY) === ID; } catch (e) { /* blocked storage */ }

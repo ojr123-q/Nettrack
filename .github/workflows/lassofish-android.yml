@@ -1,10 +1,10 @@
-# Builds the Tautline Android app on GitHub.
+# Builds the Lassofish Android app on GitHub.
 #  - Every push that touches the game: run the tests, then compile the app and the store bundle.
 #  - "Run workflow" with signed ticked: make the signed file you upload to Google Play. Setup is in cinch/store/CLOUD-BUILD.md
-name: Tautline Android build
+name: Lassofish Android build
 on:
   push:
-    paths: ['cinch/**', '.github/workflows/tautline-android.yml']
+    paths: ['cinch/**', '.github/workflows/lassofish-android.yml']
   workflow_dispatch:
     inputs:
       signed: { description: 'Make the signed file for Google Play', type: boolean, default: false }
@@ -32,13 +32,13 @@ jobs:
         if: ${{ inputs.signed }}
         env:
           KEYSTORE: ${{ secrets.ANDROID_KEYSTORE }}
-          TAUTLINE_KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
-          TAUTLINE_BUILD: ${{ github.run_number }}0${{ github.run_attempt }}
+          LASSOFISH_KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
+          LASSOFISH_BUILD: ${{ github.run_number }}0${{ github.run_attempt }}
         run: |
-          [ -n "$KEYSTORE" ] && [ -n "$TAUTLINE_KEY_PASSWORD" ] || { echo "::error::Missing ANDROID_KEYSTORE or ANDROID_KEY_PASSWORD. See cinch/store/CLOUD-BUILD.md"; exit 1; }
-          umask 077; printf '%s' "$KEYSTORE" | base64 -d > "$RUNNER_TEMP/upload.jks"; export TAUTLINE_KEYSTORE="$RUNNER_TEMP/upload.jks"
-          cd android && ./gradlew --console=plain bundleRelease; rm -f "$TAUTLINE_KEYSTORE"
+          [ -n "$KEYSTORE" ] && [ -n "$LASSOFISH_KEY_PASSWORD" ] || { echo "::error::Missing ANDROID_KEYSTORE or ANDROID_KEY_PASSWORD. See cinch/store/CLOUD-BUILD.md"; exit 1; }
+          umask 077; printf '%s' "$KEYSTORE" | base64 -d > "$RUNNER_TEMP/upload.jks"; export LASSOFISH_KEYSTORE="$RUNNER_TEMP/upload.jks"
+          cd android && ./gradlew --console=plain bundleRelease; rm -f "$LASSOFISH_KEYSTORE"
           jarsigner -verify app/build/outputs/bundle/release/app-release.aab | grep -q "jar verified"
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
         if: ${{ inputs.signed }}
-        with: { name: tautline-google-play, path: cinch/android/app/build/outputs/bundle/release/app-release.aab, if-no-files-found: error }
+        with: { name: lassofish-google-play, path: cinch/android/app/build/outputs/bundle/release/app-release.aab, if-no-files-found: error }
