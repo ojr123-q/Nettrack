@@ -12,7 +12,7 @@
 - [x] Advert and purchase hooks are cut from the store build, because Apple now bars dormant features (rule 2.5.19)
 
 ## Only the owner can do
-- [ ] **Choose a new name before anything else.** "Cinch - The game" has been on the App Store since 3 September 2026 with a similar hold-and-let-go idea, and "Cinch: Block Puzzle Game" is on Google Play. Apple's ID cannot change after the first upload
+- [ ] **Choose a new name before anything else.** "Cinch - The game" has been on the App Store since 3 September 2026 with a similar hold-and-let-go idea, and "Cinch: Block Puzzle Game" is on Google Play. The store name must be unique when you submit, and can be changed later. The app ID on the next line is the permanent one
 - [ ] Choose the real app ID. `com.example.cinch` is a placeholder and Google rejects it. Run `npm run set-id -- com.yourname.cinch`, then `npm run sync`
 - [ ] Check the new name on the UK trade mark register and in both stores, UK and US
 - [ ] Apple Developer Program and Google Play accounts, signing keys
