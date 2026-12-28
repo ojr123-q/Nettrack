@@ -1,0 +1,6 @@
+// Puts the owner's public contact details in the game and the policy.  npm run set-owner -- https://example.com/privacy support@example.com "Legal Name"
+const fs = require('fs'), path = require('path'), root = path.join(__dirname, '..'), [policy, email, ...n] = process.argv.slice(2), name = n.join(' ').trim();
+if (!/^https:\/\/[^\s'"<>\\]+$/.test(policy || '') || !/^[^\s@'"<>\\]+@[^\s@'"<>\\]+\.[a-z]+$/i.test(email || '') || !/^[^<>\\]{2,80}$/.test(name)) { console.error('Give the policy web address (https), a support email and your legal name. All three become public.'); process.exit(1); }
+const j = path.join(root, 'js/owner.js'), h = path.join(root, 'store/privacy.html'), s = fs.readFileSync(h, 'utf8');
+const n2 = s.replace(/<p id="owner">.*?<\/p>/, () => `<p id="owner">${name.replace(/&/g, '&amp;')}<br><a href="mailto:${email}">${email}</a></p>`); if (n2 === s && !s.includes(email)) { console.error('Could not find the contact line in store/privacy.html'); process.exit(1); }
+fs.writeFileSync(h, n2); fs.writeFileSync(j, fs.readFileSync(j, 'utf8').replace(/window\.Owner = .*/, () => `window.Owner = ${JSON.stringify({ policy, email, name })};`)); console.log('Saved. Put store/privacy.html online at that address, then build again.');

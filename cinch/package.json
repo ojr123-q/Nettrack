@@ -10,6 +10,8 @@
     "economy": "node test/economy.js",
     "art": "node tools/store-art.js",
     "set-season": "node tools/set-season.js",
+    "set-owner": "node tools/set-owner.js",
+    "ready": "node tools/ready.js",
     "set-games": "node tools/set-games.js",
     "set-id": "node tools/set-id.js",
     "sync": "npm run build && cap sync",
