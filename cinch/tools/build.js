@@ -11,5 +11,6 @@ const nat = path.join(out, 'js/native.js'); fs.writeFileSync(nat, fs.readFileSyn
 const all = ['index.html', 'js/app.js', 'js/meta.js', 'js/store.js', 'js/board.js', 'js/native.js', 'js/sim.js', 'js/art.js', 'js/water.js', 'js/audio.js'].map(f => fs.readFileSync(path.join(out, f), 'utf8')).join('\n');
 for (const bad of ['CinchAds', 'CinchStore', 'short ad', '__cinch', '__hq', 'test ad', 'Test ad', 'prototype.', 'https://', 'http://']) if (all.replace(/HTMLCanvasElement\.prototype\./g, '').includes(bad)) { console.error('Build stopped: found "' + bad + '"'); process.exit(1); }
 for (const f of fs.readdirSync(path.join(out, 'js'))) new (require('vm').Script)(fs.readFileSync(path.join(out, 'js', f), 'utf8'), { filename: f });
+for (const f of ['app', 'art', 'meta', 'sim']) { const names = [...fs.readFileSync(path.join(out, `js/${f}.js`), 'utf8').matchAll(/^  (?:async )?(?:function|const|let) (\w+)/gm)].map(m => m[1]), twice = names.find((n, i) => names.indexOf(n) !== i); if (twice) { console.error(`Build stopped: ${f}.js names two things "${twice}"`); process.exit(1); } } // the second would silently replace the first
 const size = d => fs.readdirSync(d, { withFileTypes: true }).reduce((s, e) => s + (e.isDirectory() ? size(path.join(d, e.name)) : fs.statSync(path.join(d, e.name)).size), 0);
 console.log(`Built www/ (${Math.round(size(out) / 1024)} KB)`);
