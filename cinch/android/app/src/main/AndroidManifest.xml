@@ -22,6 +22,8 @@
             </intent-filter>
         </activity>
 
+        <meta-data android:name="com.google.android.gms.games.APP_ID" android:value="@string/games_app_id" />
+
         <provider
             android:name="androidx.core.content.FileProvider"
             android:authorities="${applicationId}.fileprovider"

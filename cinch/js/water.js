@@ -23,6 +23,9 @@ void main(){
   } else if(M<3.5){ // the low sun laid down the water in dashes
     c=mix(cM,cB,edge(min(f,w-f)*W.x)); float r=floor(q.y/13.), g=fract(q.y/13.), hw=(34.+.13*u.y)*(.3+1.2*h1(r))+7.*sin(t*1.1+r*2.1), x=q.x-z.x*.36-13.*sin(r*1.7+t*.25)-(h1(r+40.)-.5)*34.;
     c=mix(c,cL,edge(2.7*sqrt(max(0.,1.-abs(x)/hw))-abs(g-.5)*13.)*step(abs(x),hw)*.6); float x2=q.x-z.x*(.1+.85*h1(r+9.)), h2=16.*max(0.,h1(r+70.)-.35)*(1.+.4*sin(t*.8+r)); c=mix(c,cL,edge(1.6*sqrt(max(0.,1.-abs(x2)/(h2+.1)))-abs(g-.5)*13.)*step(abs(x2),h2)*.4);
+  } else if(M>4.5){ // 5: cracks frozen into clear ice. 6: heat finding its way up through rock
+    float hot=step(5.5,M), e=t*.16*hot; float n=sin(q.x*.013+q.y*.009+1.)+sin(q.y*.012-q.x*.006+e); c=mix(cM,cB,edge(n*30.));
+    float a=abs(sin(q.x*.0105+q.y*.017+1.4*sin(q.y*.012+e))), b2=abs(sin(q.x*.019-q.y*.008+1.2*sin(q.x*.014-e))), m=min(a,b2); c=mix(c,cL,edge((.022+.012*hot*sin(t*.9+q.x*.02)-m)*60.)*mix(.5,.42,hot)); c=mix(c,cL,edge((.09-m)*40.)*mix(.1,.12,hot));
   } else { // night: long calm swathes, hardly moving
     float n=sin(q.y*.021+q.x*.004+t*.07)+.8*sin(q.y*.037-q.x*.007-t*.05)+.35*sin(q.x*.013); c=mix(cM,cB,edge(n*26.)); c=mix(c,cD,edge((-.8-n)*26.)*.3);
   }

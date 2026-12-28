@@ -30,7 +30,7 @@
   // local: how many of a tier's species live in any one pond, so no single run can show you everything
   const TIERS = [
     { name: 'Common', odds: .2474 }, { name: 'Uncommon', odds: .5, local: 1 }, { name: 'Rare', odds: .16, local: 1 },
-    { name: 'Epic', odds: .09, local: 1 }, { name: 'Legendary', odds: .0022, local: 1 }, { name: 'Mythical', odds: .0004, local: 1 }
+    { name: 'Epic', odds: .09, local: 1 }, { name: 'Legendary', odds: .0022, local: 1 }, { name: 'Mythic', odds: .0004, local: 1 }
   ];
   const SPECIES = [
     ['goldfish', 'Goldfish', 0, 0, 12, 1], ['shiner', 'Red Shiner', 0, 0, 10, .88], ['lemon', 'Lemon Tetra', 0, 1, 10, .84], ['sunfish', 'Sunfish', 0, 1, 16, 1],
@@ -101,6 +101,9 @@
 
   /* six fish change how a loop should be played. Times are seconds inside a held loop */
   const TRAITS = { piranha: 'eats', trout: 'leaps', lion: 'guards', eel: 'shocks', sword: 'darts', mandarin: 'calls' }, EAT = 2.2, LEAP = 2.8, FUSE = 4.5;
+  /* Endless: no clock. The line frays and only banked fish mend it, faster and faster, while more and quicker pike arrive.
+     Three ropes. One comes back every 90 seconds you last. It always ends: the fray has no upper limit. */
+  const DEEP = { pikeAt: [10, 40, 90, 150, 220, 300], line: 30, mend: .95, wave: 30, gift: 90, rush: 60 };
   class Sim {
     constructor(o) {
       o = o || {};
@@ -110,7 +113,7 @@
       const deal = (l, n) => { l = l.slice(); const o = []; while (o.length < n && l.length) o.push(l.splice(Math.floor(this.q() * l.length), 1)[0]); return o; };
       this.local = TIERS.map((t, i) => { const l = SPECIES.filter(s => s.tier === i && s.fam < 4); return i ? deal(l, t.local) : [0, 1, 2, 3].flatMap(f => deal(l.filter(s => s.fam === f), 1)); });
       this.local[this.q() < .6 ? 3 : 2] = []; // a pond is home to one rare species or one epic one, never both, so ponds differ
-      const T = this.T = Object.assign({}, base, TWISTS[o.twist] || {});
+      const T = this.T = Object.assign({}, base, TWISTS[o.twist] || {}, o.endless ? { pikeAt: DEEP.pikeAt, time: DEEP.line } : {}); this.endless = !!o.endless; this.wave = 1;
       this.t = 0; this.left = T.time; this.bonus = 0;
       this.score = 0; this.combo = 1; this.comboT = 0; this.ropes = T.ropes;
       this.fish = []; this.pikes = []; this.rope = []; this.loop = null;
@@ -153,9 +156,12 @@
     spawnPike() {
       const r = this.r, left = r() < .5;
       this.pikes.push({ x: left ? -50 : W + 50, y: 80 + r() * (H - 160), a: left ? 0 : Math.PI, w: r() * 6.28, st: 'roam', tm: 0, v: 40, tx: 0, ty: 0, daze: 0, gone: 0, kind: TEMPER[(this.pikeN - 1) % 4] });
-      if (this.state === 'held') { const k = this.pikes[this.pikes.length - 1]; k.st = 'aim'; k.tm = k.kind.aim; } // late arrivals telegraph too
+      if (this.state === 'held') { const k = this.pikes[this.pikes.length - 1]; k.st = 'aim'; k.tm = k.kind.aim * this.haste(); } // late arrivals telegraph too
       this.emit('pike', { left });
     }
+
+    haste() { return this.endless ? Math.max(.55, 1 - this.t / 900) : 1; } // the warning before a charge gets shorter, but never goes away
+    fray() { return .8 + this.t / 170; } // endless: seconds of line lost each second
 
     /* ---- input ---- */
     down(x, y) {
@@ -191,7 +197,7 @@
       for (const f of this.fish) if (inside(poly, f.x, f.y)) this.seat(f);
       this.loop.pk = this.pikes.filter(k => k.daze > 0 && inside(poly, k.x, k.y)); // a dazed pike can be roped
       this.count(); this.loop.n0 = this.loop.n;
-      this.pikes.forEach((k, i) => { k.st = 'aim'; k.tm = k.kind.aim + i * this.T.pikeStagger; });
+      this.pikes.forEach((k, i) => { k.st = 'aim'; k.tm = k.kind.aim * this.haste() + i * this.T.pikeStagger * this.haste(); });
       this.emit('lock', { n: this.loop.n });
     }
     seat(f) { f.on = true; f.in = 0; if (f.trait) this.emit('trait', { sid: f.sid }); }
@@ -238,7 +244,8 @@
       S.maxCombo = Math.max(S.maxCombo, this.combo);
       this.comboT = this.T.comboTime;
       let sec = 0;
-      if (n >= this.T.bonusAt && !this.frenzy && this.bonus < this.T.bonusCap) { sec = this.T.bonusSec; this.left += sec; this.bonus += sec; }
+      if (!this.endless && n >= this.T.bonusAt && !this.frenzy && this.bonus < this.T.bonusCap) { sec = this.T.bonusSec; this.left += sec; this.bonus += sec; }
+      if (this.endless && n > 1) { const was = this.left; this.left = Math.min(DEEP.line, this.left + Math.min(14, n * DEEP.mend)); sec = this.left - was; }
       this.fish = this.fish.filter(f => !f.on);
       this.banks.push({ n, p: L.p, k: c.length ? c[0].k : 4, ks: c.map(f => f.sid), same });
       this.tutorial = false;
@@ -268,14 +275,17 @@
       if (this.over) return;
       this.t += DT;
       if (!this.tutorial) {
-        this.left -= DT;
+        this.left -= DT * (this.endless ? this.fray() : 1);
         if (this.state !== 'held' && this.comboT > 0 && (this.comboT -= DT) <= 0) { this.combo = 1; this.emit('comboEnd'); }
       }
-      if (!this.frenzy && this.left <= this.T.frenzyAt) { this.frenzy = true; this.emit('frenzy'); }
-      const played = this.T.time + this.bonus - this.left;
+      if (this.endless) {
+        const rush = this.t % DEEP.rush > DEEP.rush - 9; if (rush !== this.frenzy) { this.frenzy = rush; this.emit(rush ? 'frenzy' : 'calm'); }
+        const w = 1 + Math.floor(this.t / DEEP.wave); if (w > this.wave) { this.wave = w; const gift = (w - 1) * DEEP.wave % DEEP.gift === 0 && this.ropes < this.T.ropes; if (gift) this.ropes++; this.emit('wave', { w, gift }); }
+      } else if (!this.frenzy && this.left <= this.T.frenzyAt) { this.frenzy = true; this.emit('frenzy'); }
+      const played = this.endless ? this.t : this.T.time + this.bonus - this.left;
       if (this.pikeN < this.T.pikeAt.length && played >= this.T.pikeAt[this.pikeN]) { this.pikeN++; this.spawnPike(); }
 
-      if (!this.tutorial && !this.frenzy && played >= [50, 72, 1e9][this.shoals | 0]) { // one colour streams through: a chance worth waiting for
+      if (!this.tutorial && !this.frenzy && played >= (this.endless ? 40 + 70 * (this.shoals | 0) : [50, 72, 1e9][this.shoals | 0])) { // one colour streams through: a chance worth waiting for
         this.shoals = (this.shoals | 0) + 1; const h = Math.floor(this.r() * 4);
         for (let i = 0; i < 9; i++) { this.spawn(false, false, true); const f = this.fish[this.fish.length - 1]; f.k = f.home = h; f.x = -20 - i * 9; f.y = 320 + (i % 3 - 1) * 26; f.a = 0; const s = this.local[0][h]; f.sid = s.i; f.val = s.val; f.s = f.z * s.s; }
         this.emit('shoal');
@@ -293,9 +303,11 @@
       for (const f of this.fish) { if (f.eaten) continue; if (L && f.on && f.trait && this.traitStep(f, L)) break; this.fishStep(f, L, reach, full); }
       if (this.fish.some(f => f.eaten)) this.fish = this.fish.filter(f => !f.eaten);
       if (this.fish.some(f => f.life < -8)) { this.fish = this.fish.filter(f => !(f.life < -8)); }
-      for (const k of this.pikes) { this.pikeStep(k, this.state === 'held' ? L : null, played); if (this.over) break; if (this.over || (L && this.state !== 'held')) break; }
+      for (const k of this.pikes) { this.pikeStep(k, this.state === 'held' ? L : null, this.endless ? Math.min(played * .4, 200) : played); if (this.over) break; if (this.over || (L && this.state !== 'held')) break; }
 
-      if (this.left <= 0 && !this.over) {
+      if (this.endless && this.left <= 0 && !this.over) { // hauled in time, the fish still mend it; if not, the line parts
+        if (this.state === 'held') this.bank(); if (this.left <= 0) { this.snap({ x: W / 2, y: H / 2, w: 0 }, 'fray'); this.left = this.over ? 0 : DEEP.line; }
+      } else if (this.left <= 0 && !this.over) {
         this.left = 0;
         if (this.state === 'held') this.bank();
         this.left = 0; this.over = true; this.rope = []; this.state = 'idle'; this.emit('over', { why: 'time' });
@@ -338,12 +350,12 @@
     }
     pikeStep(k, L, played) {
       if (k.gone > 0) { if ((k.gone -= DT) <= 0) { k.x = -45; k.st = 'roam'; } return; }
-      if (k.daze > 0) { k.daze -= DT; k.a += .9 * DT; k.v = 6; k.st = 'daze'; if (k.daze <= 0) { this.calm = Math.max(this.calm, this.t + .8); k.st = L ? 'aim' : 'roam'; k.tm = k.kind.aim; } return; }
+      if (k.daze > 0) { k.daze -= DT; k.a += .9 * DT; k.v = 6; k.st = 'daze'; if (k.daze <= 0) { this.calm = Math.max(this.calm, this.t + .8); k.st = L ? 'aim' : 'roam'; k.tm = k.kind.aim * this.haste(); } return; }
       const K = k.kind; let vx, vy, sp = K.roam, tr = 1.6;
       if (L) {
         const n = nearPath(L.p, k.x, k.y, true); k.tx = n.x; k.ty = n.y;
         vx = n.x - k.x; vy = n.y - k.y; tr = 7;
-        if (k.st === 'roam') { k.st = 'aim'; k.tm = K.aim; }
+        if (k.st === 'roam') { k.st = 'aim'; k.tm = K.aim * this.haste(); }
         if (k.st === 'aim') { sp = 8; if ((k.tm -= DT) <= 0) { k.st = 'charge'; this.emit('charge', { x: k.x, y: k.y }); } }
         else sp = Math.min(K.cap, Math.max(k.v, K.from + played * .7) + (K.acc + played * .7) * DT) * (this.has('guards') ? .975 : 1);
         if (k.st === 'charge' && n.d < 9) { this.snap(k, 'bite'); return; } // never without the warning first
@@ -372,6 +384,6 @@
       return { seed: parseInt(c.slice(0, 4), 36), score: parseInt(c.slice(4, -1), 36) };
     }
   };
-  root.Cinch = { Sim, TRAITS, FUSE, TIERS, SPECIES, T: base, TWISTS, W, H, DT, rng32, hash, Code, inside, nearPath, area };
+  root.Cinch = { Sim, DEEP, TRAITS, FUSE, TIERS, SPECIES, T: base, TWISTS, W, H, DT, rng32, hash, Code, inside, nearPath, area };
   if (typeof module !== 'undefined') module.exports = root.Cinch;
 })(typeof window !== 'undefined' ? window : globalThis);

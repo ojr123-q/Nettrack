@@ -1,0 +1,8 @@
+// Runs every check, a few at a time, so a busy computer does not make timing tests fail.  npm test
+const { spawn } = require('child_process'), fs = require('fs'), path = require('path'), at = f => path.join(__dirname, f), names = [...fs.readFileSync(at('e2e.js'), 'utf8').matchAll(/^  async (\w+)\(\) \{/gm)].map(m => m[1]).filter(n => n !== 'open'), wide = Math.max(1, Math.min(3, require('os').cpus().length - 1));
+const go = (cmd, a) => new Promise(r => { let out = ''; const c = spawn(cmd, a, { cwd: path.join(__dirname, '..') }); c.stdout.on('data', d => out += d); c.stderr.on('data', d => out += d); c.on('close', code => r({ code, out })); });
+(async () => {
+  let bad = 0, n = 0; const say = (t, r) => { const lines = r.out.trim().split('\n'); console.log(`${r.code ? 'FAIL' : 'ok  '} ${t}: ${lines.pop()}`); for (const l of lines) if (/FAIL|rror/.test(l)) console.log('     ' + l); if (r.code) bad++; const m = /(\d+) passed/.exec(r.out); if (m) n += +m[1]; };
+  await Promise.all([['rules', 'meta.js'], ['endless rules', 'endless.js']].map(async ([t, f]) => say(t, await go('node', [at(f)])))); const slow = ['fullRun', 'layouts', 'pikeAndPause'], q = names.sort((a, b) => slow.includes(b) - slow.includes(a)); await Promise.all(Array.from({ length: wide }, async () => { while (q.length) { const t = q.shift(); say(t, await go('node', [at('e2e.js'), '', t])); } }));
+  const b = await go('node', [at('../tools/build.js')]); say('store build', b); if (!b.code) say('store build plays', await go('node', [at('www.js')])); console.log(`\n${n} checks passed${bad ? `, ${bad} groups FAILED` : ', none failed'}`); process.exit(bad ? 1 : 0);
+})();

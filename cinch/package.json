@@ -5,10 +5,12 @@
   "description": "Tautline: loop the fish, hold your nerve, let go.",
   "scripts": {
     "build": "node tools/build.js",
-    "test": "node test/e2e.js && npm run build && node test/www.js",
+    "test": "node test/all.js",
     "balance": "node test/bot.js",
     "economy": "node test/economy.js",
     "art": "node tools/store-art.js",
+    "set-season": "node tools/set-season.js",
+    "set-games": "node tools/set-games.js",
     "set-id": "node tools/set-id.js",
     "sync": "npm run build && cap sync",
     "ios": "npm run sync && cap open ios",
@@ -23,7 +25,8 @@
     "@capacitor/ios": "^8.0.0",
     "@capacitor/preferences": "^8.0.0",
     "@capacitor/share": "^8.0.0",
-    "@capacitor/splash-screen": "^8.0.0"
+    "@capacitor/splash-screen": "^8.0.0",
+    "@capgo/native-purchases": "^8.11.2"
   },
   "devDependencies": {
     "@capacitor/assets": "^3.0.5",

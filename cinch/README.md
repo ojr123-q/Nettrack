@@ -35,4 +35,4 @@ Six fish change how to play a loop (`TRAITS` in `js/sim.js`): piranhas eat a nei
 
 **Not store-ready yet.** The Android app compiles, but the iOS app never has, and neither has run on a device. See [store/CHECKLIST.md](store/CHECKLIST.md).
 
-See [STRATEGY.md](STRATEGY.md) for the business case and launch plan. Fonts: Chango and Barlow Semi Condensed, under the SIL Open Font License (`fonts/`).
+See [STRATEGY.md](STRATEGY.md) for the business case and launch plan. Fonts: Chango and Outfit Semi Condensed, under the SIL Open Font License (`fonts/`).

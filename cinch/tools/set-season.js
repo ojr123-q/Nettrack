@@ -1,0 +1,4 @@
+// Sets the first day of the season, which starts its 30 day countdown.  npm run set-season -- 2027-03-01   (or: off)
+const fs = require('fs'), p = require('path').join(__dirname, '../js/meta.js'), d = process.argv[2] || '', v = d === 'off' ? '' : d;
+if (d !== 'off' && (!/^\d{4}-\d\d-\d\d$/.test(d) || !Number.isFinite(Date.parse(d)))) { console.error('Give the first day as 2027-03-01, or off'); process.exit(1); }
+const s = fs.readFileSync(p, 'utf8'), n = s.replace(/start: '[^']*', days/, `start: '${v}', days`); if (n === s && !s.includes(`start: '${v}', days`)) { console.error('Could not find the season in js/meta.js'); process.exit(1); } fs.writeFileSync(p, n); console.log(v ? `The season starts on ${v} and lasts 30 days. Build and submit again to use it.` : 'No countdown will be shown.');
