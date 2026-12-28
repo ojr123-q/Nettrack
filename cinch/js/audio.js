@@ -41,8 +41,8 @@
   }
   const glass = (f, v, wait, long) => [[1, 1], [2.32, .5], [4.25, .28], [6.1, .12]].forEach(([r, a]) => tone(f * r, long / Math.sqrt(r), 'sine', v * a, ac && ac.currentTime + wait));
   const S = {
-    wink: n => { tone(n ? 760 : 480, .13, 'sine', .34, 0, 0, n ? 1750 : 1150); tone(n ? 1520 : 960, .06, 'triangle', .08, ac && ac.currentTime + .07); }, // the big eye, then the small one
-    lid: () => { glass(1480, .2, 0, .6); glass(1320, .24, .32, .5); glass(1390, .11, .4, .3); noise(.03, 5200, .5, .32); }, // it lifts, then lands with a rattle
+    wink: n => { tone(n ? 760 : 480, .15, 'sine', .8, 0, 0, n ? 1750 : 1150); tone(n ? 1520 : 960, .06, 'triangle', .3, ac && ac.currentTime + .07); }, // the big eye, then the small one
+    lid: () => glass(1480, .7, 0, .9), // one ting as it lifts
     tap: () => tone(520, .07, 'triangle', .22),
     lock: n => { noise(.08, 1800, .5); tone(hz(deg(n)), .16, 'triangle', .35); },
     join: n => tone(hz(deg(n + 1)), .18, 'triangle', .32),

@@ -202,5 +202,6 @@ h2,h3{letter-spacing:-.012em}.btn.sun,.btn.milk{font-weight:600}
 #intro svg{width:min(52vw,230px);overflow:visible;fill:#1f1440;transform-origin:50% 100%;animation:in-pot .55s .2s cubic-bezier(.3,1.5,.5,1) both}#intro b{animation:in-word .35s .55s ease-out both}
 #intro .lid{animation:in-lid .5s 1.45s ease-out}#intro .eye{transform-box:fill-box;transform-origin:50% 50%;animation:in-blink .2s 1s}#intro .two{animation-delay:1.22s}
 @keyframes in-out{to{opacity:0;visibility:hidden}}@keyframes in-pot{from{opacity:0;transform:translateY(40px) scale(.7,.5)}}@keyframes in-word{from{opacity:0;transform:translateY(12px)}}@keyframes in-lid{35%{transform:translateY(-26px) rotate(-7deg);transform-origin:320px 186px}65%{transform:translateY(3px)}}@keyframes in-blink{50%{transform:scaleY(.06)}}
+#intro i{display:none;position:absolute;bottom:calc(var(--sb) + 64px);font:600 18px/1 var(--txt);letter-spacing:0}#intro.wait,#intro.wait *{animation:none}#intro.wait i{display:block}
 #intro.go{animation:in-out .18s ease-in both}
 @media (prefers-reduced-motion:reduce){#intro svg,#intro b,#intro .lid,#intro .eye{animation:none}#intro{animation-duration:.01s;animation-delay:1.3s}}

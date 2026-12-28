@@ -8,7 +8,11 @@
     const k = $('intro'), end = () => { k.remove(); }; let seen = false; try { seen = !!sessionStorage.intro; sessionStorage.intro = 1; } catch (e) { /* no storage: show it */ }
     // each sound starts with its own movement. A browser keeps quiet until the first touch, and must not save the sounds up for later
     const say = e => { if (!Sfx.live || k.classList.contains('go')) return; if (e.animationName === 'in-blink') Sfx.play('wink', e.target.classList.contains('two') ? 1 : 0); if (e.animationName === 'in-lid') Sfx.play('lid'); };
-    if (seen) end(); else { Sfx.init(); Sfx.resume(); k.addEventListener('animationstart', say); k.addEventListener('pointerdown', e => { e.preventDefault(); k.classList.add('go'); setTimeout(end, 200); }); setTimeout(end, 2600); }
+    const run = () => { Sfx.init(); Sfx.resume(); setTimeout(end, 2600); }; let at = 0;
+    if (seen) end(); else {
+      if (Native.isApp) run(); else k.classList.add('wait'); // a browser allows sound only after a tap, so there the kettle waits for one
+      k.addEventListener('animationstart', say); k.addEventListener('click', () => { if (k.classList.contains('wait')) { k.classList.remove('wait'); at = performance.now(); run(); } else if (performance.now() - at > 350) { k.classList.add('go'); setTimeout(end, 200); } });
+    }
   }
 
   /* ---- save: one versioned key, merged over defaults, never throws ---- */
