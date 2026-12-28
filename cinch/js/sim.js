@@ -29,15 +29,15 @@
      fam is the colour family used for one-colour loops: 0 red, 1 yellow, 2 white and blue, 3 pink. Tiers 4 and 5 match any colour. */
   // local: how many of a tier's species live in any one pond, so no single run can show you everything
   const TIERS = [
-    { name: 'Common', odds: .2474 }, { name: 'Uncommon', odds: .5, local: 1 }, { name: 'Rare', odds: .16, local: 1 },
-    { name: 'Epic', odds: .09, local: 1 }, { name: 'Legendary', odds: .0022, local: 1 }, { name: 'Mythic', odds: .0004, local: 1 }
+    { name: 'Common', odds: .4074 }, { name: 'Uncommon', odds: .5, local: 1 }, { name: 'Rare', odds: .05, local: 1 },
+    { name: 'Epic', odds: .04, local: 1 }, { name: 'Legendary', odds: .0022, local: 1 }, { name: 'Mythic', odds: .0004, local: 1 }
   ];
   const SPECIES = [
     ['goldfish', 'Goldfish', 0, 0, 12, 1], ['shiner', 'Red Shiner', 0, 0, 10, .88], ['lemon', 'Lemon Tetra', 0, 1, 10, .84], ['sunfish', 'Sunfish', 0, 1, 16, 1],
     ['minnow', 'Minnow', 0, 2, 10, .8], ['bluegill', 'Bluegill', 0, 2, 18, 1], ['barb', 'Rosy Barb', 0, 3, 12, .92], ['gourami', 'Kissing Gourami', 0, 3, 20, 1.04],
     ['carp', 'Carp', 1, 0, 35, 1.2], ['perch', 'Perch', 1, 1, 25, 1.04], ['catfish', 'Catfish', 1, 2, 40, 1.22], ['betta', 'Betta', 1, 3, 30, 1],
     ['piranha', 'Piranha', 2, 0, 80, 1.1], ['angel', 'Angelfish', 2, 1, 60, 1.06], ['koi', 'Koi', 2, 2, 100, 1.2], ['trout', 'Rainbow Trout', 2, 3, 70, 1.16],
-    ['lion', 'Lionfish', 3, 0, 160, 1.16], ['eel', 'Electric Eel', 3, 1, 175, 1.2], ['sword', 'Swordfish', 3, 2, 200, 1.3], ['mandarin', 'Mandarinfish', 3, 3, 150, 1.1], ['goldkoi', 'Golden Koi', 3, 4, 125, 1.3],
+    ['lion', 'Lionfish', 3, 0, 160, 1.16], ['eel', 'Electric Eel', 3, 1, 175, 1.2], ['sword', 'Swordfish', 3, 2, 200, 1.3], ['mandarin', 'Mandarinfish', 3, 3, 150, 1.1], ['goldkoi', 'Golden Koi', 2, 4, 125, 1.3],
     ['arowana', 'Golden Arowana', 4, 0, 400, 1.42], ['oarfish', 'Oarfish', 4, 2, 300, 1.4], ['dragon', 'Dragonfish', 4, 3, 500, 1.45],
     ['celestial', 'Celestial Koi', 5, 2, 750, 1.55], ['leviathan', 'Phantom Leviathan', 5, 3, 1000, 1.85]
   ].map(([id, name, tier, fam, val, s], i) => ({ i, id, name, tier, fam, val, s, wild: tier > 3 }));
@@ -147,7 +147,7 @@
       while (tier < 5 && (roll -= TIERS[tier].odds) >= 0) tier++;
       if (this.tutorial) tier = 0; else if (start) tier = Math.min(tier, 2); // the great ones always arrive, so you see them come
       if (tier > 3 && this.fish.some(o => o !== f && o.life != null)) tier = 3; // one legend at a time
-      if (f.gold) tier = 3;
+      if (f.gold) tier = 2;
       const from = t => f.gold ? SPECIES.filter(s => s.fam === 4) : this.local[t].filter(s => s.wild || s.fam === f.k); let set = from(tier); if (!set.length) set = from(tier = 0); // that colour has none of the tier here
       const S = set[Math.min(set.length - 1, Math.floor(pickv * set.length))];
       f.sid = S.i; f.val = S.val; f.wild = S.wild; f.trait = TRAITS[S.id]; f.s = f.gold ? 1 : f.z * S.s; delete f.life;
