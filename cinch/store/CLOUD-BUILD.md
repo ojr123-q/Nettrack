@@ -28,4 +28,4 @@ Keep a private copy of both. If you lose the key, Google can reset it, because G
 Then: **Actions > Tautline Android build > Run workflow**, choose the branch, tick **Make the signed file for Google Play**. When it finishes, open the run and download `tautline-google-play`. Inside is `app-release.aab`, the file Google wants.
 
 ## Not proven yet
-The upload to TestFlight and the signed Android file need your accounts, so they have never been run. Everything before those steps is built on each push.
+The upload to TestFlight needs your Apple account, so it has never been run. Signing the Android file was tried once on 28 December 2026 with a throwaway key and worked, but not yet with your real key or in the cloud. Everything before those steps is built on each push.

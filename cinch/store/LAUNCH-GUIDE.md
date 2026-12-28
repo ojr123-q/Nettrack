@@ -37,4 +37,4 @@ Do these in order. Everything not listed here is already done, or Claude can do 
 - Leaderboards are separate on iPhone and Android. Apple and Google do not share them.
 - The Premium track is one payment. Suggested price £4.99.
 - The app ID `com.tautlinegame.tautline` can be changed until the first upload, never after.
-- The name was free in the UK App Store when checked. The US store and trade marks have not been checked. Search "Tautline" at gov.uk/search-for-trademark and uspto.gov before you spend money on it.
+- **The name needs a decision before the first upload.** On 28 December 2026 Google Play already had "Taut Line" (a quick fishing game by AK Techno Solutions, shown as 0+ downloads) and "Tautline: String Art Maker" (Fernhart Labs, 100+ downloads). No app called Tautline came up in the UK or US App Store searches. Trade marks have not been checked. Search "Tautline" at gov.uk/search-for-trademark and uspto.gov before you spend money on it.
