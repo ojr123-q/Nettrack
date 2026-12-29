@@ -14,3 +14,8 @@ New ideas to add: "0.4s to spare" after release; show where to have let go after
 ## To do, in order
 1. Soften Frozen (69% of average bots lose every rope), and re-check slow hands. 2. Join app.js to the new rules, draw pond features, new pike and fish cues. 3. Continue offer and results safety, first continue free, daily one try, clock, landscape, pass buy button. 4. New lesson and gradual menus. 5. Album, pond goals, prices, Today page, missions. 6. Pass layout, catch effects. 7. Text size, tablets, big moments. 8. Update tests, full npm test, builds, play link. 9. Second judging round and final report.
 Balance check: node design/b2.js average lagoon,frozen "+2,charge 1s,near" 16
+
+## Second judging round (five judges, two jobs each), before the fixes below
+Overall: gameplay 6.5, ponds and fish 6.7, progression and money 6.8, visuals 7.1, quality and critic 6.8. Average 6.8 (first round 6.15).
+Fixed after it: sandbank goal never counted; Ruins goal wording and score; decoy log and petals; big loops made worthwhile; pike markings by kind; True colours and Rodeo medals; unlock news lost; both paid ponds open at purchase and pay no coins; menu shows everything from the start; larger text everywhere; lesson replay, daily surprise, lost tips, wrong clock.
+Still open: album and shop browsing, results layout, crowding, tablet layout, skill missions after run 30, tests on real phones.

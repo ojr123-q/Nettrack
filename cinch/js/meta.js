@@ -9,9 +9,9 @@
   // Premium holds looks only: no coins, because coins can buy a continue and a continue can raise a score
   const PREMIUM = [rope('sail'), rope('cork'), fx('petals'), print('waves'), rope('beach'), rope('ladder'), rope('shell'), print('check'), rope('button'), rope('pearl'), rope('allsorts'),
     print('scales'), rope('zip'), rope('bolt'), rope('chevron'), fx('ring'), rope('scale'), print('stars'), rope('feather'), print('sweets'),
-    rope('honey'), rope('peacock'), print('tiles'), rope('rune'), rope('lava'), print('petals'), pond('ruins'), rope('frost'), print('gold'), rope('aurora')];
+    rope('honey'), rope('peacock'), print('tiles'), rope('rune'), rope('lava'), print('petals'), fx('stars'), rope('frost'), print('gold'), rope('aurora')];
   // the moment Premium is bought these are open, whatever level the player is on
-  const STARTER = [rope('spine'), pond('volcano'), fx('ember')], EFFECTS = [['splash', 'Splash'], ['bubbles', 'Bubble Pop'], ['ember', 'Ember Burst'], ['petals', 'Petal Swirl'], ['ring', 'Lightning Ring']].map(([id, name]) => ({ id, name }));
+  const STARTER = [rope('spine'), pond('volcano'), pond('ruins'), fx('ember')], EFFECTS = [['splash', 'Splash'], ['bubbles', 'Bubble Pop'], ['ember', 'Ember Burst'], ['petals', 'Petal Swirl'], ['ring', 'Lightning Ring'], ['stars', 'Starfall']].map(([id, name]) => ({ id, name }));
   const FREE = [50, 25, 60, 25, fx('bubbles'), print('dots'), 25, 100, 30, rope('daisy'), 30, 120, 30, 120, 30, 150, 30, print('knots'), 40, 200, 40, 200, 40, 250, 40, 250, 50, 300, 50, 1000].map(o => typeof o === 'number' ? coins(o) : o);
   const PRINTS = [['plain', 'Plain'], ['dots', 'Bubbles'], ['knots', 'Knots'], ['waves', 'Waves'], ['check', 'Picnic'], ['scales', 'Scales'], ['stars', 'Night Sky'], ['sweets', 'Candy'], ['tiles', 'Tiles'], ['petals', 'Petals'], ['gold', 'Gold Leaf']].map(([id, name]) => ({ id, name }));
   const levelOf = xp => Math.min(SEASON.levels, 1 + Math.floor(xp / SEASON.step));
@@ -52,10 +52,10 @@
   /* ---- awards: long goals that are always in sight. Each says what it counts and what it pays ---- */
   const won = S => S.ropes.filter(id => id !== 'classic').length + S.pass.p.filter(n => (PREMIUM[n - 1] || {}).t === 'rope').length; // the rope everyone starts with is not earned
   /* every pond has five things to do in it. use: how many times its own rule has to be put to work */
-  const USE = { lagoon: [5, 'Let go while a pike is on the sandbank'], blossom: [10, 'Loop the falling petals'], sunset: [10, 'Let go inside the sunbeam'], forest: [10, 'Flush fish from the log'], moonlit: [10, 'Loop a lantern'], frozen: [8, 'Trick a pike into the ice'], print: [10, 'Lure 3 fish in while the water turns'], deep: [10, 'Land 6 or more in the dark'], volcano: [4, 'Ring a vent as it erupts'], ruins: [4, 'Light a tile or open the gate'] };
+  const USE = { lagoon: [5, 'Let go while a pike is on the sandbank'], blossom: [10, 'Loop the falling petals'], sunset: [10, 'Let go inside the sunbeam'], forest: [10, 'Flush fish from the log'], moonlit: [10, 'Loop a lantern'], frozen: [8, 'Trick a pike into the ice'], print: [10, 'Lure 3 fish in while the water turns'], deep: [10, 'Land 6 or more in the dark'], volcano: [4, 'Ring a vent as it erupts'], ruins: [9, 'Light a mosaic tile'] };
   const blank = () => ({ r: 0, u: 0, o: 0, b: 0, d: 0 }), GOAL_PAY = 50;
   const pondGoals = (S, id, own) => { const p = { ...blank(), ...S.pm[id] }, u = USE[id]; return [['Finish 3 runs here', 3, p.r], ['Score 25,000 here', 25000, p.b], [`${u[1]}, ${u[0]} times`, u[0], p.u], [`Catch the ${own}`, 1, p.o], ['Score 100,000 here', 100000, p.b]].map(([text, need, got], i) => ({ i, text, need, got: Math.min(got, need), ok: got >= need })); };
-  function pondStep(S, id, r) { const p = S.pm[id] = { ...blank(), ...S.pm[id] }; if (r.full) p.r++; p.u += r.use || 0; p.o += r.own || 0; if (!r.deep) p.b = Math.max(p.b, r.score); const g = pondGoals(S, id, ''), n = g.filter(q => q.ok).length, had = p.d; if (n > p.d) { S.coins += (n - p.d) * GOAL_PAY + (n === 5 ? 250 : 0); p.d = n; } return { done: n, won: n - had }; }
+  function pondStep(S, id, r) { const p = S.pm[id] = { ...blank(), ...S.pm[id] }; if (r.full) p.r++; p.u += r.use || 0; p.o += r.own || 0; if (!r.deep) p.b = Math.max(p.b, r.score); const g = pondGoals(S, id, ''), n = g.filter(q => q.ok).length, had = p.d; if (n > p.d) { if (id !== 'volcano' && id !== 'ruins') S.coins += (n - p.d) * GOAL_PAY + (n === 5 ? 250 : 0); p.d = n; } return { done: n, won: n - had }; }
   const complete = S => Object.keys(S.pm).filter(k => S.pm[k].d >= 5 && k !== 'volcano' && k !== 'ruins').length;
   const count = o => Object.keys(o).length, AWARDS = [
     ['f1', 'First haul', 'Catch 500 fish', 500, 100, S => S.life.fish], ['f2', 'Full nets', 'Catch 5,000 fish', 5000, 300, S => S.life.fish], ['f3', 'Ocean keeper', 'Catch 25,000 fish', 25000, 1000, S => S.life.fish],

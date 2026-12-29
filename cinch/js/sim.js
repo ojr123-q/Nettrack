@@ -74,7 +74,7 @@
     ['print', 'Whirlpool', 'The current carries the fish round, then turns', ['shiner', 'sunfish', 'minnow', 'gourami', 'betta', 'piranha', 'dragon'], 'namazu', ['feinter', 'hunter', 'circler', 'darter']],
     ['deep', 'Darkness', 'Fish show clearly only when the jellyfish glow', ['goldfish', 'lemon', 'bluegill', 'barb', 'catfish', 'angel', 'sword', 'oarfish', 'leviathan'], 'angler', ['feinter', 'lurker', 'circler', 'grim']],
     ['volcano', 'Vents', 'A vent snaps any rope it touches, and fills any loop round it', ['shiner', 'lemon', 'bluegill', 'barb', 'perch', 'piranha', 'lion', 'dragon'], 'firemouth', ['hunter', 'feinter', 'darter', 'circler']],
-    ['ruins', 'Mosaic', 'Catch 3 of the colour shown, three times, to open the gate', ['goldfish', 'sunfish', 'minnow', 'gourami', 'carp', 'angel', 'mandarin', 'arowana'], 'coelacanth', ['circler', 'feinter', 'hunter', 'grim']]
+    ['ruins', 'Mosaic', 'Catch 3 of the colour shown, three times, to open the gate', ['goldfish', 'sunfish', 'minnow', 'gourami', 'carp', 'angel', 'mandarin', 'arowana'], 'coelacanth', ['hunter', 'circler', 'feinter', 'grim']]
   ].map(([id, rule, tip, cast, own, pike], i) => ({ i, id, rule, tip, own, pike, cast: cast.map(q => BY[q]), all: [...cast.map(q => BY[q]), BY[own]] })), POND_BY = POND.reduce((o, q) => { o[q.id] = q; return o; }, {});
   const homesOf = id => POND.filter(p => p.all.some(q => q.id === id)).map(p => p.id);
 
@@ -220,8 +220,9 @@
       if (this.state === 'held') { const k = this.pikes[this.pikes.length - 1]; k.st = 'aim'; k.tm = this.aimOf(k); } // late arrivals telegraph too
       this.emit('pike', { left });
     }
-    aimOf(k) { return Math.max(.6, k.kind.aim * this.haste() * this.G.aim * (this.loop && (this.loop.lamp ? .75 : 1) * (this.has('heavy') ? .75 : 1) || 1)); }
+    aimOf(k) { return Math.max(.6, k.kind.aim * this.haste() * this.G.aim * (1 + this.wide() / 60) * (this.loop && (this.loop.lamp ? .75 : 1) * (this.has('heavy') ? .75 : 1) || 1)); }
 
+    wide() { return this.loop ? Math.max(0, this.loop.r - 60) : 0; } // a big loop takes longer to draw and is easier to hit, so the pike are warier of it: a longer warning and a slower rush
     haste() { return this.endless ? Math.max(.55, 1 - this.t / 900) : 1; } // the warning before a charge gets shorter, but never goes away
     fray() { return .8 + this.t / 170; } // endless: seconds of line lost each second
 
@@ -265,7 +266,7 @@
       this.emit('lock', { n: this.loop.n });
     }
     seat(f) {
-      f.on = true; f.in = 0; if (f.trait) this.emit('trait', { sid: f.sid });
+      f.on = true; f.in = 0; if (f.back && this.loop && this.loop.n0 != null) this.loop.n0 += this.weigh(f); f.back = false; /* a leaper coming home was never lured */ if (f.trait) this.emit('trait', { sid: f.sid });
       if (f.trait === 'lines') for (const o of this.fish) if (o.trait === 'lines') o.call = true; // the rest of the line follows
       if (f.trait === 'heavy') for (const k of this.pikes) if (k.st === 'aim') k.tm *= .75;
     }
@@ -282,7 +283,7 @@
         const a = Math.atan2(f.y - L.c.y, f.x - L.c.x); let d = L.r; while (d < 700 && inside(L.p, L.c.x + Math.cos(a) * d, L.c.y + Math.sin(a) * d)) d += 8;
         const at = b => [clamp(L.c.x + Math.cos(b) * (d + 26), 12, W - 12), clamp(L.c.y + Math.sin(b) * (d + 26), 12, H - 12)]; let to = at(a); for (let i = 1; i < 12 && inside(L.p, ...to); i++) to = at(a + i * .55);
         if (inside(L.p, ...to)) { f.in = 0; return; } // nowhere to land: it stays
-        L.n0--; this.emit('leap', { x: f.x, y: f.y, tx: to[0], ty: to[1] }); f.on = false; f.shy = 3; [f.x, f.y] = to; f.a = Math.atan2(f.y - L.c.y, f.x - L.c.x); this.count();
+        L.n0--; this.emit('leap', { x: f.x, y: f.y, tx: to[0], ty: to[1] }); f.on = false; f.shy = 3; f.back = true; [f.x, f.y] = to; f.a = Math.atan2(f.y - L.c.y, f.x - L.c.x); this.count();
       } else if (f.trait === 'shocks') { if (was < FUSE - 1.4 && f.in >= FUSE - 1.4) this.emit('spark'); if (f.in >= FUSE) { this.snap({ x: f.x, y: f.y }, 'shock'); return true; } }
     }
     count() { this.loop.n = this.fish.reduce((s, f) => s + (f.on ? this.weigh(f) : 0), 0) + this.loop.pk.reduce((s, k) => s + (k.kind.big || 3), 0); }
@@ -304,7 +305,7 @@
       const L = this.loop, c = this.fish.filter(f => f.on && this.ripe(f)), n = L.n, M = this.mult(c), { same, close, lit } = M, nerve = n - L.n0 >= 2, bold = close ? this.pikes.filter(k => k.st === 'charge' && nearPath(L.p, k.x, k.y, true).d < this.T.closeCall) : [];
       for (const f of this.fish) if (f.on && !this.ripe(f)) { f.on = false; f.need = 1; } // cracked, and quicker to thaw next time
       if (this.has('shocks')) for (const k of this.pikes) if (!(k.gone > 0) && !(k.daze > 0) && nearPath(L.p, k.x, k.y, true).d < 110) { k.zap = true; bold.push(...(bold.includes(k) ? [] : [k])); } // let go in time and the eel stuns the pikes instead
-      this.release();
+      const sand = this.feat.id === 'lagoon' && this.pikes.some(k => k.st === 'charge' && this.bank1(k.x, k.y)); this.release(); // looked at before the pikes calm down
       for (const k of bold) k.daze = this.T.daze; // it overshoots and is stunned: loop it for a bonus
       for (const k of L.pk) { k.daze = 0; k.gone = 9; k.x = -80; k.y = H / 2; }
       if (this.casts && !--this.casts) this.last = .9;
@@ -312,12 +313,13 @@
       const mul = this.combo * (this.frenzy ? 2 : 1) * this.G.pay * M.v, pts = Math.round(this.worth(n, c) * M.v);
       this.score += pts;
       const gold = c.filter(f => f.gold).length, S = this.stats, used = this.combo;
-      S.fish += c.length; S.gold += gold; S.pike += L.pk.length; S.best = Math.max(S.best, n); if (n >= 8) S.big++; if (close) S.close++; if (same) S.match++; S.nerve = Math.max(S.nerve, L.nerve); if (lit) S.use++; this.used(L, n); this.judge(n, c); const spare = close ? Math.min(...bold.map(k => Math.max(0, nearPath(L.p, k.x, k.y, true).d - 9) / Math.max(60, k.v))) : 9; this.tiles(c);
-      if (n >= 3 && nerve) this.combo = Math.min(this.T.comboMax, this.combo + 1);
+      S.fish += c.length; S.gold += gold; S.pike += L.pk.length; S.best = Math.max(S.best, n); if (n >= 8) S.big++; if (close) S.close++; if (same) S.match++; S.nerve = Math.max(S.nerve, L.nerve); if (lit) S.use++; this.used(L, n, sand); this.judge(n, c); const spare = close ? Math.min(...bold.map(k => Math.max(0, nearPath(L.p, k.x, k.y, true).d - 9) / Math.max(60, k.v))) : 9; this.tiles(c);
+      const dud = this.T.pure && !same; // a loop that pays nothing earns nothing else either
+      if (n >= 3 && nerve && !dud) this.combo = Math.min(this.T.comboMax, this.combo + 1);
       S.maxCombo = Math.max(S.maxCombo, this.combo);
       this.comboT = this.T.comboTime;
       let sec = 0, knit = false; if (n - L.n0 >= 6 && !this.T.by && this.T.ropes > 1 && ++this.knits % 3 === 0 && this.ropes < this.T.ropes) { this.ropes++; knit = true; } // three brave hauls tie a lost rope back on
-      if (!this.endless && n >= this.T.bonusAt && !this.frenzy && this.bonus < this.T.bonusCap) { sec = this.T.bonusSec; this.left += sec; this.bonus += sec; }
+      if (!dud && !this.endless && n >= this.T.bonusAt && !this.frenzy && this.bonus < this.T.bonusCap) { sec = this.T.bonusSec; this.left += sec; this.bonus += sec; }
       if (this.endless && n > 1) { const was = this.left; const lured = clamp(n - L.n0, 0, n); this.left = Math.min(DEEP.line, this.left + Math.min(16, (n - lured) * DEEP.sew + lured * DEEP.mend)); sec = this.left - was; }
       this.fish = this.fish.filter(f => !c.includes(f));
       this.banks.push({ n, p: L.p, k: c.length ? c[0].k : 4, ks: c.map(f => f.sid), same });
@@ -325,8 +327,8 @@
       this.emit('bank', { mul, spare, knit, lured: n - L.n0, lit, heat: M.nerve, nerve, pike: L.pk.length, dazed: bold.length, n, pts, same, close, sec, gold, combo: used, next: this.combo, c: L.c, p: L.p, fish: c });
     }
     /* the dailies that count something other than points */
-    used(L, n) { // ponds whose rule is not something you touch: what counts as making use of it
-      const id = this.feat.id, p = this.petals(); if (id === 'lagoon' && this.pikes.some(k => k.st === 'charge' && this.bank1(k.x, k.y)) || id === 'blossom' && p && p.on && Math.hypot(p.x - L.c.x, p.y - L.c.y) < L.r + 25 || id === 'print' && n - L.n0 >= 3 && Math.abs(this.swirl()) > .5 || id === 'deep' && n >= 6 && this.glow() < .2) this.stats.use++;
+    used(L, n, sand) { // ponds whose rule is not something you touch: what counts as making use of it
+      const id = this.feat.id, p = this.petals(); if (sand || id === 'blossom' && p && p.on && Math.hypot(p.x - L.c.x, p.y - L.c.y) < L.r + 25 || id === 'print' && n - L.n0 >= 3 && Math.abs(this.swirl()) > .5 || id === 'deep' && n >= 6 && this.glow() < .2) this.stats.use++;
     }
     judge(n, c) {
       const S = this.stats, T = this.T, was = this.tally(); if (this.want != null) S.wanted += c.filter(f => f.sid === this.want).length;
@@ -337,8 +339,8 @@
     tally() { const b = this.T.by; return b ? this.stats[b] || 0 : this.score; }
     ask() { return this.T.orders ? this.T.orders[this.stats.orders % this.T.orders.length] : this.T.by === 'rung' ? this.rung + 1 : 0; }
     tiles(c) { // ruins: three colours in turn, then the gate opens
-      const F = this.feat; if (F.id !== 'ruins') return; const t = F.list.find(o => !o.ok); if (!t || c.filter(f => f.k === t.k || f.gold || f.wild || f.trait === 'blends').length < 3) return; t.ok = 1; this.emit('tile', { n: F.list.filter(o => o.ok).length });
-      if (F.list.every(o => o.ok)) { this.stats.use++; F.n = 1.2; }
+      const F = this.feat; if (F.id !== 'ruins') return; const t = F.list.find(o => !o.ok); if (!t || c.filter(f => f.k === t.k || f.gold || f.wild || f.trait === 'blends').length < 3) return; t.ok = 1; this.stats.use++; this.emit('tile', { n: F.list.filter(o => o.ok).length });
+      if (F.list.every(o => o.ok)) F.n = 1.2;
     }
     snap(k, why) {
       const L = this.loop, lost = L ? this.worth(L.n) : 0, p = L ? L.p : this.rope.slice();
@@ -416,7 +418,7 @@
       if (id === 'blossom') { const n = Math.floor((this.t - this.t0 - 5) / 12); if (n > F.n) { F.n = n; const d = this.d; F.list[0] = { x: 70 + d() * 250, y: 130 + d() * 380, r: 60 }; } }
       else if (id === 'forest') { const o = F.list[0]; o.wait -= DT; if (L && o.wait <= 0 && nearPath(L.p, o.x, o.y, true).d < 62 || L && o.wait <= 0 && inside(L.p, o.x, o.y)) { if ((o.hold += DT) > 1.1) { o.wait = 10; o.hold = 0; this.stats.use++; for (let i = 0; i < 4; i++) { const f = this.spawn(), a = o.a + (i % 2 ? 3.14 : 0) + (i - 1.5) * .2; f.x = o.x + Math.cos(a) * 34; f.y = o.y + Math.sin(a) * 34; f.a = a; f.bold = 3; } this.emit('flush', { x: o.x, y: o.y }); } } else o.hold = 0; }
       else if (id === 'frozen') { for (const o of F.list) if (o.off > 0) o.off -= DT; }
-      else if (id === 'ruins') { if (F.n > 0 && (F.n -= DT) <= 0) { for (let i = 0; i < 9; i++) { const f = this.spawn(); f.x = W / 2 + (i % 3 - 1) * 26; f.y = -24 - Math.floor(i / 3) * 22; f.a = 1.57; f.bold = 2; } F.list.forEach(o => { o.ok = 0; o.k = (o.k + 1) % 4; }); this.emit('gate'); } }
+      else if (id === 'ruins') { if (F.n > 0 && (F.n -= DT) <= 0) { for (let i = 0; i < 6; i++) { const f = this.spawn(); f.x = W / 2 + (i % 3 - 1) * 26; f.y = -24 - Math.floor(i / 3) * 22; f.a = 1.57; f.bold = 2; } F.list.forEach(o => { o.ok = 0; o.k = (o.k + 1) % 4; }); this.emit('gate'); } }
       else if (id === 'volcano') {
         const v = this.vent(); if (v && v.hot && F.n !== v.n + 1) {
           F.n = v.n + 1; this.emit('erupt', { x: v.x, y: v.y });
@@ -441,7 +443,7 @@
       }
       const still = !f.on && (f.trait === 'thaws' || f.trait === 'hides'); // these two sit and wait
       if (still) { const ex = f.tx - f.x, ey = f.ty - f.y, e = Math.hypot(ex, ey); if (e > 8) { vx = ex / e; vy = ey / e; sp = f.dart ? 170 : 70; tr = 5; } else { f.dart = 0; sp = 0; f.v *= .8; } }
-      const pet = this.petals(); if (pet && pet.on && !f.on && !still) { const ex = pet.x - f.x, ey = pet.y - f.y, e = Math.hypot(ex, ey) || 1; if (e < 170 && e > 24) { vx += ex / e * 2; vy += ey / e * 2; sp *= 1.25; } }
+      const pet = this.petals(); if (pet && pet.on && !f.on && !still) { const ex = pet.x - f.x, ey = pet.y - f.y, e = Math.hypot(ex, ey) || 1; if (e < 230 && e > 24) { vx += ex / e * 2.6; vy += ey / e * 2.6; sp *= 1.25; } }
       if (!f.on && !still && SPECIES[f.sid].tier === 0) { const o = this.fish.find(q => q.trait === 'gathers' && Math.hypot(q.x - f.x, q.y - f.y) < 120); if (o) { vx += (o.x - f.x) / 50; vy += (o.y - f.y) / 50; } }
       if (f.trait === 'waits' && !f.on && this.state === 'draw' && this.rope.length > 3) { const q = this.rope[this.rope.length - 1], ex = f.x - q.x, ey = f.y - q.y, e = Math.hypot(ex, ey) || 1; if (e < 90) { vx = ex / e; vy = ey / e; sp = 130; tr = 7; } }
       const off = f.life != null && !f.on && (f.life -= DT) < 0; // a legend only visits
@@ -493,7 +495,7 @@
       }
       k.a += clamp(angDiff(k.a, Math.atan2(vy, vx)), -tr * DT, tr * DT);
       k.v = k.st === 'charge' ? sp : k.v + (sp - k.v) * .08;
-      const go = k.st === 'charge' ? this.G.pike * (this.feat.id === 'lagoon' && this.bank1(k.x, k.y) ? .6 : 1) : 1; // the sandbank drags at its belly
+      const go = k.st === 'charge' ? this.G.pike / (1 + this.wide() / 100) * (this.feat.id === 'lagoon' && this.bank1(k.x, k.y) ? .4 : 1) : 1; // the sandbank drags at its belly
       k.x += Math.cos(k.a) * k.v * go * DT; k.y += Math.sin(k.a) * k.v * go * DT;
     }
     bank1(x, y) { return Math.abs(y - (430 - x * .52)) < 48;
@@ -512,7 +514,7 @@
     }
   };
   /* medal marks for each daily rule in each pond: bronze, silver, gold. Written by test/medals.js from bots with average hands, not from people */
-  const MEDALS = {"gold":[[47000,120000,250000],[48000,120000,180000],[110000,180000,210000],[69000,190000,250000],[97000,170000,240000],[65000,140000,260000],[61000,140000,220000],[58000,190000,270000],[45000,140000,220000],[120000,160000,230000]],"hungry":[[44000,110000,170000],[15000,100000,160000],[25000,91000,140000],[53000,120000,190000],[83000,130000,170000],[43000,93000,140000],[36000,83000,150000],[52000,100000,150000],[55000,120000,150000],[83000,140000,200000]],"long":[[95000,160000,240000],[52000,130000,210000],[47000,150000,240000],[120000,190000,250000],[75000,130000,160000],[87000,130000,200000],[86000,150000,230000],[98000,150000,290000],[44000,130000,180000],[98000,180000,240000]],"shoal":[[81000,180000,240000],[100000,180000,310000],[74000,150000,240000],[130000,200000,290000],[120000,180000,340000],[46000,180000,290000],[58000,160000,240000],[75000,200000,270000],[41000,180000,250000],[130000,230000,310000]],"casts":[[13000,22000,27000],[11000,21000,33000],[8400,20000,26000],[10000,22000,33000],[12000,19000,28000],[12000,22000,30000],[14000,25000,40000],[8900,24000,33000],[9500,20000,34000],[11000,20000,29000]],"single":[[15000,51000,98000],[9900,36000,92000],[4100,29000,65000],[15000,57000,160000],[23000,84000,150000],[8100,39000,70000],[12000,40000,86000],[7000,28000,49000],[8000,70000,120000],[10000,130000,160000]],"colours":[[2800,4400,5900],[1800,3000,4700],[2500,4300,6500],[2400,4400,6200],[2300,4300,6100],[1900,3700,5200],[2700,4500,8500],[2000,3300,5500],[2900,4600,6500],[3200,4800,6600]],"heavy":[[8,16,19],[10,14,18],[8,13,18],[9,14,19],[9,13,18],[10,15,21],[9,14,18],[9,13,18],[8,14,18],[9,15,21]],"breath":[[64000,110000,150000],[34000,100000,150000],[15000,100000,140000],[70000,110000,160000],[71000,110000,140000],[39000,100000,130000],[48000,120000,160000],[30000,110000,200000],[66000,100000,130000],[77000,120000,160000]],"wanted":[[12,30,36],[13,26,34],[12,26,36],[16,23,28],[22,32,37],[17,27,35],[15,29,34],[15,28,36],[15,30,34],[22,31,36]],"order":[[4,8,11],[3,7,10],[3,6,9],[4,7,10],[6,8,11],[4,9,13],[6,9,12],[4,8,10],[4,7,9],[4,8,11]],"rodeo":[[1,2,3],[1,2,3],[1,2,3],[1,2,3],[1,2,3],[1,2,3],[1,2,3],[1,2,3],[1,2,3],[1,2,3]],"ladder":[[3,5,7],[2,5,7],[2,5,7],[3,5,7],[3,6,9],[3,6,10],[4,6,9],[3,5,6],[4,5,7],[3,5,8]]};
+  const MEDALS = {"gold":[[83000,180000,280000],[65000,160000,240000],[42000,160000,220000],[91000,170000,250000],[94000,160000,240000],[96000,160000,300000],[50000,140000,280000],[71000,150000,300000],[39000,140000,290000],[100000,170000,210000]],"hungry":[[26000,100000,160000],[17000,140000,200000],[69000,140000,200000],[85000,130000,240000],[90000,150000,240000],[23000,120000,180000],[34000,130000,160000],[58000,140000,220000],[62000,130000,180000],[86000,150000,250000]],"long":[[96000,150000,270000],[79000,150000,180000],[80000,130000,210000],[100000,170000,260000],[89000,150000,210000],[85000,120000,170000],[82000,140000,180000],[89000,150000,250000],[77000,130000,200000],[88000,130000,250000]],"shoal":[[110000,190000,360000],[110000,210000,350000],[66000,180000,340000],[130000,250000,350000],[130000,210000,310000],[110000,180000,330000],[57000,150000,240000],[63000,180000,340000],[96000,150000,220000],[39000,190000,370000]],"casts":[[12000,20000,43000],[17000,28000,45000],[9900,24000,37000],[17000,29000,39000],[13000,22000,39000],[14000,30000,52000],[14000,25000,48000],[11000,25000,44000],[12000,27000,44000],[8600,22000,36000]],"single":[[13000,47000,150000],[17000,67000,150000],[4100,28000,75000],[19000,84000,200000],[32000,110000,200000],[21000,44000,120000],[6700,67000,88000],[16000,69000,190000],[18000,62000,120000],[6300,28000,130000]],"colours":[[4000,10000,20000],[4000,10000,20000],[4000,10000,20000],[4000,10000,20000],[4000,10000,20000],[4000,10000,20000],[4000,10000,20000],[4000,10000,20000],[4000,10000,20000],[4000,10000,20000]],"heavy":[[10,15,18],[11,17,21],[9,14,21],[10,14,19],[10,14,20],[10,16,21],[8,15,18],[9,14,19],[8,16,23],[8,14,18]],"breath":[[42000,82000,160000],[34000,110000,200000],[50000,110000,170000],[87000,140000,230000],[69000,100000,170000],[81000,120000,200000],[49000,110000,160000],[49000,88000,180000],[31000,110000,190000],[46000,120000,210000]],"wanted":[[15,27,33],[15,28,37],[13,27,34],[15,23,30],[23,31,38],[12,28,34],[13,28,33],[17,27,34],[16,30,35],[16,28,34]],"order":[[5,9,12],[3,6,9],[6,8,11],[4,7,9],[6,9,11],[5,10,13],[4,10,13],[4,10,11],[4,8,12],[5,9,12]],"rodeo":[[2,4,6],[2,4,6],[2,4,6],[2,4,6],[2,4,6],[2,4,6],[2,4,6],[2,4,6],[2,4,6],[2,4,6]],"ladder":[[4,5,8],[2,5,6],[3,5,10],[4,7,10],[4,8,10],[4,6,11],[4,6,8],[3,6,8],[3,5,8],[3,6,10]]};
   root.Cinch = { MEDALS, Sim, DEEP, VOYAGE, POND, POND_BY, homesOf, GEAR, TEMPER, TRAITS, FUSE, THAW, TIERS, BY, SPECIES, T: base, TWISTS, W, H, DT, rng32, hash, Code, inside, nearPath, area };
   if (typeof module !== 'undefined') module.exports = root.Cinch;
 })(typeof window !== 'undefined' ? window : globalThis);
