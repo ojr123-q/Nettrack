@@ -273,7 +273,8 @@
   cv.addEventListener('pointerdown', e => {
     Sfx.init(); if (paused && count > 0 && finger === null) { finger = e.pointerId; try { cv.setPointerCapture(finger); } catch (x) { /* synthetic pointer */ } tip = world(e); return; } // ready during the countdown
     if (reveal) { if (reveal.t > .7) { reveal = null; freeze = 0; } return; }
-    if (mode !== 'play' || paused || (finger !== null && !e.isPrimary)) return;
+    if (mode !== 'play' || paused) return;
+    if (finger !== null && finger !== e.pointerId) { if (sim.state === 'held' || sim.rope.length > 5) return; if (sim.state === 'draw') { sim.up(); sim.events = sim.events.filter(q => q.e !== 'drop'); } } // a palm or a resting thumb gives way to the finger that is drawing
     finger = e.pointerId; try { cv.setPointerCapture(finger); } catch (x) { /* synthetic pointer */ }
     if (sim.state === 'held') sim.up(); // recover from a lift the system never reported
     tip = world(e); sim.down(...tip);
@@ -562,6 +563,11 @@
       $('r-no').onclick = () => { closeModal(true); results(); };
     } else results();
   }
+  /* the end of a run appears under a thumb that is still drawing, so it waits a moment, and then wants a press that began after it did */
+  let guard = 0, pressed = 0;
+  const settleIn = () => { guard = performance.now() + 700; $('app').classList.add('wait'); setTimeout(() => { if (performance.now() >= guard - 5) $('app').classList.remove('wait'); }, 710); };
+  addEventListener('pointerdown', () => { pressed = performance.now(); }, true);
+  addEventListener('click', e => { if (performance.now() < guard || (e.detail && pressed && pressed < guard)) { e.stopPropagation(); e.preventDefault(); } }, true);
   let adBusy = false, under = false;
   function reward(place, ok, no) { // pays only when the provider confirms the view
     const a = Native.ads(); if (!a || adBusy) return; adBusy = true; Sfx.suspend();
@@ -828,7 +834,7 @@
 
   const tap = (id, f) => $(id).addEventListener('click', () => { Sfx.init(); Sfx.play('tap'); f(); });
   tap('b-play', play); tap('b-deep', () => deep()); tap('b-world', ranking); tap('b-daily', () => { if (!dailyDone()) start({ daily: true }); else share(S.daily.share || `Lassofish daily pond: ${fmt(S.daily.score)} points`); });
-  tap('b-again', () => { if (run && run.lesson && due) { const o = due; due = null; return start(o); } start(run && run.target && !run.beat ? { seed: run.seed, target: run.target } : {}); }); tap('b-home', () => { due = null; mode = ''; home(); });
+  tap('b-again', () => { if (run && run.lesson && due) { const o = due; due = null; return start(o); } start(run && run.deep ? { deep: true } : run && run.target && !run.beat ? { seed: run.seed, target: run.target } : {}); }); tap('b-home', () => { due = null; mode = ''; home(); });
   tap('b-pause', pause); tap('b-album', () => album()); tap('b-level', records); tap('b-goals', () => rewards()); tap('b-pass', () => pass(true)); tap('b-shop', () => shop()); tap('b-coins', () => shop()); tap('b-code', friend); tap('b-set', settings); tap('b-share', () => share(shareText(), blob));
   $('o-new').addEventListener('click', e => { const b = e.target.closest('[data-go]'); if (b) { Sfx.play('tap'); ({ album: () => album(), shop: () => shop(), records, goals: () => rewards('week'), weekly: () => rewards('week'), board: ranking, awards: () => rewards('long'), pass: () => pass(true) })[b.dataset.go](); } });
   tap('b-double', () => { if (!run.coins) return; const me = run; reward('double', () => { if (!me.coins) return; S.coins += me.coins; me.coins = 0; save(); $('b-double').disabled = true; $('b-double').innerHTML = 'Doubled'; Sfx.play('win'); }, () => toast('No reward this time')); });
