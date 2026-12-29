@@ -97,7 +97,7 @@
   function join(a, b) {
     const far = s => s.xp + s.pass.xp, lead = far(b) - far(a) || b.n - a.n || (b.sid > a.sid ? 1 : -1), [L, o] = lead > 0 ? [b, a] : [a, b], /* both phones pick the same leader, so they settle on one save */ S = JSON.parse(JSON.stringify(L)), both = (x, y) => [...new Set(x.concat(y))], most = (x, y) => { for (const k in y) if (typeof y[k] === 'number') x[k] = Math.max(x[k] || 0, y[k]); return x; };
     for (const k of ['n', 'best', 'xp', 'runs', 'dexSeen']) S[k] = Math.max(S[k], o[k]); for (const k of ['ropes', 'ponds', 'prints', 'been', 'fxs']) S[k] = both(S[k], o[k]); for (const k of ['feats', 'awards', 'sets', 'life', 'med']) most(S[k], o[k]);
-    for (const id in o.dex) { const q = S.dex[id], z = o.dex[id]; S.dex[id] = q ? [0, 1, 2, 3].map(i => Math.max(q[i] || 0, z[i] || 0)) : z; }
+    for (const id in { ...S.dex, ...o.dex }) { const q = S.dex[id], z = o.dex[id] || []; S.dex[id] = [0, 1, 2, 3].map(i => Math.max(q && q[i] || 0, z[i] || 0)); }
     const top = (l, k, n) => { const seen = new Set(); return l.sort((x, y) => y[k] - x[k]).filter(x => { const j = JSON.stringify(x); return !seen.has(j) && seen.add(j); }).slice(0, n); };
     S.catches = top(S.catches.concat(o.catches), 'v', 3); S.top = top(S.top.concat(o.top), 's', 5); most(S.deep, o.deep); S.deep.top = top(S.deep.top.concat(o.deep.top), 's', 5); S.deep.due = S.deep.due || o.deep.due;
     if (S.pass.id === o.pass.id) { S.pass.xp = Math.max(S.pass.xp, o.pass.xp); S.pass.f = both(S.pass.f, o.pass.f); S.pass.p = both(S.pass.p, o.pass.p); } S.past = { ...o.past, ...S.past };

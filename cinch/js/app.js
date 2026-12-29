@@ -169,7 +169,7 @@
       due = o; modal('One quick lesson first', `<p>Learn the rope in a practice pond, then come straight back.${o.daily ? ' Your daily try is safe.' : ''}</p><button class="btn big" id="l-go">Start the lesson</button>`); $('l-go').onclick = () => { closeModal(true); start(); }; return;
     }
     const teach = !S.taught;
-    const free = !o.daily && !o.deep && !o.target, where = o.pond || (o.daily ? pondOf(today()) : S.pond), pid = free && !hasPond(A.PONDS.find(q => q.id === where)) ? 'lagoon' : where, ease = free && !teach ? S.runs < 1 ? 1 : S.runs < 5 ? 2 : 0 : teach ? 1 : 0, kit = free && !teach ? gear() : 'std';
+    const free = !o.daily && !o.deep && !o.target, where = o.pond || (o.daily ? pondOf(today()) : S.pond), pid = free && !hasPond(A.PONDS.find(q => q.id === where) || { runs: 1e9 }) ? 'lagoon' : where, ease = free && !teach ? S.runs < 1 ? 1 : S.runs < 5 ? 2 : 0 : teach ? 1 : 0, kit = free && !teach ? gear() : 'std';
     const seed = o.seed != null ? o.seed : o.daily ? dailySeed(today()) : Math.floor(Math.random() * Code.seedMax);
     run = { seed, deep: !!o.deep, daily: o.daily ? today() : '', target: o.target || 0, pond: pid, ease, kit, step: 0, revived: false, coins: 0, done: false, lost: 0, extra: 0, told: {}, found: [], star: null, teach, lesson: teach, fair: 0, hold: 0 };
     sim = new Sim({ seed, tutorial: teach, school: teach, ease, pond: pid, gear: kit, twist: run.daily ? twistOf(run.daily) : '', endless: run.deep }); fx = []; parts = []; texts = []; fly = []; won = []; cash = []; veil = 1; shake = shown = flash = bump = count = gasp = pull = 0; tip = reveal = null; A.forget(); $('home').classList.remove('go'); freeze = acc = 0; paused = false; finger = null;
@@ -274,7 +274,8 @@
     if (run && run.deep) { set('dt', Math.floor(sim.t), v => { $('secs').textContent = Meta.clock(v); }); set('dl', Math.ceil(sim.left), v => { $('bar').classList.toggle('hot', v <= 9); if (v <= 5 && v > 0 && mode === 'play') Sfx.play('tick'); }); } else set('se', Math.ceil(sim.left), v => { $('secs').textContent = v; $('bar').classList.toggle('hot', v <= 10); if (v <= 5 && v > 0 && mode === 'play') Sfx.play('tick'); });
     $('bar').firstElementChild.style.transform = `translateX(${clamp(sim.left / (run && run.deep ? DEEP.line : sim.T.time), 0, 1) * 100 - 100}%)`; // the rope runs out
     set('co', sim.combo, v => { $('chip').textContent = `x${v} combo`; $('chip').classList.toggle('on', v > 1); $('chip').classList.toggle('hi', v > 3); });
-    set('cn', Math.round(S.coins - cash.reduce((n, c) => n + c.v, 0)), v => { $('cash').textContent = fmt(v); }); set('lv', ask(), v => { $('lv').textContent = v; $('lv').classList.toggle('on', !!v); });
+    set('cn', Math.round(S.coins - cash.reduce((n, c) => n + c.v, 0)), v => { $('cash').textContent = fmt(v); }); set('wet', sim.P.id, v => $('app').classList.toggle('ruins', v === 'ruins'));
+    set('lv', ask(), v => { $('lv').textContent = v; $('lv').classList.toggle('on', !!v); });
     set('cq', sim.combo > 1 ? Math.ceil(clamp(sim.comboT / sim.T.comboTime, 0, 1) * 40) * 2.5 : 100, v => { $('chip').style.setProperty('--q', v + '%'); $('chip').classList.toggle('low', v < 30); });
   }
 
@@ -920,5 +921,5 @@
     const hear = q => { other = q; if (mode === 'home' && $('modal').hidden) home(); }; Native.keep.on(hear); const q = await Native.keep.get(); synced = true; if (q) hear(q); else save();
   });
   requestAnimationFrame(frame);
-  window.__cinch = { get sim() { return sim; }, get mode() { return mode; }, get S() { return S; }, get run() { return run; }, get reveal() { return reveal; }, view: () => ({ k, ox, oy }) }; // read-only handle for tests
+  window.__cinch = { get sim() { return sim; }, get mode() { return mode; }, get S() { return S; }, get run() { return run; }, get reveal() { return reveal; }, view: () => ({ k, ox, oy }), marks }; // read-only handle for tests
 })();
