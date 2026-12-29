@@ -1,7 +1,7 @@
 <!DOCTYPE html>
 <html lang="en"><head><meta charset="utf-8">
 <title>Lassofish</title>
-<meta name="claude:search" content="Lassofish is a one-thumb arcade fishing game for phones. Draw a rope loop around fish, hold to lure more in, and let go before the pike bites. Bright flat water, boldly striped fish, 38 moving ropes, ten ponds, a daily pond, an endless survival mode with a leaderboard, a season pass, missions and awards. Similar to lasso, loop and swarm-catching games.">
+<meta name="claude:search" content="Lassofish is a one-thumb arcade fishing game for phones. Draw a rope loop around fish, hold to lure more in, and let go before the pike bites. Bright flat water, boldly striped fish, 38 moving ropes, ten ponds, a new daily rule, an endless voyage survival mode with a leaderboard, a season pass, missions and awards. Similar to lasso, loop and swarm-catching games.">
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
 <meta name="theme-color" content="#0a2a5e"><meta name="apple-mobile-web-app-capable" content="yes">
 <link rel="stylesheet" href="css/style.css"></head>
@@ -36,14 +36,14 @@
     <div id="bar"><b></b><span id="secs">75</span></div>
     <div class="row low"><span id="lv"></span><div id="chip"></div><span id="purse" aria-label="Coins"><i class="cn"></i><b id="cash"></b></span></div>
   </div>
-  <div id="hint" hidden></div>
+  <button id="b-skip" hidden>Skip lesson</button><div id="hint" hidden></div><div id="turn" role="alert"><b>Turn your phone upright</b><span>Lassofish is played standing tall.</span></div>
   <div id="toast" role="status"></div>
   <div id="told" class="sr" role="status"></div>
 
   <section id="home" class="scr">
-    <div class="top"><button class="pill lvl" id="b-level" aria-label="Level and records"></button><button class="pill" id="b-goals" aria-label="Today's goals"></button><button class="pill coin" id="b-coins" aria-label="Coins, open shop"></button></div>
+    <div class="top"><button class="pill lvl" id="b-level" aria-label="Level and records"></button><button class="pill" id="b-goals" aria-label="Rewards"></button><button class="pill coin" id="b-coins" aria-label="Coins, open shop"></button></div>
     <div class="logo"><h1 aria-label="Lassofish"></h1></div>
-    <p class="tag">Loop the fish. Hold your nerve. Let go.</p>
+    <button class="tag" id="b-pond"></button>
     <div class="grow"></div>
     <button id="b-play" class="btn big"><span>Play<small id="best"></small></span></button>
     <button id="b-world" class="btn"><svg class="i ln"><use href="#l-cup"/></svg><b>World leaderboard</b><small id="w-s"></small></button>

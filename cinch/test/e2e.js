@@ -29,7 +29,7 @@ async function open(o = {}) {
   return p;
 }
 const until = (p, f, t = 9000) => p.waitForFunction(f, null, { timeout: t }).then(() => true, () => false);
-const base = x => ({ v: 1, taught: true, ...x });
+const base = x => ({ v: 1, rev: 2, taught: true, runs: 60, visit: { day: 0, n: 0, r: 0 }, gift: true, ...x });
 const txt = (p, s) => p.textContent(s);
 
 const T = {
