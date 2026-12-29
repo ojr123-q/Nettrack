@@ -309,6 +309,20 @@ const T = {
     for (const s of ['{{{', 'null', '{"v":1,"coins":"lots","ropes":{},"feats":null,"rope":"nope","pond":"x","xp":-5}']) { const p = await open({ save: s }); ok(await p.isVisible('#b-play'), 'boots with bad save ' + s); await p.tap('#b-play'); await p.waitForTimeout(200); await p.end('bad ' + s); }
     const p = await open({ init: () => { Object.defineProperty(window, 'localStorage', { get() { throw new Error('blocked'); } }); } }); await p.tap('#b-play'); await p.waitForTimeout(200); ok(await p.g(() => __cinch.mode === 'play'), 'plays with storage blocked'); await p.end('blocked');
   },
+  async trials() {
+    const { Sim } = require('../js/sim.js'); // room between fish
+    { const s = new Sim({ seed: 9 }), a = s.fish[0], b = s.fish[1]; s.pikes = []; s.fish = [a, b]; s.T = { ...s.T, fish: 0 }; a.x = 195; b.x = 199; a.y = b.y = 320; for (let i = 0; i < 40; i++) s.room(null); ok(Math.hypot(a.x - b.x, a.y - b.y) > 18, 'fish on top of each other move apart', Math.hypot(a.x - b.x, a.y - b.y)); }
+    { let hit = 0, n = 0; for (let k = 1; k < 9; k++) { const s = new Sim({ seed: k * 31 }); for (let i = 0; i < 1500; i++) { s.step(); if (i % 30) continue; for (const q of s.pikes) if (!(q.gone > 0) && q.x > 10 && q.x < 380) { n++; hit += s.fish.filter(f => Math.hypot(f.x - q.x, f.y - q.y) < 22).length; } } } ok(n > 50 && hit / n < .25, 'fish stay clear of a pike', [n, hit]); }
+    let p = await open({ save: base({ runs: 12 }) }); await p.tap('#b-goals'); await p.tap('[data-sec=trials]'); ok(await p.g(() => document.querySelectorAll('[data-trial]').length === 24 && [...document.querySelectorAll('[data-trial]')].every(b => b.disabled)), 'trials are shown but shut before run 20'); await p.end('trials shut');
+    p = await open({ save: base({ runs: 25, coins: 900, trial: { lagoon2: 3, lagoon1: 9, junk: 2 } }) }); ok(await p.g(() => __cinch.S.trial.lagoon1 <= 3 && !('junk' in __cinch.S.trial)), 'a damaged trial record is mended', await p.g(() => __cinch.S.trial));
+    await p.tap('#b-goals'); await p.tap('[data-sec=trials]'); ok(await p.g(() => document.querySelector('[data-trial=deep1]').disabled && !document.querySelector('[data-trial=forest3]').disabled), 'only trials in open ponds can be played'); await p.shot('trials');
+    await p.tap('[data-trial=forest3]'); await until(p, () => __cinch.mode === 'play'); ok(await p.g(() => __cinch.run.kit === 'std' && __cinch.run.pond === 'forest'), 'a trial uses its pond and the standard rope');
+    const go = () => p.g(() => { const s = __cinch.sim, c = s.fish[0], x = Math.min(290, Math.max(100, c.x)), y = Math.min(540, Math.max(100, c.y)); s.score = 120000; s.pikes = []; s.down(x + 90, y); for (let i = 1; i <= 66; i++) s.move(x + Math.cos(i / 60 * 6.283) * 90, y + Math.sin(i / 60 * 6.283) * 90); if (s.state === 'held') s.up(); });
+    await go(); await until(p, () => __cinch.S.trial.forest3 === 2); ok(await p.g(() => __cinch.S.trial.forest3 === 2 && __cinch.run.starPay === 120), 'two stars are won and pay 120 at once', await p.g(() => [__cinch.S.trial, __cinch.run.starPay])); await p.waitForTimeout(1500);
+    await go(); await p.waitForTimeout(500); ok(await p.g(() => __cinch.run.starPay === 120), 'a star never pays twice');
+    await p.waitForTimeout(1500); await p.g(() => { __cinch.sim.left = .05; }); await until(p, () => __cinch.mode === 'over'); await p.waitForTimeout(900); ok(await p.g(() => document.querySelector('#o-title').textContent === 'Two stars!' && document.querySelector('#b-again').textContent.includes('Try again')), 'the results name the stars and offer another try'); await p.shot('trial-over');
+    await p.tap('#b-again'); await until(p, () => __cinch.mode === 'play'); ok(await p.g(() => __cinch.run.trial && __cinch.run.trial.id === 'forest3'), 'try again plays the same trial'); await p.end('trials');
+  },
   async layouts() {
     for (const [w, h] of [[320, 568], [360, 640], [375, 667], [430, 932], [820, 1180], [1180, 820]]) {
       const p = await open({ save: base({ coins: 99999, best: 1234567, xp: 90000 }), vp: { width: w, height: h } }); const n = `${w}x${h}`;

@@ -142,6 +142,7 @@
   const DEEP = { pikeAt: [12, 50, 110, 180, 260, 340], line: 30, sew: .45, mend: 1.7, wave: 30, gift: 90, rush: 60 };
   /* Endless is one voyage: the water changes every two waves, in the same order for everyone, so no pond has to be owned to see it */
   const VOYAGE = ['lagoon', 'forest', 'volcano', 'ruins', 'frozen', 'blossom', 'sunset', 'moonlit', 'print', 'deep'], LEG = 45;
+  const ROOM = { gap: 28, snug: 28, push: 90, held: 30, fear: 52, flee: 260, calm: 60, max: 120 }; // tuned with test/hands.js: fish overlap a third as often, and scores hardly move
   class Sim {
     /* seed, pond, gear, twist, endless, tutorial, ease (a gentler run for a new player), plain (no pond rule: the menu) */
     constructor(o) {
@@ -399,7 +400,7 @@
       const reach = L && !full ? (L.r * this.T.lure + Math.min(L.t, 4) * 32) * this.G.reach + (this.has('calls') ? 85 : 0) + (L.lamp ? 70 : 0) : 0; // a wider loop calls fish from further away
       // the very first loop always shows what holding does: the two nearest fish come, however far off they are
       this.guests = L && this.tutorial && !full ? this.fish.filter(f => !f.on && !f.gold).sort((a, b) => Math.hypot(a.x - L.c.x, a.y - L.c.y) - Math.hypot(b.x - L.c.x, b.y - L.c.y)).slice(0, 2) : [];
-      for (const f of this.fish) { if (f.eaten) continue; if (L && f.on && f.trait && this.traitStep(f, L)) break; this.fishStep(f, L, reach, full); }
+      this.room(L); for (const f of this.fish) { if (f.eaten) continue; if (L && f.on && f.trait && this.traitStep(f, L)) break; this.fishStep(f, L, reach, full); }
       if (this.fish.some(f => f.eaten)) this.fish = this.fish.filter(f => !f.eaten);
       if (this.fish.some(f => f.life < -8)) { this.fish = this.fish.filter(f => !(f.life < -8)); }
       for (const k of this.pikes) { this.pikeStep(k, this.state === 'held' ? L : null, this.endless ? Math.min(played * .4, 200) : played); if (this.over) break; if (this.over || (L && this.state !== 'held')) break; }
@@ -426,6 +427,19 @@
         }
         if (v && v.hot) { const p = L ? L.p : this.state === 'draw' && this.rope.length > 2 ? this.rope : null; if (p && nearPath(p, v.x, v.y, !!L).d < v.r) { this.snap({ x: v.x, y: v.y, w: 0 }, 'vent'); return true; } }
       }
+    }
+    /* elbow room: fish keep a gap, so a shoal can be counted, and free fish dart out of a pike's way, so it swims in clear water */
+    room(L) {
+      const l = this.fish, n = l.length;
+      for (let i = 0; i < n; i++) { const f = l[i]; f.px = 0; f.py = 0; }
+      for (let i = 0; i < n; i++) for (let j = i + 1; j < n; j++) {
+        const f = l[i], o = l[j]; if (!f.on !== !o.on) continue; const G = f.on ? ROOM.snug : ROOM.gap; let x = f.x - o.x, y = f.y - o.y; if (x > G || x < -G || y > G || y < -G) continue;
+        let d = Math.hypot(x, y); if (d >= G) continue; if (d < .5) { x = Math.cos(f.id * 2.4); y = Math.sin(f.id * 2.4); d = 1; } const q = (1 - d / G) * (f.on ? ROOM.held : ROOM.push) / d; f.px += x * q; f.py += y * q; o.px -= x * q; o.py -= y * q;
+      }
+      for (const k of this.pikes) { if (k.gone > 0 || k.daze > 0) continue; const c = Math.cos(k.a), s = Math.sin(k.a); for (const f of l) { // measured from the whole body, which trails behind the head
+        if (f.on || f.call || f.trait === 'thaws' || f.trait === 'hides') continue; const u = clamp((f.x - k.x) * c + (f.y - k.y) * s, -84, 10), x = f.x - k.x - c * u, y = f.y - k.y - s * u, d = Math.hypot(x, y) || 1; if (d < ROOM.fear) { const q = (1 - d / ROOM.fear) * (L ? ROOM.calm : ROOM.flee) / d; f.px += x * q; f.py += y * q; }
+      } }
+      for (const f of l) { const m = Math.hypot(f.px, f.py), q = m > ROOM.max ? ROOM.max / m : 1, x = f.x + f.px * q * DT, y = f.y + f.py * q * DT; if (!L || inside(L.p, x, y) === !!f.on) { f.x = x; f.y = y; } } // never through the rope
     }
     fishStep(f, L, reach, full) {
       const an = this.anchor(f.home);
@@ -514,7 +528,7 @@
     }
   };
   /* medal marks for each daily rule in each pond: bronze, silver, gold. Written by test/medals.js from bots with average hands, not from people */
-  const MEDALS = {"gold":[[83000,180000,280000],[65000,160000,240000],[42000,160000,220000],[91000,170000,250000],[94000,160000,240000],[96000,160000,300000],[50000,140000,280000],[71000,150000,300000],[39000,140000,290000],[100000,170000,210000]],"hungry":[[26000,100000,160000],[17000,140000,200000],[69000,140000,200000],[85000,130000,240000],[90000,150000,240000],[23000,120000,180000],[34000,130000,160000],[58000,140000,220000],[62000,130000,180000],[86000,150000,250000]],"long":[[96000,150000,270000],[79000,150000,180000],[80000,130000,210000],[100000,170000,260000],[89000,150000,210000],[85000,120000,170000],[82000,140000,180000],[89000,150000,250000],[77000,130000,200000],[88000,130000,250000]],"shoal":[[110000,190000,360000],[110000,210000,350000],[66000,180000,340000],[130000,250000,350000],[130000,210000,310000],[110000,180000,330000],[57000,150000,240000],[63000,180000,340000],[96000,150000,220000],[39000,190000,370000]],"casts":[[12000,20000,43000],[17000,28000,45000],[9900,24000,37000],[17000,29000,39000],[13000,22000,39000],[14000,30000,52000],[14000,25000,48000],[11000,25000,44000],[12000,27000,44000],[8600,22000,36000]],"single":[[13000,47000,150000],[17000,67000,150000],[4100,28000,75000],[19000,84000,200000],[32000,110000,200000],[21000,44000,120000],[6700,67000,88000],[16000,69000,190000],[18000,62000,120000],[6300,28000,130000]],"colours":[[4000,10000,20000],[4000,10000,20000],[4000,10000,20000],[4000,10000,20000],[4000,10000,20000],[4000,10000,20000],[4000,10000,20000],[4000,10000,20000],[4000,10000,20000],[4000,10000,20000]],"heavy":[[10,15,18],[11,17,21],[9,14,21],[10,14,19],[10,14,20],[10,16,21],[8,15,18],[9,14,19],[8,16,23],[8,14,18]],"breath":[[42000,82000,160000],[34000,110000,200000],[50000,110000,170000],[87000,140000,230000],[69000,100000,170000],[81000,120000,200000],[49000,110000,160000],[49000,88000,180000],[31000,110000,190000],[46000,120000,210000]],"wanted":[[15,27,33],[15,28,37],[13,27,34],[15,23,30],[23,31,38],[12,28,34],[13,28,33],[17,27,34],[16,30,35],[16,28,34]],"order":[[5,9,12],[3,6,9],[6,8,11],[4,7,9],[6,9,11],[5,10,13],[4,10,13],[4,10,11],[4,8,12],[5,9,12]],"rodeo":[[2,4,6],[2,4,6],[2,4,6],[2,4,6],[2,4,6],[2,4,6],[2,4,6],[2,4,6],[2,4,6],[2,4,6]],"ladder":[[4,5,8],[2,5,6],[3,5,10],[4,7,10],[4,8,10],[4,6,11],[4,6,8],[3,6,8],[3,5,8],[3,6,10]]};
-  root.Cinch = { MEDALS, Sim, DEEP, VOYAGE, POND, POND_BY, homesOf, GEAR, TEMPER, TRAITS, FUSE, THAW, TIERS, BY, SPECIES, T: base, TWISTS, W, H, DT, rng32, hash, Code, inside, nearPath, area };
+  const MEDALS = {"gold":[[90000,150000,240000],[25000,160000,270000],[50000,130000,260000],[110000,190000,270000],[92000,180000,240000],[33000,150000,240000],[42000,110000,230000],[49000,150000,200000],[62000,130000,180000],[91000,150000,310000]],"hungry":[[47000,110000,210000],[33000,120000,160000],[42000,120000,180000],[89000,160000,210000],[80000,120000,160000],[19000,83000,150000],[37000,77000,150000],[49000,130000,190000],[69000,120000,170000],[38000,140000,180000]],"long":[[88000,140000,270000],[83000,140000,240000],[44000,120000,230000],[110000,180000,260000],[83000,130000,230000],[76000,140000,210000],[83000,150000,220000],[72000,120000,170000],[74000,160000,230000],[87000,130000,270000]],"shoal":[[100000,190000,270000],[77000,200000,300000],[47000,170000,240000],[89000,210000,270000],[130000,200000,300000],[77000,180000,220000],[54000,130000,230000],[77000,160000,200000],[87000,160000,280000],[120000,200000,350000]],"casts":[[13000,27000,34000],[10000,24000,47000],[13000,24000,34000],[19000,28000,41000],[13000,26000,32000],[13000,27000,54000],[13000,24000,37000],[11000,25000,44000],[10000,19000,30000],[13000,26000,36000]],"single":[[9800,39000,67000],[6900,54000,110000],[11000,28000,99000],[22000,55000,180000],[45000,100000,180000],[9900,40000,110000],[3900,27000,65000],[28000,63000,110000],[12000,36000,51000],[33000,67000,110000]],"colours":[[4000,10000,20000],[4000,10000,20000],[4000,10000,20000],[4000,10000,20000],[4000,10000,20000],[4000,10000,20000],[4000,10000,20000],[4000,10000,20000],[4000,10000,20000],[4000,10000,20000]],"heavy":[[9,14,18],[11,16,21],[9,14,18],[9,13,20],[9,14,19],[10,16,20],[8,13,18],[9,13,18],[9,14,19],[9,14,18]],"breath":[[20000,85000,130000],[52000,110000,170000],[17000,100000,180000],[78000,130000,170000],[67000,120000,180000],[35000,100000,130000],[39000,110000,150000],[17000,120000,180000],[60000,100000,140000],[24000,91000,150000]],"wanted":[[15,27,32],[8,23,35],[15,27,32],[17,24,28],[22,31,37],[18,28,34],[15,26,34],[20,29,36],[15,26,34],[11,24,34]],"order":[[6,10,11],[4,6,11],[4,6,11],[4,8,12],[6,10,12],[6,9,11],[4,8,12],[4,9,12],[4,9,11],[4,8,12]],"rodeo":[[2,4,6],[2,4,6],[2,4,6],[2,4,6],[2,4,6],[2,4,6],[2,4,6],[2,4,6],[2,4,6],[2,4,6]],"ladder":[[4,6,9],[2,5,6],[3,5,7],[2,5,8],[4,7,11],[3,5,8],[3,5,9],[4,7,9],[4,5,9],[2,5,8]]};
+  root.Cinch = { ROOM, MEDALS, Sim, DEEP, VOYAGE, POND, POND_BY, homesOf, GEAR, TEMPER, TRAITS, FUSE, THAW, TIERS, BY, SPECIES, T: base, TWISTS, W, H, DT, rng32, hash, Code, inside, nearPath, area };
   if (typeof module !== 'undefined') module.exports = root.Cinch;
 })(typeof window !== 'undefined' ? window : globalThis);

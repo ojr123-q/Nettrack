@@ -1,0 +1,4 @@
+// How often each skill in a pond comes up, at the 30th/60th/90th percentile of bot runs. Trial marks in js/meta.js start from this.  node test/trials.js lagoon frozen
+const {play,C}=require('./hands.js');const K=['use','best','maxCombo','close','match','pike','gold','big','score'];
+for(const p of process.argv.slice(2)){const r=[];for(let i=0;i<14;i++)for(const [pol,R,t,v] of [[{near:85},85,50,420],[{near:75},105,30,650]]){let clean=null;const s=(()=>{const st=C.Sim.prototype.step;C.Sim.prototype.step=function(){const a=this.stats.snaps;const z=this.score;st.call(this);if(this.stats.snaps>a&&clean===null)clean=z};const s=play(i*7919+3,pol,R,t,v,{pond:p});C.Sim.prototype.step=st;return s})();r.push({...s.stats,score:s.score,clean:clean===null?s.score:clean})}
+console.log(p,[...K,'clean'].map(k=>{const a=r.map(x=>+x[k]||0).sort((x,y)=>x-y);return k+' '+[.3,.6,.9].map(q=>a[Math.floor(q*a.length)]).join('/')}).join('  '))}

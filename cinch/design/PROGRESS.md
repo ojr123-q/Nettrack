@@ -20,4 +20,7 @@ Overall: gameplay 6.5, ponds and fish 6.7, progression and money 6.8, visuals 7.
 Fixed after it: sandbank goal never counted; Ruins goal wording and score; decoy log and petals; big loops made worthwhile; pike markings by kind; True colours and Rodeo medals; unlock news lost; both paid ponds open at purchase and pay no coins; menu shows everything from the start; larger text everywhere; lesson replay, daily surprise, lost tips, wrong clock.
 Then: album and shop rebuilt round one goal each, with fish pages and filters.
 Then: results rebuilt round the catch print, one piece of news and one goal, with the rest behind Run details.
-Still open: crowding (see below), crowding, tablet layout, skill missions after run 30, tests on real phones.
+Then: fish keep a gap and swim clear of a pike (free fish touching a pike: about 0.45 at a time, now about 0.12), daily medals set again. A wider gap was tried and made Frozen Lake much harder.
+Then: Trials. 24 tests of skill in the eight free ponds, 72 stars, open at run 20, standard rope for everyone. Marks come from bot runs and have not been tried by people.
+Then: sideways tablets get water either side and wider menus.
+Still open: tests with real people on real phones, payments, live leaderboards.

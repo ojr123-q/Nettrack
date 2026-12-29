@@ -17,7 +17,7 @@ function run(seed, w, i) {
   }
   return { score: s.score, gold: s.stats.gold, secs: s.t, got };
 }
-const ONCE = 18000; // pass levels, pond goals and most awards: about 23,000 coins in all, of which this many are assumed to arrive evenly over the first 300 runs
+const ONCE = 25000; // pass levels, pond goals, trial stars and most awards: about 32,000 coins in all, of which this many are assumed to arrive evenly over the first 300 runs
 const f = n => Math.round(n).toLocaleString('en-GB');
 for (const [name, w] of Object.entries(WHO).filter(([n]) => !process.argv[2] || n === process.argv[2])) {
   const N = 200, R = Array.from({ length: N }, (_, i) => run(i * 7919 + 11, w, i)), avg = q => R.reduce((a, r) => a + q(r), 0) / N, tiers = TIERS.map((_, t) => avg(r => r.got.filter(i => ALL[i].tier === t).length)) , all = (tiers[5] = tiers[4] * TIERS[5].odds / TIERS[4].odds, tiers).reduce((a, b) => a + b);
