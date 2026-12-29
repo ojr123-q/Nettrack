@@ -17,7 +17,8 @@
 
   /* ---- save: one versioned key, merged over defaults, never throws ---- */
   const KEY = 'cinch.v1', SP = Cinch.SPECIES, TIERS = Cinch.TIERS;
-  const fresh = () => ({ v: 1, n: 0, wiped: 0, sid: Math.random().toString(36).slice(2, 12), coins: 0, best: 0, xp: 0, runs: 0, dare: 0, miss: 0, dex: {}, want: '', sets: {}, catches: [], dexSeen: 0, taught: false, rope: 'classic', ropes: ['classic'], pond: 'lagoon', feats: {}, seen: 0, top: [], life: { fish: 0, gold: 0, close: 0, match: 0, big: 0, pike: 0, loop: 0, rare: 0, myth: 0 }, week0: {}, week: { id: 0, mask: 0, sum: 0, last: 0, paid: 0, med: 0 }, med: { b: 0, s: 0, g: 0 }, goals: { date: '', a: 0, b: 0, c: 0, paid: 0 }, pending: { on: false }, daily: { date: '', score: 0, days: 0, share: '' }, ...Meta.fresh(), set: { sound: true, music: true, haptics: true, lift: true, big: false, calm: false } });
+  const FORM = ['score', 'best', 'maxCombo', 'close', 'match', 'fish']; // how you usually play: a running average of your free runs, so a dare is never far too easy
+  const fresh = () => ({ v: 1, n: 0, wiped: 0, sid: Math.random().toString(36).slice(2, 12), coins: 0, best: 0, xp: 0, runs: 0, dare: 0, miss: 0, form: {}, dex: {}, want: '', sets: {}, catches: [], dexSeen: 0, taught: false, rope: 'classic', ropes: ['classic'], pond: 'lagoon', feats: {}, seen: 0, top: [], life: { fish: 0, gold: 0, close: 0, match: 0, big: 0, pike: 0, loop: 0, rare: 0, myth: 0 }, week0: {}, week: { id: 0, mask: 0, sum: 0, last: 0, paid: 0, med: 0 }, med: { b: 0, s: 0, g: 0 }, goals: { date: '', a: 0, b: 0, c: 0, paid: 0 }, pending: { on: false }, daily: { date: '', score: 0, days: 0, share: '' }, ...Meta.fresh(), set: { sound: true, music: true, haptics: true, lift: true, big: false, calm: false } });
   const parse = r => { try { const s = JSON.parse(r); return s && typeof s === 'object' && s.v === 1 ? s : null; } catch (e) { return null; } };
   const kept = k => { try { return localStorage.getItem(k); } catch (e) { return null; } };
   function load(raw) { // the live save, or last launch's good copy if it is damaged
@@ -31,6 +32,7 @@
       }
     } catch (e) { /* corrupt or blocked storage: play on with defaults */ }
     for (const k of ['n', 'coins', 'best', 'xp', 'runs', 'dare', 'miss', 'dexSeen']) if (!Number.isFinite(d[k]) || d[k] < 0) d[k] = 0; else d[k] = Math.min(Math.floor(d[k]), 1e9);
+    for (const k in d.form) if (!FORM.includes(k) || !Number.isFinite(d.form[k]) || d.form[k] < 0) delete d.form[k];
     if (!Number.isFinite(d.wiped) || d.wiped < 0) d.wiped = 0;
     for (const o of [d.life, d.goals, d.week, d.med]) for (const k in o) if (k !== 'date' && (!Number.isFinite(o[k]) || o[k] < 0)) o[k] = 0;
     d.top = d.top.filter(x => x && Number.isFinite(x.s)).slice(0, 5);
@@ -115,7 +117,7 @@
     if (np) o.push({ t: `${np.name} opens`, n: `${np.runs - S.runs} run${np.runs - S.runs > 1 ? 's' : ''} to go`, q: S.runs / np.runs });
     for (const g of Meta.pondGoals(S, S.pond, own)) if (!g.ok && g.got) o.push({ t: g.text.replace('here', `in ${nameOfPond(S.pond)}`), n: `${fmt(g.got)}/${fmt(g.need)}`, q: g.got / g.need });
     if (nx && S.coins < nx.price) o.push({ t: `${nx.name} rope`, n: `${fmt(nx.price - S.coins)} coins to go`, q: S.coins / nx.price });
-    for (const id in GROW) if (S.feats[id]) { const [k, a, b] = GROW[id], v = S.life[k], z = v < a ? a : b; if (v < z) o.push({ t: `${FEATS.find(f => f.id === id).n} is growing`, n: `${fmt(v)}/${fmt(z)}`, q: v / z }); }
+    for (const id in GROW) if (S.feats[id]) { const [k, a, b] = GROW[id], v = S.life[k], z = v < a ? a : b; if (v < z) o.push({ t: `${GROWS[k]}, and ${FEATS.find(f => f.id === id).n} grows`, n: `${fmt(v)}/${fmt(z)}`, q: v / z }); }
     if (!S.week.paid && w) o.push({ t: 'Five dailies this week', n: `${w}/${WEEK}`, q: w / WEEK });
     if (Meta.levelOf(S.pass.xp) < Meta.SEASON.levels) { const v = S.pass.xp % Meta.SEASON.step; o.push({ t: `Pass level ${Meta.levelOf(S.pass.xp) + 1}`, n: `${fmt(Meta.SEASON.step - v)} XP to go`, q: v / Meta.SEASON.step }); }
     for (const m of jobs()) if (!m.done && m.got < m.need) o.push({ t: m.text, n: `${fmt(m.got)}/${fmt(m.need)}`, q: m.got / m.need });
@@ -128,6 +130,7 @@
   function weekStep(d, s) { const bit = week(d), w = S.week; if (!(w.mask >> bit & 1)) { const m = medal(d, s); w.med += m * 4 ** bit; if (m) S.med['-bsg'[m]]++; } w.mask |= 1 << bit; w.sum += s; if (!w.paid && days(w.mask) >= WEEK) { w.paid = 1; return 200; } return 0; }
   /* album fish grow twice as you keep doing what won them */
   const GROW = { first: ['fish', 500, 2500], match: ['match', 20, 100], eight: ['big', 40, 200], gold: ['gold', 30, 150], close: ['close', 30, 150], pike: ['pike', 10, 50] };
+  const GROWS = { fish: 'Catch fish', match: 'One-colour loops', big: 'Loops of 8 or more', gold: 'Golden koi', close: 'Close calls', pike: 'Loop dazed pike' }; // what to do, in the words of the next goal
   const grown = id => GROW[id] ? GROW[id].slice(1).filter(n => S.life[GROW[id][0]] >= n).length : 0;
 
 
@@ -154,11 +157,16 @@
   const wave = (x, y, p) => Water.ripple(x * k + ox, y * k + oy, p);
 
   /* dares: one small promise for every run, a little harder each time. It waits until you manage it, and eases off after every four misses */
-  const DARES = [
-    [[6, 9, 12, 15, 17], n => `Catch ${n} in one loop`, () => sim.stats.best], [[2, 3, 4, 5, 5], n => `Reach a x${n} combo`, () => sim.stats.maxCombo],
-    [[5000, 15000, 40000, 80000, 150000], n => `Score ${fmt(n)}`, () => sim.score], [[1, 2, 3, 5, 7], n => n > 1 ? `Make ${n} close calls` : 'Make a close call', () => sim.stats.close],
-    [[1, 2, 3, 4, 5], n => n > 1 ? `Bank ${n} one-colour loops` : 'Bank a one-colour loop', () => sim.stats.match]];
-  function dare() { const d = DARES[S.dare % 5], tier = Math.min(4, Math.floor(S.dare / 5)), raw = d[0][tier] * Math.max(.4, 1 - .15 * Math.floor(S.miss / 4)), need = raw > 999 ? Math.round(raw / 1000) * 1000 : Math.ceil(raw); return { text: d[1](need), need, have: d[2]() || 0, pay: 30 + tier * 15 }; }
+  const DARES = [ // the five steps, the words, what is counted, and the most it may ever ask for
+    [[6, 9, 12, 15, 17], n => `Catch ${n} in one loop`, 'best', 24], [[2, 3, 4, 5, 5], n => `Reach a x${n} combo`, 'maxCombo', 5],
+    [[5000, 15000, 40000, 80000, 150000], n => `Score ${fmt(n)}`, 'score', 1e6], [[1, 2, 3, 5, 7], n => n > 1 ? `Make ${n} close calls` : 'Make a close call', 'close', 14],
+    [[1, 2, 3, 4, 5], n => n > 1 ? `Bank ${n} one-colour loops` : 'Bank a one-colour loop', 'match', 8]], HAUL = [[60, 80, 100, 130, 160], n => `Catch ${n} fish`, 'fish', 400]; // stands in for the combo dare once a big combo is nothing new
+  function dare() {
+    const i = S.dare % 5, tier = Math.min(4, Math.floor(S.dare / 5)), d = i === 1 && S.form.maxCombo >= 3.5 ? HAUL : DARES[i], [steps, words, key, most] = d;
+    const raw = Math.min(most, Math.max(steps[tier], S.form[key] || 0)) * Math.max(.4, 1 - .15 * Math.floor(S.miss / 4)), need = raw > 9999 ? Number(raw.toPrecision(2)) : raw > 999 ? Math.round(raw / 1000) * 1000 : Math.ceil(raw - .5) || 1;
+    return { text: words(need), need, have: (key === 'score' ? sim.score : sim.stats[key]) || 0, pay: 30 + tier * 15 };
+  }
+  const learnForm = (s, st) => { for (const k of FORM) { const v = k === 'score' ? s : st[k] || 0; S.form[k] = S.form[k] == null ? v : S.form[k] * .65 + v * .35; } };
   const trialNow = () => run.trial.k === 'clean' ? run.clean == null ? sim.score : run.clean : sim.stats[run.trial.k] || 0;
   function trialStep() { // stars are won the moment they are earned, so leaving early never loses one
     if (!run.trial) return; const q = Meta.trialStep(S, run.trial.id, trialNow()); run.best3 = Math.max(run.best3 || 0, q.got); if (q.won) { run.stars = (run.stars || 0) + q.won; run.starPay = (run.starPay || 0) + q.pay; run.extra += q.pay; Sfx.play('win'); buzz(30); toast(`${q.got} star${q.got > 1 ? 's' : ''}! +${q.pay} coins`, true); }
@@ -180,7 +188,7 @@
     mode = 'play'; dress(); show(null); $('hud').hidden = false; layout(); hudState = {}; $('hud').classList.toggle('deep', run.deep); hud();
     $('b-skip').hidden = !teach; $('app').classList.toggle('lesson', teach); hint(teach ? 'Draw a loop around some fish' : '');
     if (!teach) say(run.deep ? 'Endless' : run.daily ? TWISTS[twistOf(run.daily)].name : run.target ? `Beat ${fmt(run.target)}` : trial ? trial.name : 'Go fish!', A.SUN);
-    if (!teach) { const R = POND_BY[pid]; if (trial) toast(`${trial.text}. Stars at ${trial.at.map(fmt).join(', ')}`); else if (run.daily) toast(TWISTS[twistOf(run.daily)].note); else if (!run.deep) { if (S.runs === 0) toast('Hold longer for more. Let go before a pike bites'); else if (((S.pm[pid] || {}).r || 0) < 3) toast(R.tip); else toast(`Dare: ${dare().text}`); } else toast('Catch fish to mend your line'); if (kit !== 'std') toast(`${GEAR[kit].name}: ${GEAR[kit].cost.toLowerCase()}`); }
+    if (!teach) { const R = POND_BY[pid]; if (trial) toast(`${trial.text}. Stars at ${trial.at.map(fmt).join(', ')}`); else if (run.daily) toast(TWISTS[twistOf(run.daily)].note); else if (!run.deep) { if (S.runs === 0) toast('Hold longer for more. Let go before a pike bites'); else if (((S.pm[pid] || {}).r || 0) < 3) { toast(R.tip); toast(`Dare: ${dare().text}`); } else toast(`Dare: ${dare().text}`); } else toast('Catch fish to mend your line'); if (kit !== 'std') toast(`${GEAR[kit].name}: ${GEAR[kit].cost.toLowerCase()}`); }
   }
   const say = (s, c) => { texts.push({ s, c, rays: c === A.SUN, band: true, x: W / 2, y: sim && sim.loop ? (sim.loop.c.y > H / 2 ? 60 : H - 60) : H * .36, z: 40, t: 0, d: 1.25 }); };
   const bulge = { x: 0, y: 0 }; // where the rope last gave way to a fish
@@ -268,6 +276,16 @@
   const bestOf = () => run && run.deep ? S.deep.s : run && run.daily ? 0 : S.best;
   /* ---- hud: touch the DOM only when a value changes ---- */
   const ask = () => run && run.deep ? `${nameOfPond(sim.P.id)}` : sim.T.casts ? `${sim.casts} cast${sim.casts === 1 ? '' : 's'} left` : sim.want != null ? `Find: ${SP[sim.want].name}` : sim.T.orders ? `Bank exactly ${sim.ask()}` : sim.T.by === 'rung' ? `Bank ${sim.ask()} or more` : sim.T.by ? sim.T.unit[0].toUpperCase() + sim.T.unit.slice(1) : '';
+  const short = n => n > 9999 ? `${fmt(Math.floor(n / 1000))}k` : fmt(n), left1 = n => n > 9999 ? `${fmt(Math.ceil(n / 1000))}k` : fmt(n);
+  /* the one thing worth chasing right now, with how far you have got: a friend's score, the next star, the next medal, your best once it is close, or the dare */
+  function chase() {
+    if (!run || run.lesson || run.deep || mode === 'home') return ''; const s = sim.score, of = (t, a, b) => `${t} ${short(a)}/${short(b)}`;
+    if (run.target) return s > run.target ? 'In the lead!' : `${left1(run.target - s + 1)} to win`;
+    if (run.trial) { const v = trialNow(), n = Meta.starsAt(run.trial, v); return n > 2 ? 'Three stars!' : of(['1 star', '2 stars', '3 stars'][n], v, run.trial.at[n]); }
+    if (run.daily) { const v = sim.tally(), n = medal(run.daily, v); return n > 2 ? 'Gold medal!' : of(METAL[n + 1], v, marks(run.daily)[n]); }
+    if (S.best && s <= S.best && s > S.best * .75) return `${left1(S.best - s + 1)} to best`;
+    if (run.dared) return 'Dare done'; const d = dare(); return of('Dare', d.have, d.need);
+  }
   let hudState = {};
   function popScore() { const el = $('score'); el.classList.remove('pop'); void el.offsetWidth; el.classList.add('pop'); }
   function hud() {
@@ -279,7 +297,7 @@
     $('bar').firstElementChild.style.transform = `translateX(${clamp(sim.left / (run && run.deep ? DEEP.line : sim.T.time), 0, 1) * 100 - 100}%)`; // the rope runs out
     set('co', sim.combo, v => { $('chip').textContent = `x${v} combo`; $('chip').classList.toggle('on', v > 1); $('chip').classList.toggle('hi', v > 3); });
     set('cn', Math.round(S.coins - cash.reduce((n, c) => n + c.v, 0)), v => { $('cash').textContent = fmt(v); }); set('wet', sim.P.id, v => $('app').classList.toggle('ruins', v === 'ruins'));
-    set('lv', ask(), v => { $('lv').textContent = v; $('lv').classList.toggle('on', !!v); });
+    set('lv', ask() || chase(), v => { const cut = v.includes('/') ? v.lastIndexOf(' ') + 1 : 0, u = document.createElement('u'); u.textContent = v.slice(0, cut); $('lv').replaceChildren(u, v.slice(cut)); /* a small phone has room for the numbers only when they are long */ $('lv').classList.toggle('on', !!v); $('lv').classList.toggle('long', v.length > 13); });
     set('cq', sim.combo > 1 ? Math.ceil(clamp(sim.comboT / sim.T.comboTime, 0, 1) * 40) * 2.5 : 100, v => { $('chip').style.setProperty('--q', v + '%'); $('chip').classList.toggle('low', v < 30); });
   }
 
@@ -647,6 +665,7 @@
     S.coins += coins + bonus + goal; S.xp += s > 0 ? Math.round((150 + Math.min(350, s / 200)) * part) : 0; if (s > 0 && part >= 1) S.runs++; if (deep) { Meta.deepRun(S, s, deep[0], deep[1]); Board.send(S.deep); } else if (!daily) S.best = Math.max(S.best, s); else run.noBest = 1;
     S.pass.xp += Math.round((Meta.runXp(s, !!daily) + (deep && s > 0 ? Math.min(100, Math.round(deep[0] / 3)) : 0)) * part); Meta.missionStep(S, { score: s, st, daily: !!daily, deep: !!deep, full: part >= 1, rare: st.rare, pond: run.pond, rope: rope().id }); const c9 = S.coins, home1 = s > 0 && !run.lesson ? Meta.pondStep(S, run.pond, { full: part >= 1, use: st.use, own: run.own, score: s, deep: !!deep }) : { won: 0, done: 0 }; home1.coins = S.coins - c9; let seen = 0; if (s > 0 && !S.been.includes(run.pond)) { S.been.push(run.pond); if (S.been.length > 1) S.coins += seen = 100; } // a small reward for exploring
     for (const [a, b] of ['fish', 'gold', 'close', 'match', 'big', 'pike', 'rare', 'myth'].map(q => [q, q])) S.life[a] += st[b] || 0; S.life.loop = Math.max(S.life.loop, st.best || 0);
+    if (s > 0 && !deep && !daily && part >= 1 && !run.trial && !run.lesson) learnForm(s, st);
     if (s > 0 && !deep && !daily) S.top = S.top.concat({ s, d: today() }).sort((a, b) => b.s - a.s).slice(0, 5);
     const l1 = level(S.xp).l; S.coins += (l1 - l0) * 50; return { home1, runs0, coins, bonus, goal, l0, l1, was, wasT, prize, c0, seen, p0, p1: Meta.levelOf(S.pass.xp), grew: Object.keys(GROW).filter((id, i) => S.feats[id] && !won.some(f => f.id === id) && grown(id) > g0[i]) };
   }
@@ -732,7 +751,7 @@
     const lv = level(S.xp); $('b-level').innerHTML = `<u>${icon('star')}<b>${lv.l}</b></u>Rank ${lv.l}<i><b style="width:${lv.xp / lv.need * 100}%"></b></i>`; $('b-coins').textContent = S.coins > 99999 ? fmt(Math.floor(S.coins / 1000)) + 'k' : fmt(S.coins); $('best').textContent = S.best ? `Best ${fmt(S.best)}` : '75 seconds';
     const d = dailyDone(), wd = week(today()), at = n => S.runs >= n, P0 = pond(), Q0 = POND_BY[P0.id], G0 = Meta.pondGoals(S, P0.id, '').filter(q => q.ok).length;
     for (const [id, n] of Object.entries(LOCK)) { $(id).classList.toggle('shut', !at(n)); } $('b-world').hidden = !hasBoard(); // everything is on show from the start, and what is locked says when it opens
-    $('b-pond').classList.toggle('pick', at(1)); $('b-pond').disabled = !at(1); $('b-pond').innerHTML = at(1) ? `<b>${P0.name}</b><span>${Q0.rule} \u00b7 ${G0}/5</span><u>Change pond</u>` : 'Loop the fish. Hold your nerve. Let go.';
+    $('b-pond').classList.toggle('pick', at(1)); $('b-pond').disabled = !at(1); $('b-pond').innerHTML = at(1) ? `<b>${P0.name}</b><span>${Q0.rule} \u00b7 ${G0} of 5 goals</span><u>Change pond</u>` : 'Loop the fish. Hold your nerve. Let go.';
     const tw = TWISTS[twistOf(today())], gr = gear(); if (gr !== 'std') $('best').textContent += ` \u00b7 ${GEAR[gr].name}`; $('e-s').textContent = S.deep.t ? `Lasted ${Meta.clock(S.deep.t)}` : 'A voyage through every pond'; $('w-s').textContent = S.deep.s ? `You: ${fmt(S.deep.s)}` : ''; $('d-t').textContent = d ? `Daily: ${fmt(S.daily.score)}` : `Daily: ${tw.name}`; $('d-s').textContent = d ? `Tap to share. Tomorrow: ${TWISTS[twistOf(new Date(Date.now() + 864e5).toISOString().slice(0, 10))].name}` : `One try. ${nameOfPond(pondOf(today()))}`; $('b-daily').classList.toggle('done', d); const hm = d ? medal(S.daily.date, S.daily.score) : 0; $('d-m').innerHTML = hm ? disc(hm) : '<svg class="i ln"><use href="#l-sun"/></svg>';
     if (!at(2)) $('d-s').textContent = `Opens after ${2 - S.runs} more run${S.runs ? '' : 's'}`; if (!at(3)) $('e-s').textContent = `Opens after ${3 - S.runs} more run${S.runs > 1 ? '' : 's'}`;
     const wt = due2(), ws = wt.visit + wt.jobs + wt.awards, wp = Meta.passWaiting(S, Shop.owned); $('b-goals').innerHTML = icon('goal') + 'Rewards'; $('b-goals').classList.toggle('hot', ws > 0); $('b-goals').setAttribute('aria-label', `Rewards${ws ? `, ${ws} to claim` : ''}`); $('n-pass').textContent = wp || '';
@@ -951,7 +970,7 @@
   }
   function pause() {
     if (mode !== 'play' || (paused && count <= 0)) return; paused = true; count = shake = 0; dtv = 0; if (finger !== null) { finger = null; if (sim.state === 'draw') { sim.up(); sim.events.length = 0; } } draw(0); stash(); $('toast').hidden = true; // pond messages wait behind the pause sheet
-    modal('Paused', `<button class="btn big" id="p-go">Resume</button>${run.lesson ? '' : `<p class="soon"><b>${pond().name}.</b> ${POND_BY[sim.P.id].tip}.${run.daily ? ` <b>Today:</b> ${TWISTS[twistOf(run.daily)].note}.` : ''}</p>`}${switches()}<button class="lnk" id="p-end">End this run</button>${run.daily && S.daily.date === run.daily ? `<p class="note">This is today\u2019s one try, so ending it keeps the score you have.</p>` : ''}`, () => { $('toast').hidden = false; count = 1.5; last = performance.now(); });
+    modal('Paused', `<button class="btn big" id="p-go">Resume</button>${run.lesson ? '' : `<p class="soon"><b>${pond().name}.</b> ${POND_BY[sim.P.id].tip}.${run.trial ? ` <b>Trial:</b> ${run.trial.text}.` : !run.daily && !run.deep && !run.target && !run.dared ? ` <b>Dare:</b> ${dare().text}.` : ''}${run.daily ? ` <b>Today:</b> ${TWISTS[twistOf(run.daily)].note}.` : ''}</p>`}${switches()}<button class="lnk" id="p-end">End this run</button>${run.daily && S.daily.date === run.daily ? `<p class="note">This is today\u2019s one try, so ending it keeps the score you have.</p>` : ''}`, () => { $('toast').hidden = false; count = 1.5; last = performance.now(); });
     $('p-go').onclick = () => closeModal(); let sure = 0; $('p-end').onclick = () => { if (run.daily && S.daily.date === run.daily && !sure) { sure = 1; $('p-end').textContent = 'Tap again to end your one try'; return; } closeModal(true); $('toast').hidden = false; paused = false; if (sim.state === 'held') { sim.loop.safe = true; sim.up(); } if (run.lesson) { run.done = true; drill = false; due = null; hint(''); mode = ''; home(); return; } const ev = sim.events; sim.events = []; ev.forEach(onEvent); reveal = null; freeze = 0; sim.over = true; run.why = 'quit'; results(); };
   }
   function resumeNow() { paused = false; count = acc = 0; last = performance.now(); if (sim.state === 'held' && finger === null) { sim.loop.safe = true; sim.up(); } else if (finger !== null && sim.state === 'idle' && tip) sim.down(...tip); } // no finger on the glass, so a held loop banks
