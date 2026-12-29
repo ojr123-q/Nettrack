@@ -17,6 +17,7 @@ function run(seed, w, i) {
   }
   return { score: s.score, gold: s.stats.gold, secs: s.t, got };
 }
+const ONCE = 18000; // pass levels, pond goals and most awards: about 23,000 coins in all, of which this many are assumed to arrive evenly over the first 300 runs
 const f = n => Math.round(n).toLocaleString('en-GB');
 for (const [name, w] of Object.entries(WHO).filter(([n]) => !process.argv[2] || n === process.argv[2])) {
   const N = 200, R = Array.from({ length: N }, (_, i) => run(i * 7919 + 11, w, i)), avg = q => R.reduce((a, r) => a + q(r), 0) / N, tiers = TIERS.map((_, t) => avg(r => r.got.filter(i => ALL[i].tier === t).length)) , all = (tiers[5] = tiers[4] * TIERS[5].odds / TIERS[4].odds, tiers).reduce((a, b) => a + b);
@@ -27,7 +28,7 @@ for (const [name, w] of Object.entries(WHO).filter(([n]) => !process.argv[2] || 
   const lives = Array.from({ length: 41 }, () => {
   let coins = 0, runs = Math.floor(Math.random() * 1000), start = runs, own = 0, dex = new Set(), sets = {}, marks = [], half = 0, full = 0, one = 0, five = 0, seen = 0; 
   while ((own < ROPES.length - 1 || !full || !half) && runs - start < 30000) {
-    const r = R[(runs * 7 + Math.floor(runs / N) * 13) % N]; runs++; coins += base(r) + (runs % w.daily === 0 ? 80 + 70 + 3 * 200 / 7 * .7 : 0) + (seen++ && seen % 30 === 0 && seen < 300 ? 250 : 0) + (runs - start < 26 ? 38 : 8);
+    const r = R[(runs * 7 + Math.floor(runs / N) * 13) % N]; runs++; coins += base(r) + (runs % w.daily === 0 ? 80 + 70 + 3 * 200 / 7 * .7 : 0) + (seen++ && seen % 30 === 0 && seen < 300 ? 250 : 0) + (runs - start < 26 ? 38 : 8) + (runs - start <= 300 ? ONCE / 300 : 0);
     // everything up to epic comes from the runs themselves; the sample is too small for the top two, so those are rolled at the measured rate
     const got = r.got.filter(q => ALL[q].tier < 4); for (const t of [4, 5]) { const l = SPECIES.filter(q => q.tier === t); let n = tiers[t]; for (n = Math.floor(n) + (Math.random() < n % 1 ? 1 : 0); n--;) got.push(l[Math.floor(Math.random() * l.length)].i); }
     for (const x of got) { const q = ALL[x], t = q.tier; coins += CATCH[t] * .9; if (!dex.has(q.id)) { dex.add(q.id); coins += FIND[t]; if (!sets[t] && SPECIES.every(z => z.tier !== t || dex.has(z.id))) { sets[t] = 1; coins += SETS[t]; } } }
