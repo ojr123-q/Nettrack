@@ -720,7 +720,7 @@
     if (mode !== 'home') { if (mode) veil = 1; mode = 'home'; cash = []; sim = new Sim({ seed: (Math.random() * 2 ** 32) >>> 0, tutorial: true, pond: S.pond }); fx = []; parts = []; texts = []; fly = []; freeze = acc = shake = 0; reveal = null; toasts = []; A.forget(); }
     meet();
     hero = S.catches.length ? S.catches[0].id : 'goldfish'; dress(); show('home'); hint(''); layout(); $('app').style.background = pond().deep;
-    const lv = level(S.xp); $('b-level').innerHTML = `<u>${icon('star')}<b>${lv.l}</b></u>Rank ${lv.l}<i><b style="width:${lv.xp / lv.need * 100}%"></b></i>`; $('b-coins').textContent = S.coins > 99999 ? fmt(Math.floor(S.coins / 1000)) + 'k' : fmt(S.coins); $('best').textContent = S.best ? `Best ${fmt(S.best)}` : 'One thumb. 75 seconds';
+    const lv = level(S.xp); $('b-level').innerHTML = `<u>${icon('star')}<b>${lv.l}</b></u>Rank ${lv.l}<i><b style="width:${lv.xp / lv.need * 100}%"></b></i>`; $('b-coins').textContent = S.coins > 99999 ? fmt(Math.floor(S.coins / 1000)) + 'k' : fmt(S.coins); $('best').textContent = S.best ? `Best ${fmt(S.best)}` : '75 seconds';
     const d = dailyDone(), wd = week(today()), at = n => S.runs >= n, P0 = pond(), Q0 = POND_BY[P0.id], G0 = Meta.pondGoals(S, P0.id, '').filter(q => q.ok).length;
     for (const [id, n] of Object.entries(LOCK)) { $(id).classList.toggle('shut', !at(n)); } $('b-world').hidden = !hasBoard(); // everything is on show from the start, and what is locked says when it opens
     $('b-pond').classList.toggle('pick', at(1)); $('b-pond').disabled = !at(1); $('b-pond').innerHTML = at(1) ? `<b>${P0.name}</b><span>${Q0.rule} \u00b7 ${G0}/5</span><u>Change pond</u>` : 'Loop the fish. Hold your nerve. Let go.';

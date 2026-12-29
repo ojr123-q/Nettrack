@@ -225,3 +225,4 @@ nav.five{grid-template-columns:none;grid-auto-flow:column;grid-auto-columns:1fr}
 .lesson #ropes{visibility:hidden}nav.five button{font-size:14px}.two .btn,.pd small{font-size:15px}
 @media(max-width:380px){nav.five button{font-size:13.5px;letter-spacing:-.01em}.two .btn{font-size:14px}.tabs.t4 button{font-size:14px;letter-spacing:-.02em}#b-daily small,#b-deep small{font-size:14px}}
 @media(max-width:350px){.bigt #over .two,.bigt #hud .row:first-child{zoom:1.05}}
+@media(min-height:701px){#b-play small{margin-top:7px}}@media(min-width:700px) and (min-height:900px){#b-play small{margin-top:14px}}
