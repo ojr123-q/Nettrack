@@ -19,4 +19,5 @@ Balance check: node design/b2.js average lagoon,frozen "+2,charge 1s,near" 16
 Overall: gameplay 6.5, ponds and fish 6.7, progression and money 6.8, visuals 7.1, quality and critic 6.8. Average 6.8 (first round 6.15).
 Fixed after it: sandbank goal never counted; Ruins goal wording and score; decoy log and petals; big loops made worthwhile; pike markings by kind; True colours and Rodeo medals; unlock news lost; both paid ponds open at purchase and pay no coins; menu shows everything from the start; larger text everywhere; lesson replay, daily surprise, lost tips, wrong clock.
 Then: album and shop rebuilt round one goal each, with fish pages and filters.
-Still open: results layout, crowding, tablet layout, skill missions after run 30, tests on real phones.
+Then: results rebuilt round the catch print, one piece of news and one goal, with the rest behind Run details.
+Still open: crowding (see below), crowding, tablet layout, skill missions after run 30, tests on real phones.
