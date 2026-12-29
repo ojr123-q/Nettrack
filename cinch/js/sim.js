@@ -150,7 +150,7 @@
       this.seed = o.seed >>> 0; this.tutorial = !!o.tutorial; this.endless = !!o.endless; this.ease = o.ease | 0; this.school = !!o.school;
       // species, colours and sizes have their own dice, so how you play never changes who arrives next
       this.r = rng32(this.seed); this.q = rng32(this.seed ^ 0x51F15); this.hue = rng32(this.seed ^ 0xC0105); this.len = rng32(this.seed ^ 0x1E46); this.twist = TWISTS[o.twist] ? o.twist : '';
-      const T = this.T = Object.assign({}, base, TWISTS[this.twist] || {}, this.endless ? { pikeAt: DEEP.pikeAt, time: DEEP.line } : {}, this.ease ? { pikeAt: this.ease > 1 ? [18, 46] : [22] } : {});
+      const T = this.T = Object.assign({}, base, TWISTS[this.twist] || {}, this.endless ? { pikeAt: DEEP.pikeAt, time: DEEP.line } : {}, this.ease ? { pikeAt: this.ease > 1 ? [18, 46] : [22], daze: 4.5 } : {});
       this.G = Object.assign({ len: 1, reach: 1, aim: 1, pike: 1, pay: 1 }, GEAR[o.gear] || {}); T.maxLen *= this.G.len; this.wave = 1;
       this.t = 0; this.left = T.time; this.bonus = 0;
       this.score = 0; this.combo = 1; this.comboT = 0; this.ropes = T.ropes;
@@ -520,11 +520,11 @@
   const chk = s => (hash('lasso' + s) % 1296).toString(36).padStart(2, '0');
   const Code = {
     seedMax: 36 ** 4,
-    make(seed, score, pond) { const s = (POND_BY[pond] || POND[0]).i.toString(36) + seed.toString(36).padStart(4, '0') + Math.max(0, score | 0).toString(36); return (s + chk(s)).toUpperCase(); },
+    make(seed, score, pond, ease) { const s = ((POND_BY[pond] || POND[0]).i + 10 * (ease | 0)).toString(36) /* the first runs are gentler, and a friend gets the same gentle pond */ + seed.toString(36).padStart(4, '0') + Math.max(0, score | 0).toString(36); return (s + chk(s)).toUpperCase(); },
     read(c) {
-      c = String(c).toLowerCase().replace(/[^a-z0-9]/g, ''); const s = c.slice(0, -2), P = POND[parseInt(s[0], 36)];
-      if (c.length < 8 || c.length > 15 || !P || chk(s) !== c.slice(-2)) return null;
-      return { pond: P.id, seed: parseInt(s.slice(1, 5), 36), score: parseInt(s.slice(5), 36) };
+      c = String(c).toLowerCase().replace(/[^a-z0-9]/g, ''); const s = c.slice(0, -2), d = parseInt(s[0], 36), P = POND[d % 10], ease = Math.floor(d / 10);
+      if (c.length < 8 || c.length > 15 || !P || ease > 2 || chk(s) !== c.slice(-2)) return null;
+      return { pond: P.id, ease, seed: parseInt(s.slice(1, 5), 36), score: parseInt(s.slice(5), 36) };
     }
   };
   /* medal marks for each daily rule in each pond: bronze, silver, gold. Written by test/medals.js from bots with average hands, not from people */
