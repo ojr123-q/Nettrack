@@ -35,7 +35,7 @@ const txt = (p, s) => p.textContent(s);
 
 const T = {
   async tutorial() {
-    const p = await open(); ok(await p.isVisible('#b-play') && await p.isVisible('#b-code') && await p.isVisible('#b-set') && !await p.isVisible('#b-pass') && !await p.isVisible('#b-world') && !await p.isVisible('#b-shop') && !await p.isVisible('#b-daily') && !await p.isVisible('#b-goals'), 'a first visit shows Play and little else'); await p.shot('T-home'); await p.tap('#b-play'); await p.waitForTimeout(700);
+    const p = await open(); ok(await p.isVisible('#b-pass') && await p.isVisible('#b-world') && (await txt(p, '#b-daily')).includes('Opens after 2 more runs') && (await txt(p, '#b-deep')).includes('Opens after 3 more runs'), 'a first visit shows everything, and says when the rest opens'); await p.tap('#b-deep'); ok(await p.g(() => __cinch.mode === 'home' && document.getElementById('modal').hidden), 'a locked button stays shut'); await p.shot('T-home'); await p.tap('#b-play'); await p.waitForTimeout(700);
     ok(await p.g(() => __cinch.run.lesson && __cinch.sim.left === 75), 'lesson freezes the clock'); ok((await txt(p, '#hint')).includes('Draw a loop'), 'lesson hint 1');
     await p.touch('touchStart', [await p.pt(100, 200)]); await p.touch('touchMove', [await p.pt(180, 230)]); await p.touch('touchEnd', []);
     await p.waitForTimeout(80); ok((await txt(p, '#hint')).includes('Cross your own'), 'lesson hint for open line'); ok(await p.g(() => __cinch.sim.ropes === 3 && __cinch.sim.state === 'idle'), 'open line costs nothing');
@@ -266,7 +266,6 @@ const T = {
     p = await open({ save: base({ runs: 1 }) }); await p.tap('#b-play'); await p.g(() => { __cinch.sim.pikes = []; __cinch.sim.pikeN = 9; }); ok(await until(p, () => /Draw a loop/.test(document.querySelector('#toast').textContent), 14000), 'a player who does nothing is told how to start'); await p.end('idle');
     p = await open({ save: base({ runs: 0 }) }); await p.tap('#b-play'); await p.g(() => { __cinch.sim.score = 4321; __cinch.sim.left = .05; }); await until(p, () => __cinch.mode === 'over'); ok(await p.isVisible('#b-share'), 'a first run can already challenge a friend'); await p.end('early challenge');
     p = await open({ save: base({}) }); await p.tap('#b-code'); await p.fill('#f-in', Code.make(777, 50, 'lagoon', 1)); await p.tap('#f-go'); await p.waitForTimeout(300); ok(await p.g(() => __cinch.sim.ease === 1 && __cinch.run.target === 50), 'and the friend meets the same gentle pond'); await p.end('gentle code');
-    for (const [r, l] of [[1, ['#b-shop', '#b-daily', '#b-goals']], [3, ['#b-pass', '#b-world']]]) { p = await open({ save: base({ runs: r }) }); for (const q of l) ok(await p.isVisible(q), `${q} arrives after run ${r}`); await p.shot('T-home' + r); await p.end('home' + r); }
   },
   async chase() { // what the corner of the screen says you are after, and dares that fit the player
     const lv = p => txt(p, '#lv'), hush = p => p.g(() => { __cinch.sim.pikes = []; __cinch.sim.pikeN = 9; });

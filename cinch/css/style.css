@@ -265,4 +265,3 @@ button.cell.sp{min-height:0;padding-bottom:12px}.cell.sp.un{color:var(--milk)}.c
 /* a tablet on its side: water either side of the game, and menus that use the width */
 @media(min-width:900px) and (min-height:600px) and (orientation:landscape){body{background:var(--sea,#0d3a72) url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 320 120'%3E%3Cg fill='%23071c44' fill-opacity='.28'%3E%3Cpath d='M0 20Q40 8 80 20T160 20T240 20T320 20V42Q280 32 240 42T160 42T80 42T0 42Z'/%3E%3Cpath d='M0 82Q40 92 80 82T160 82T240 82T320 82V100Q280 112 240 100T160 100T80 100T0 100Z'/%3E%3C/g%3E%3C/svg%3E") 0 0/320px 120px}#app{box-shadow:0 0 0 6px var(--ink)}#modal{position:fixed;inset:0}.card{max-width:760px;margin-inline:auto}.pd b{font-size:22px}}
 #hint[data-n]:not([data-n=""])::before{content:attr(data-n);display:block;margin-bottom:3px;color:var(--sun);font-size:15px}
-#home:has(.duo[hidden]) #b-play{margin-bottom:30px}

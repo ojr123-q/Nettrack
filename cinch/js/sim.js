@@ -261,7 +261,7 @@
       for (const f of this.fish) if (inside(poly, f.x, f.y)) this.seat(f);
       this.loop.pk = this.pikes.filter(k => k.daze > 0 && inside(poly, k.x, k.y)); // a dazed pike can be roped
       this.count(); this.loop.n0 = this.loop.n;
-      this.pikes.forEach((k, i) => { k.st = 'aim'; k.bluff = 0; k.tm = this.aimOf(k) + i * this.T.pikeStagger * this.haste(); });
+      this.pikes.forEach((k, i) => { if (k.daze > 0) return; /* it is in no state to aim */ k.st = 'aim'; k.bluff = 0; k.tm = this.aimOf(k) + i * this.T.pikeStagger * this.haste(); });
       for (const f of this.fish) if (f.trait === 'hides' && !f.on && nearPath(poly, f.x, f.y, true).d < 40) { f.tx = clamp(f.x + (f.x < W / 2 ? 90 : -90), 40, W - 40); f.dart = 1; } // a near miss scares it out
       if (this.loop.lamp) { this.stats.use++; this.emit('lamp'); }
       this.emit('lock', { n: this.loop.n });
