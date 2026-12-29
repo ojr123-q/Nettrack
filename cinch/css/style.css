@@ -226,3 +226,11 @@ nav.five{grid-template-columns:none;grid-auto-flow:column;grid-auto-columns:1fr}
 @media(max-width:380px){nav.five button{font-size:13.5px;letter-spacing:-.01em}.two .btn{font-size:14px}.tabs.t4 button{font-size:14px;letter-spacing:-.02em}#b-daily small,#b-deep small{font-size:14px}}
 @media(max-width:350px){.bigt #over .two,.bigt #hud .row:first-child{zoom:1.05}}
 @media(min-height:701px){#b-play small{margin-top:7px}}@media(min-width:700px) and (min-height:900px){#b-play small{margin-top:14px}}
+/* album and shop: one big thing to go after, then small tidy cards */
+.hunt{position:relative;display:block;width:calc(100% + var(--gut)*2);margin:0 calc(var(--gut)*-1);padding:0 var(--gut) 14px;background:var(--ink3);border-bottom:5px solid var(--r);text-align:left}.hunt canvas,.fishbig canvas{position:static;display:block;width:calc(100% + var(--gut)*2);margin:0 calc(var(--gut)*-1) 10px;aspect-ratio:900/440;touch-action:auto}.hunt b{display:block;font:600 21px/1.15 var(--big);color:var(--milk)}.hunt span{display:block;margin-top:4px;font:500 17px/1.25 var(--txt);color:var(--milk)}.hunt:active{opacity:.85}
+.hunt canvas{aspect-ratio:900/380}.goalr{padding-top:4px}.goalr canvas{aspect-ratio:900/210;margin-bottom:2px}.goalr i{display:block;height:12px;margin:9px 0 7px;background:var(--ink)}.goalr u{display:block;height:100%;background:var(--sun)}
+.chips{display:flex;gap:6px;margin:0}.chips button{flex:1 1 auto;min-height:44px;padding:0 8px;border-radius:22px;background:var(--ink2);color:var(--milk);font:500 15.5px/1.1 var(--txt)}.chips [aria-pressed=true]{background:var(--foam);color:var(--ink)}
+button.cell.sp{min-height:0;padding-bottom:12px}.cell.sp.un{color:var(--milk)}.cell.sp span{font-size:15px}
+.fishbig{position:relative;border-bottom:5px solid var(--r);margin:-8px calc(var(--gut)*-1) 0;padding:0 var(--gut)}.fishbig canvas{margin-bottom:0}.fishbig b{position:absolute;left:0;bottom:0;padding:5px 14px 4px var(--gut);background:var(--r);color:var(--ink);font:600 17px/1.2 var(--big)}
+.homes{display:flex;flex-wrap:wrap;gap:6px}.homes span{display:inline-flex;align-items:center;gap:6px;min-height:36px;padding:0 13px;border-radius:18px;background:var(--ink3);font-size:16px}.homes .shut{color:var(--mute)}.homes .i{width:14px;height:14px}
+.tagb .rar{font:500 15px var(--txt);color:var(--sun);margin-right:3px}
